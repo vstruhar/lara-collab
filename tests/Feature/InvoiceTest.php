@@ -2,6 +2,7 @@
 
 use App\Models\Invoice;
 use App\Models\OwnerCompany;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -118,4 +119,31 @@ it('archives and restores an invoice', function () {
         ->assertSessionHas('flash.title', 'Invoice restored');
 
     expect(Invoice::find($invoice->id))->not->toBeNull();
+});
+
+it('checks project access and task membership on invoice writes', function () {
+    Storage::fake('invoices');
+
+    $this->post(route('invoices.store'), invoicePayload('20260001'))->assertRedirect();
+    $invoice = Invoice::where('number', '20260001')->firstOrFail();
+
+    ['project' => $foreignProject, 'task' => $foreignTask] = createProjectWithTask();
+    $editor = User::factory()->create();
+    $editor->givePermissionTo('view project', 'create invoice', 'edit invoice');
+    $this->project->users()->attach($editor);
+    resetPermissionServiceCache();
+    $this->actingAs($editor);
+
+    $payload = invoicePayload('20260002');
+    $payload['tasks'] = [$foreignTask->id];
+    $this->postJson(route('invoices.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('tasks');
+    $this->putJson(route('invoices.update', $invoice), $payload)->assertUnprocessable()->assertJsonValidationErrors('tasks');
+
+    $payload['projects'] = [$foreignProject->id];
+    $this->postJson(route('invoices.store'), $payload)->assertForbidden();
+    $this->putJson(route('invoices.update', $invoice), $payload)->assertForbidden();
+
+    expect($foreignTask->fresh()->invoice_id)->toBeNull()
+        ->and($this->task->fresh()->invoice_id)->toBe($invoice->id)
+        ->and($invoice->fresh()->number)->toBe('20260001');
 });
