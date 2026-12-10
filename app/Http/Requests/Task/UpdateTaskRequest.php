@@ -35,7 +35,9 @@ class UpdateTaskRequest extends FormRequest
     {
         return [
             'name' => ['string:255'],
-            'group_id' => ['exists:task_groups,id'],
+            'group_id' => ['integer', Rule::exists('task_groups', 'id')
+                ->where('project_id', $this->route('project')->id)
+                ->whereNull('archived_at')],
             'assigned_to_user_id' => ['nullable', 'exists:users,id'],
             'description' => ['nullable', 'string', 'max:'.RichTextSanitizer::MAX_LENGTH],
             'estimation' => ['nullable'],

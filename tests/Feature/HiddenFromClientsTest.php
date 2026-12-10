@@ -458,3 +458,40 @@ it('tells connected clients when a task is hidden or shown without sending hidde
         ];
     });
 });
+
+it('rejects a move when its source group belongs to another project', function () {
+    Event::fake([TaskGroupChanged::class]);
+    ['group' => $foreignGroup] = createProjectWithTask($this->admin);
+    $originalGroup = $this->publicTask->group_id;
+
+    $this->actingAs($this->admin)
+        ->postJson(route('projects.tasks.move', $this->project), [
+            'ids' => [$this->publicTask->id],
+            'from_group_id' => $foreignGroup->id,
+            'to_group_id' => $originalGroup,
+            'task_id' => $this->publicTask->id,
+        ])->assertNotFound();
+
+    expect($this->publicTask->fresh()->group_id)->toBe($originalGroup);
+    Event::assertNotDispatched(TaskGroupChanged::class);
+});
+
+it('requires a local task group when creating and editing tasks', function () {
+    ['group' => $foreignGroup] = createProjectWithTask($this->admin);
+    $originalGroup = $this->publicTask->group_id;
+    $this->actingAs($this->admin);
+
+    $this->postJson(route('projects.tasks.store', $this->project), [
+        'name' => 'New task',
+        'group_id' => $foreignGroup->id,
+        'pricing_type' => 'hourly',
+        'hidden_from_clients' => false,
+        'billable' => true,
+    ])->assertUnprocessable()->assertJsonValidationErrors('group_id');
+
+    $this->putJson(route('projects.tasks.update', [$this->project, $this->publicTask]), [
+        'group_id' => $foreignGroup->id,
+    ])->assertUnprocessable()->assertJsonValidationErrors('group_id');
+
+    expect($this->publicTask->fresh()->group_id)->toBe($originalGroup);
+});
