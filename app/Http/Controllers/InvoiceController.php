@@ -11,11 +11,13 @@ use App\Models\ClientCompany;
 use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\Project;
+use App\Models\Task;
 use App\Services\InvoiceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -59,7 +61,10 @@ class InvoiceController extends Controller
 
     public function store(StoreInvoiceRequest $request)
     {
-        $invoice = (new CreateInvoice)->create($request->validated());
+        $data = $request->validated();
+        $this->authorizeTaskSelection($request, $data);
+
+        $invoice = (new CreateInvoice)->create($data);
 
         InvoiceService::generate($invoice);
 
@@ -89,11 +94,43 @@ class InvoiceController extends Controller
 
     public function update(Invoice $invoice, UpdateInvoiceRequest $request)
     {
-        $invoice = (new UpdateInvoice)->update($invoice, $request->validated());
+        $data = $request->validated();
+        $this->authorizeTaskSelection($request, $data);
+
+        // Updating an invoice also detaches its previous tasks.
+        $existingProjectIds = $invoice->tasks()->distinct()->pluck('project_id');
+        foreach (Project::withArchived()->whereKey($existingProjectIds->all())->get() as $project) {
+            $this->authorize('view', $project);
+        }
+
+        $invoice = (new UpdateInvoice)->update($invoice, $data);
 
         InvoiceService::generate($invoice);
 
         return redirect()->route('invoices.index')->success('Invoice updated', 'The invoice was successfully updated.');
+    }
+
+    private function authorizeTaskSelection(Request $request, array $data): void
+    {
+        $projects = Project::whereKey($data['projects'])->get();
+
+        if ($projects->count() !== count($data['projects'])) {
+            throw ValidationException::withMessages(['projects' => 'Select valid invoice projects.']);
+        }
+
+        foreach ($projects as $project) {
+            $this->authorize('view', $project);
+        }
+
+        $taskCount = Task::query()
+            ->visibleTo($request->user())
+            ->whereIn('project_id', $projects->modelKeys())
+            ->whereKey($data['tasks'])
+            ->count();
+
+        if ($taskCount !== count($data['tasks'])) {
+            throw ValidationException::withMessages(['tasks' => 'Select tasks from the selected projects.']);
+        }
     }
 
     public function destroy(Invoice $invoice)
