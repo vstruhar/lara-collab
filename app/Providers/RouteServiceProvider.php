@@ -56,6 +56,14 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
         });
 
+        RateLimiter::for('note-passcode', function (Request $request) {
+            if ($request->routeIs('projects.notes.update') && ! $request->has('passcode')) {
+                return Limit::none();
+            }
+
+            return Limit::perMinute(10)->by($request->user()->id);
+        });
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')
