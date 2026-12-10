@@ -204,3 +204,35 @@ it('updates a locked note and then removes the lock', function () {
         ->and($note->passcode_salt)->toBeNull()
         ->and($note->content)->toBe('Now public');
 });
+
+it('shares the note passcode limit across lock removal, unlocking and editing', function () {
+    $this->freezeTime();
+    $note = $this->project->notes()->create(['title' => 'Pricing', 'content' => 'Draft']);
+    $params = [$this->project, $note];
+    $this->post(route('projects.notes.lock', $params), [
+        'passcode' => '1234',
+        'content' => 'Secret notes',
+    ])->assertRedirect();
+
+    $remove = route('projects.notes.remove-lock', $params);
+    for ($attempt = 0; $attempt < 10; $attempt++) {
+        $this->post($remove, ['passcode' => '0000'])
+            ->assertRedirect()
+            ->assertSessionHas('flash.title', 'Incorrect passcode');
+    }
+
+    $this->post($remove, ['passcode' => '1234'])->assertTooManyRequests();
+    $this->postJson(route('projects.notes.unlock', $params), ['passcode' => '1234'])->assertTooManyRequests();
+    $this->put(route('projects.notes.update', $params), [
+        'title' => 'Changed',
+        'passcode' => '1234',
+    ])->assertTooManyRequests();
+    expect($note->refresh()->is_locked)->toBeTrue();
+
+    $plain = $this->project->notes()->create(['title' => 'Public', 'content' => 'Draft']);
+    $this->put(route('projects.notes.update', [$this->project, $plain]), ['title' => 'Edited'])
+        ->assertSessionHas('flash.title', 'Note saved');
+
+    $this->travel(61)->seconds();
+    $this->post($remove, ['passcode' => '1234'])->assertSessionHas('flash.title', 'Lock removed');
+});
