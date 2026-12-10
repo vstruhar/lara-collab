@@ -62,6 +62,8 @@ class ClientUserController extends Controller
     {
         abort_if(! request()->user()->can('edit client user'), 401);
 
+        abort_unless($user->hasExactRoles('client'), 404);
+
         return Inertia::render('Clients/Users/Edit', [
             'item' => new ClientResource($user),
             'dropdowns' => [
@@ -72,8 +74,6 @@ class ClientUserController extends Controller
 
     public function update(User $user, UpdateClientRequest $request)
     {
-        abort_if(! request()->user()->can('edit client user'), 401);
-
         (new UpdateClient)->update($user, $request->validated());
 
         return redirect()->route('clients.users.index')->success('Client updated', 'The client was successfully updated.');
@@ -82,6 +82,8 @@ class ClientUserController extends Controller
     public function destroy(User $user)
     {
         abort_if(! request()->user()->can('archive client user'), 401);
+
+        abort_unless($user->hasExactRoles('client'), 404);
 
         if (auth()->id() === $user->id) {
             return redirect()->route('clients.users.index')->warning('Action stopped', 'You cannot archive the client with whom you are currently logged in.');
@@ -96,6 +98,7 @@ class ClientUserController extends Controller
         abort_if(! request()->user()->can('restore client user'), 401);
 
         $user = User::withArchived()->findOrFail($userId);
+        abort_unless($user->hasExactRoles('client'), 404);
 
         $user->unArchive();
 

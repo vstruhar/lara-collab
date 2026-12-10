@@ -107,3 +107,16 @@ it('archives and restores a client user', function () {
 
     expect(User::find($client->id))->not->toBeNull();
 });
+
+it('restricts client account actions to client-only users', function () {
+    $editor = User::factory()->create();
+    $editor->givePermissionTo('edit client user', 'archive client user', 'restore client user');
+
+    $this->admin->assignRole('client');
+    $this->actingAs($editor);
+
+    $this->get(route('clients.users.edit', $this->admin))->assertNotFound();
+    $this->putJson(route('clients.users.update', $this->admin))->assertNotFound();
+    $this->delete(route('clients.users.destroy', $this->admin))->assertNotFound();
+    $this->post(route('clients.users.restore', $this->admin))->assertNotFound();
+});
