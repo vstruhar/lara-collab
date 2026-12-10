@@ -14,6 +14,9 @@ class UpdateClientRequest extends FormRequest
      */
     public function authorize(): bool
     {
+        abort_unless($this->user()->can('edit client user'), 401);
+        abort_unless($this->route('user')->hasExactRoles('client'), 404);
+
         return true;
     }
 
