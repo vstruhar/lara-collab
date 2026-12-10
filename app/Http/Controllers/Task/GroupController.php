@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class GroupController extends Controller
 {
@@ -56,7 +57,7 @@ class GroupController extends Controller
 
     public function restore(Project $project, int $taskGroupId)
     {
-        $taskGroup = TaskGroup::withArchived()->findOrFail($taskGroupId);
+        $taskGroup = $project->taskGroups()->withArchived()->findOrFail($taskGroupId);
 
         $this->authorize('restore', [$taskGroup, $project]);
 
@@ -85,9 +86,16 @@ class GroupController extends Controller
     {
         $this->authorize('reorder', [TaskGroup::class, $project]);
 
-        TaskGroup::setNewOrder($request->ids);
+        $validated = $request->validate([
+            'ids' => ['present', 'array', 'list'],
+            'ids.*' => ['bail', 'required', 'integer', 'distinct', Rule::exists('task_groups', 'id')
+                ->where('project_id', $project->id)
+                ->whereNull('archived_at')],
+        ]);
 
-        TaskGroupOrderChanged::dispatch($project->id, $request->ids);
+        TaskGroup::setNewOrder($validated['ids']);
+
+        TaskGroupOrderChanged::dispatch($project->id, $validated['ids']);
 
         return response()->json();
     }
