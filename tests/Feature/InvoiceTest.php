@@ -4,6 +4,7 @@ use App\Models\Invoice;
 use App\Models\OwnerCompany;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -81,9 +82,17 @@ it('updates an invoice, changes its status, and serves the pdf', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('Invoices/Edit'));
 
+    DB::enableQueryLog();
     $this->put(route('invoices.update', $invoice), invoicePayload('20260002'))
         ->assertRedirect(route('invoices.index'))
         ->assertSessionHas('flash.title', 'Invoice updated');
+    DB::disableQueryLog();
+
+    // MySQL rejects task ordering on a distinct project ID lookup, but SQLite accepts it.
+    foreach (DB::getQueryLog() as $entry) {
+        $sql = str_replace(['"', '`'], '', $entry['query']);
+        expect($sql)->not->toMatch('/select distinct (?:tasks\.)?project_id from tasks .*order by .*order_column/i');
+    }
 
     $invoice->refresh();
 
