@@ -96,9 +96,7 @@ class TaskController extends Controller
     {
         $this->authorize('update', [$task, $project]);
 
-        (new UpdateTask)->update($task, $request->validated());
-
-        return response()->json();
+        return response()->json((new UpdateTask)->update($task, $request->validated()));
     }
 
     public function reorder(Request $request, Project $project): JsonResponse

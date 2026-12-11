@@ -9,7 +9,7 @@ use App\Models\Task;
 
 class UpdateTask
 {
-    public function update(Task $task, array $data): void
+    public function update(Task $task, array $data): array
     {
         $updateField = key($data);
 
@@ -40,10 +40,13 @@ class UpdateTask
             $task->auditSync('labels', $data['labels']);
         }
 
-        TaskUpdated::dispatch($task, $updateField);
+        $event = new TaskUpdated($task, $updateField);
+        event($event);
 
         if ($updateField === 'hidden_from_clients') {
             TaskVisibilityChanged::dispatch($task);
         }
+
+        return ['value' => $event->value, 'relatedData' => $event->relatedData];
     }
 }

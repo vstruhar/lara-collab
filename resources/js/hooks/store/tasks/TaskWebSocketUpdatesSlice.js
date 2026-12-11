@@ -66,22 +66,10 @@ const createTaskWebSocketUpdatesSlice = (set, get) => ({
         return;
       }
 
-      if (property === 'group_id' && task.group_id !== value) {
-        const result = move(state.tasks, task.group_id, value, index, 0);
-
-        state.tasks[task.group_id] = result[task.group_id];
-        state.tasks[value] = result[value];
-
-        state.tasks[value][0][property] = value;
+      if (property === 'group_id' && !sameId(task.group_id, value)) {
+        Object.assign(state.tasks, move(state.tasks, task.group_id, value, index, 0));
       } else {
-        state.tasks[task.group_id][index][property] = value;
-
-        // If related data is provided, update those properties as well
-        if (relatedData) {
-          Object.keys(relatedData).forEach((key) => {
-            state.tasks[task.group_id][index][key] = relatedData[key];
-          });
-        }
+        Object.assign(groupTasks[index], { [property]: value }, relatedData);
       }
     }));
   },

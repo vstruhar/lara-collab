@@ -93,6 +93,21 @@ it('updates a task', function () {
     Event::assertDispatched(TaskUpdated::class);
 });
 
+it('returns and broadcasts the displayed assignee when assigning and clearing a task', function () {
+    Event::fake([TaskUpdated::class]);
+
+    foreach ([$this->admin, null] as $user) {
+        $response = $this->putJson(route('projects.tasks.update', [$this->project, $this->task]), [
+            'assigned_to_user_id' => $user?->id,
+        ])->assertOk()->assertJsonPath('value', $user?->id);
+
+        $response->assertJsonPath($user ? 'relatedData.assigned_to_user.name' : 'relatedData.assigned_to_user', $user?->name);
+        Event::assertDispatched(TaskUpdated::class, fn ($event) => $event->property === 'assigned_to_user_id'
+            && $event->value === $user?->id
+            && $event->relatedData === $response->json('relatedData'));
+    }
+});
+
 it('completes and reopens a task', function () {
     Event::fake([TaskUpdated::class]);
 

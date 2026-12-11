@@ -42,7 +42,6 @@ export function EditTaskDrawer() {
     usersWithAccessToProject,
     taskGroups,
     labels,
-    priorities,
     openedTask,
     currency,
     auth: { user },
@@ -140,21 +139,7 @@ export function EditTaskDrawer() {
   const updateValue = (field, value) => {
     setData({ ...data, [field]: value });
 
-    const dropdowns = ['labels', 'subscribed_users'];
-    const onBlurInputs = ['name', 'description', 'fixed_price'];
-
-    if (dropdowns.includes(field)) {
-      const options = {
-        labels: value.map(id => labels.find(i => i.id === id)),
-        subscribed_users: value.map(id =>
-          usersWithAccessToProject.find(i => i.id.toString() === id)
-        ),
-      };
-      updateTaskProperty(task, field, value, options[field]);
-    } else if (field === 'priority_id') {
-      const priority = value ? priorities.find(p => p.id === value) : null;
-      updateTaskProperty(task, field, value, priority);
-    } else if (!onBlurInputs.includes(field)) {
+    if (!['name', 'description', 'fixed_price'].includes(field)) {
       updateTaskProperty(task, field, value);
     }
   };

@@ -36,11 +36,14 @@ class TaskUpdated implements ShouldBroadcast, ShouldDispatchAfterCommit
 
         $this->taskId = $task->id;
         $this->property = $updateField;
-        $this->value = $this->task->toArray()[$updateField];
-
-        if ($updateField === 'priority_id') {
-            $this->relatedData = ['priority' => $this->task->toArray()['priority']];
-        }
+        $attributes = $this->task->toArray();
+        $this->value = $attributes[$updateField];
+        $this->relatedData = match ($updateField) {
+            'priority_id' => ['priority' => $attributes['priority']],
+            'assigned_to_user_id' => ['assigned_to_user' => $attributes['assigned_to_user']],
+            'pricing_type' => ['fixed_price' => $attributes['fixed_price']],
+            default => null,
+        };
 
         $this->dontBroadcastToCurrentUser();
     }

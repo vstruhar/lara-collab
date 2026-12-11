@@ -36,34 +36,15 @@ const useTasksStore = create((set, get) => ({
     }
     return null;
   },
-  updateTaskProperty: async (task, property, value, options = null) => {
+  updateTaskProperty: async (task, property, value) => {
     try {
-      await axios
-        .put(
-          route("projects.tasks.update", [task.project_id, task.id]),
-          { [property]: value },
-          { progress: false },
-        );
+      const { data } = await axios.put(
+        route("projects.tasks.update", [task.project_id, task.id]),
+        { [property]: value },
+        { progress: false },
+      );
 
-      return set(produce(state => {
-        const index = state.tasks[task.group_id].findIndex((i) => i.id === task.id);
-
-        if (property === 'group_id' && task.group_id !== value) {
-          const result = move(state.tasks, task.group_id, value, index, 0);
-
-          state.tasks[task.group_id] = result[task.group_id];
-          state.tasks[value] = result[value];
-
-          state.tasks[value][0][property] = value;
-        } else {
-          state.tasks[task.group_id][index][property] = value;
-          // For properties with related objects (e.g., priority_id has priority object)
-          if (options) {
-            const relatedProperty = property.replace('_id', '');
-            state.tasks[task.group_id][index][relatedProperty] = options;
-          }
-        }
-      }));
+      get().updateTaskLocally(task.id, property, data.value, data.relatedData);
     } catch (e) {
       console.error(e);
       alert("Failed to save task property change");
