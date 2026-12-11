@@ -99,3 +99,29 @@ it('reorders task groups', function () {
     expect($second->fresh()->order_column)->toBeLessThan($first->fresh()->order_column);
     Event::assertDispatched(TaskGroupOrderChanged::class);
 });
+
+it('rejects group IDs from another project before changing the order', function () {
+    Event::fake([TaskGroupOrderChanged::class]);
+    ['group' => $foreignGroup] = createProjectWithTask();
+    $group = $this->project->taskGroups()->firstOrFail();
+    $order = $group->order_column;
+
+    $this->postJson(route('projects.task-groups.reorder', $this->project), [
+        'ids' => [$foreignGroup->id, $group->id],
+    ])->assertUnprocessable();
+
+    expect($group->fresh()->order_column)->toBe($order);
+    Event::assertNotDispatched(TaskGroupOrderChanged::class);
+});
+
+it('does not restore a group through another project', function () {
+    Event::fake([TaskGroupRestored::class]);
+    ['group' => $foreignGroup] = createProjectWithTask();
+    $foreignGroup->archive();
+
+    $this->postJson(route('projects.task-groups.restore', [$this->project, $foreignGroup->id]))
+        ->assertNotFound();
+
+    expect(TaskGroup::withArchived()->findOrFail($foreignGroup->id)->archived_at)->not->toBeNull();
+    Event::assertNotDispatched(TaskGroupRestored::class);
+});

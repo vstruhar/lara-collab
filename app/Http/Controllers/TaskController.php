@@ -127,11 +127,10 @@ class TaskController extends Controller
 
         $taskIds = $this->taskIdsInProject($project, $request->input('ids', []));
         $toGroupId = $request->integer('to_group_id');
-        $groupBelongsToProject = $project->taskGroups()->whereKey($toGroupId)->exists();
+        $fromGroupId = $request->integer('from_group_id');
+        $groupIds = array_unique([$fromGroupId, $toGroupId]);
 
-        if (! $groupBelongsToProject) {
-            abort(404);
-        }
+        abort_unless($project->taskGroups()->whereKey($groupIds)->count() === count($groupIds), 404);
 
         if ($taskIds !== []) {
             Task::setNewOrder($taskIds);
@@ -140,7 +139,7 @@ class TaskController extends Controller
 
         TaskGroupChanged::dispatch(
             $project->id,
-            $request->integer('from_group_id'),
+            $fromGroupId,
             $toGroupId,
             $taskIds,
             $this->movedTaskId($project, $request->input('task_id'), $taskIds),

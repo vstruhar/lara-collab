@@ -8,6 +8,7 @@ use App\Events\Task\TaskRestored;
 use App\Events\Task\TaskUpdated;
 use App\Models\Task;
 use App\Models\TaskGroup;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -162,4 +163,19 @@ it('archives and restores a task', function () {
     expect(Task::find($this->task->id))->not->toBeNull();
     Event::assertDispatched(TaskDeleted::class);
     Event::assertDispatched(TaskRestored::class);
+});
+
+it('requires the task to belong to the project on task and comment routes', function () {
+    ['task' => $otherTask] = createProjectWithTask();
+    $developer = User::factory()->create();
+    $developer->assignRole('developer');
+    $this->project->users()->attach($developer);
+    $this->actingAs($developer);
+
+    $target = [$this->project, $otherTask];
+
+    $this->get(route('projects.tasks.open', $target))->assertNotFound();
+    $this->putJson(route('projects.tasks.update', $target), ['name' => 'Changed'])->assertNotFound();
+    $this->getJson(route('projects.tasks.comments', $target))->assertNotFound();
+    $this->postJson(route('projects.tasks.comments.store', $target))->assertNotFound();
 });
