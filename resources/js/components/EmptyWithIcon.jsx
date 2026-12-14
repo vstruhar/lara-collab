@@ -1,30 +1,38 @@
-import { Group, Text, rem } from "@mantine/core";
+import { Stack, Text } from '@mantine/core';
 
 export default function EmptyWithIcon({
   title,
   subtitle,
   icon: Icon,
-  titleFontSize = 22,
+  titleFontSize = 18,
   subtitleFontSize = 14,
-  iconSize = 50,
-  opacity = 0.6,
+  iconSize = 36,
 }) {
   return (
-    <Group gap={20} opacity={opacity}>
+    <Stack
+      gap={4}
+      align='center'
+      ta='center'
+      py='lg'
+    >
       <Icon
-        style={{
-          width: rem(iconSize),
-          height: rem(iconSize),
-        }}
+        size={iconSize}
+        stroke={1.5}
+        color='var(--mantine-color-dimmed)'
       />
-      <div>
-        <Text fz={titleFontSize} fw={600} lh={1.2}>
-          {title}
-        </Text>
-        <Text fz={subtitleFontSize} opacity={0.6}>
-          {subtitle}
-        </Text>
-      </div>
-    </Group>
+      <Text
+        fz={titleFontSize}
+        fw={600}
+        mt={8}
+      >
+        {title}
+      </Text>
+      <Text
+        fz={subtitleFontSize}
+        c='dimmed'
+      >
+        {subtitle}
+      </Text>
+    </Stack>
   );
 }

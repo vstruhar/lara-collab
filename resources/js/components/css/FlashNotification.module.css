@@ -1,29 +1,28 @@
 .container {
-    position: fixed;
-    top: 15px;
-    left: 50%;
-    z-index: 99999;
-    min-width: 400px;
-    max-width: 500px;
+  position: fixed;
+  top: 15px;
+  left: 50%;
+  z-index: 99999;
+  width: min(440px, calc(100vw - 24px));
 }
 
 .icon {
-    margin-top: 0;
-    align-items: normal;
-    width: calc(2.5rem * var(--mantine-scale));
-    height: calc(2.5rem * var(--mantine-scale));
+  margin-top: 0;
+  align-items: normal;
+  width: calc(2.5rem * var(--mantine-scale));
+  height: calc(2.5rem * var(--mantine-scale));
 }
 
 .title {
-    margin-bottom: 2px;
+  margin-bottom: 2px;
 }
 
 .label {
-    font-size: var(--mantine-font-size-md);
-    user-select: none;
+  font-size: var(--mantine-font-size-md);
+  user-select: none;
 }
 
 .message {
-    font-size: var(--mantine-font-size-xs);
-    user-select: none;
+  font-size: var(--mantine-font-size-xs);
+  user-select: none;
 }

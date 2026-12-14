@@ -1,7 +1,6 @@
-.button {
-    border: rem(1px) solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-6));
-
-    @mixin hover {
-        border: rem(1px) solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
-    }
+.button[data-variant='subtle'],
+.button[data-variant='light'] {
+  padding-inline: 6px;
+  border-radius: var(--mantine-radius-sm);
+  font-size: 13px;
 }

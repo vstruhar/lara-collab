@@ -1,7 +1,6 @@
 import GoogleIcon from '@/icons/GoogleIcon';
-import ContainerBox from '@/layouts/ContainerBox';
 import GuestLayout from '@/layouts/GuestLayout';
-import { router } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import {
   Anchor,
   Button,
@@ -13,124 +12,112 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useForm } from '@inertiajs/react';
+import { IconArrowRight } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import LoginNotification from './LoginNotification';
-import classes from './css/Login.module.css';
 
 const Login = ({ notify }) => {
   const [socialLoginPending, setSocialLoginPending] = useState(false);
   const passwordRef = useRef(null);
-
   const form = useForm('post', route('auth.login.attempt'), {
     email: route().params?.email || '',
     password: '',
     remember: false,
   });
 
-  useEffect(() => route().params?.email && passwordRef.current.focus(), []);
+  useEffect(() => {
+    if (route().params?.email) passwordRef.current.focus();
+    const resetPending = () => setSocialLoginPending(false);
+    window.addEventListener('pageshow', resetPending);
+    return () => window.removeEventListener('pageshow', resetPending);
+  }, []);
 
   const submit = e => {
     e.preventDefault();
-
     form.submit({ preserveScroll: true });
   };
 
   return (
     <>
-      <Title
-        ta='center'
-        className={classes.title}
-      >
-        Welcome back!
-      </Title>
+      <Title>Welcome back</Title>
       <Text
         c='dimmed'
-        size='sm'
-        ta='center'
-        mt={5}
+        mt={8}
       >
-        You may login to your account below
+        Sign in to your LaraCollab workspace.
       </Text>
-
-      <LoginNotification notify={notify} />
-
+      {notify && <LoginNotification notify={notify} />}
       <form onSubmit={submit}>
-        <ContainerBox
-          shadow='md'
-          p={30}
-          mt={30}
-          radius='md'
+        <TextInput
+          label='Email address'
+          placeholder='you@company.com'
+          type='email'
+          autoComplete='email'
+          required
+          mt={32}
+          value={form.data.email}
+          onChange={e => form.setData('email', e.target.value)}
+          onBlur={() => form.validate('email')}
+          error={form.errors.email}
+        />
+        <PasswordInput
+          ref={passwordRef}
+          label='Password'
+          placeholder='Enter your password'
+          autoComplete='current-password'
+          required
+          mt='lg'
+          value={form.data.password}
+          onChange={e => form.setData('password', e.target.value)}
+          error={form.errors.password}
+        />
+        <Group
+          justify='space-between'
+          gap='xs'
+          mt='lg'
         >
-          <Group
-            grow
-            mb='md'
-            mt='md'
-          >
-            <Button
-              leftSection={<GoogleIcon />}
-              variant='default'
-              radius='xl'
-              component='a'
-              href={route('auth.login.social.google')}
-              loading={socialLoginPending}
-              onClick={() => setSocialLoginPending(true)}
-            >
-              Google
-            </Button>
-          </Group>
-
-          <Divider
-            label='Or continue with email'
-            labelPosition='center'
-            my='lg'
+          <Checkbox
+            label='Remember me'
+            checked={form.data.remember}
+            onChange={e => form.setData('remember', e.currentTarget.checked)}
           />
-
-          <TextInput
-            label='Email'
-            placeholder='Your email'
-            required
-            value={form.data.email}
-            onChange={e => form.setData('email', e.target.value)}
-            onBlur={() => form.validate('email')}
-            error={form.errors.email}
-          />
-          <PasswordInput
-            ref={passwordRef}
-            label='Password'
-            placeholder='Your password'
-            required
-            mt='md'
-            value={form.data.password}
-            onChange={e => form.setData('password', e.target.value)}
-          />
-          <Group
-            justify='space-between'
-            mt='lg'
+          <Anchor
+            component={Link}
+            href={route('auth.forgotPassword.form')}
+            size='sm'
+            fw={600}
           >
-            <Checkbox label='Remember me' />
-            <Anchor
-              type='button'
-              size='sm'
-              onClick={() => router.get(route('auth.forgotPassword.form'))}
-            >
-              Forgot password?
-            </Anchor>
-          </Group>
-          <Button
-            type='submit'
-            fullWidth
-            mt='xl'
-            disabled={form.processing}
-          >
-            Sign in
-          </Button>
-        </ContainerBox>
+            Forgot password?
+          </Anchor>
+        </Group>
+        <Button
+          type='submit'
+          fullWidth
+          mt={26}
+          loading={form.processing}
+          rightSection={<IconArrowRight size={17} />}
+        >
+          Sign in
+        </Button>
       </form>
+      <Divider
+        label='or'
+        my='xl'
+      />
+      <Button
+        leftSection={<GoogleIcon style={{ width: 18, height: 18 }} />}
+        variant='default'
+        fullWidth
+        component='a'
+        href={route('auth.login.social.google')}
+        loading={socialLoginPending}
+        onClick={() => setSocialLoginPending(true)}
+      >
+        Continue with Google
+      </Button>
     </>
   );
 };
 
-Login.layout = page => <GuestLayout title='Login'>{page}</GuestLayout>;
-
+Login.layout = page => <GuestLayout title='Sign in'>{page}</GuestLayout>;
 export default Login;

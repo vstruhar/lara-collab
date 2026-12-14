@@ -177,7 +177,7 @@ export function EditTaskDrawer() {
       onClose={handleCloseDrawer}
       title={
         <Group
-          ml={25}
+          ml={{ base: 0, sm: 25 }}
           my='sm'
           wrap='nowrap'
         >
@@ -185,12 +185,14 @@ export function EditTaskDrawer() {
             size='md'
             radius='xl'
             color='green'
+            aria-label='Complete task'
+            disabled={!can('complete task')}
             checked={task?.completed_at !== null}
             onChange={e => complete(task, e.currentTarget.checked)}
             className={can('complete task') ? classes.checkbox : classes.disabledCheckbox}
           />
           <Text
-            fz={rem(27)}
+            fz={{ base: 18, sm: rem(24) }}
             fw={600}
             lh={1.2}
             td={task?.completed_at !== null ? 'line-through' : null}
@@ -213,14 +215,14 @@ export function EditTaskDrawer() {
           <Group
             justify='space-between'
             align='center'
-            wrap='nowrap'
-            ml={24}
+            wrap='wrap'
+            ml={{ base: 0, sm: 24 }}
             mb='xs'
-            mr={24}
+            mr={{ base: 0, sm: 24 }}
           >
             <Breadcrumbs
-              c='dark.3'
-              separator='I'
+              c='dimmed'
+              separator='/'
               separatorMargin='sm'
               styles={{ separator: { opacity: 0.3 } }}
             >

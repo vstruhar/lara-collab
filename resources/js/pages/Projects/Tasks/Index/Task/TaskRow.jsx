@@ -1,93 +1,105 @@
-import { Label } from "@/components/Label";
-import useTaskDrawerStore from "@/hooks/store/useTaskDrawerStore";
-import useTasksStore from "@/hooks/store/useTasksStore";
-import { isOverdue } from "@/utils/task";
-import { shortName } from "@/utils/user";
-import { Draggable } from "@hello-pangea/dnd";
-import { Link } from "@inertiajs/react";
-import { Checkbox, Flex, Group, Pill, Text, Tooltip, rem } from "@mantine/core";
-import { IconGripVertical } from "@tabler/icons-react";
-import TaskActions from "../TaskActions";
-import classes from "./css/TaskRow.module.css";
+import { Label } from '@/components/Label';
+import useTaskDrawerStore from '@/hooks/store/useTaskDrawerStore';
+import useTasksStore from '@/hooks/store/useTasksStore';
+import { isOverdue } from '@/utils/task';
+import { getInitials } from '@/utils/user';
+import { Draggable } from '@hello-pangea/dnd';
+import { Link } from '@inertiajs/react';
+import { Avatar, Checkbox, Group, Tooltip, UnstyledButton } from '@mantine/core';
+import { IconGripVertical } from '@tabler/icons-react';
+import TaskActions from '../TaskActions';
+import classes from './css/TaskRow.module.css';
 
 export default function TaskRow({ task, index }) {
   const { complete } = useTasksStore();
   const { openEditTask } = useTaskDrawerStore();
+  const user = task.assigned_to_user;
+  const done = task.completed_at !== null;
 
   return (
-    <Draggable draggableId={"task-" + task.id} index={index}>
-      {(provided, snapshot) => (
-        <Flex
+    <Draggable
+      draggableId={'task-' + task.id}
+      index={index}
+      isDragDisabled={!can('reorder task')}
+    >
+      {provided => (
+        <div
           {...provided.draggableProps}
           ref={provided.innerRef}
-          className={`${classes.task} ${snapshot.isDragging && classes.itemDragging} ${
-            task.completed_at !== null && classes.completed
-          }`}
-          wrap="nowrap"
+          className={classes.task}
+          data-done={done}
         >
           {task.priority && (
-            <Tooltip label={task.priority.label + " priority"} withArrow openDelay={300}>
+            <Tooltip
+              label={task.priority.label + ' priority'}
+              withArrow
+            >
               <div
                 className={classes.priorityIndicator}
                 style={{ backgroundColor: task.priority.color }}
               />
             </Tooltip>
           )}
-
-          <Group gap="sm" wrap="nowrap" w="100%">
-            <div {...provided.dragHandleProps}>
+          {can('reorder task') && (
+            <div
+              {...provided.dragHandleProps}
+              className={classes.dragHandle}
+            >
               <IconGripVertical
-                style={{
-                  width: rem(18),
-                  height: rem(18),
-                  display: can("reorder task") ? "inline" : "none",
-                }}
+                size={18}
                 stroke={1.5}
-                className={classes.dragHandle}
               />
             </div>
-
-            <Checkbox
-              size="sm"
-              radius="xl"
-              color="green"
-              checked={task.completed_at !== null}
-              onChange={(e) => complete(task, e.currentTarget.checked)}
-              className={can("complete task") ? classes.checkbox : classes.disabledCheckbox}
-            />
-
-            {task.assigned_to_user && (
-              <Link href={route("users.edit", task.assigned_to_user.id)}>
-                <Tooltip label={task.assigned_to_user.name} openDelay={1000} withArrow>
-                  <Pill size="sm" className={classes.user}>
-                    {shortName(task.assigned_to_user.name)}
-                  </Pill>
-                </Tooltip>
-              </Link>
-            )}
-
-            <Text
+          )}
+          <Checkbox
+            size='sm'
+            radius='xl'
+            color='green'
+            checked={done}
+            disabled={!can('complete task')}
+            aria-label={`Complete ${task.name}`}
+            onChange={e => complete(task, e.currentTarget.checked)}
+          />
+          <div className={classes.content}>
+            <UnstyledButton
               className={classes.name}
-              size="sm"
-              fw={500}
-              truncate="end"
-              c={isOverdue(task) && task.completed_at === null ? "red.7" : ""}
+              c={isOverdue(task) && !done ? 'var(--danger)' : undefined}
               onClick={() => openEditTask(task)}
             >
-              #{task.number + ": " + task.name}
-            </Text>
-
-            <Group wrap="nowrap" style={{ rowGap: rem(3), columnGap: rem(12) }}>
-              {task.labels.map((label) => (
-                <Label key={label.id} name={label.name} color={label.color} />
-              ))}
-            </Group>
-
-            {(can("archive task") || can("restore task")) && (
-              <TaskActions task={task} className={classes.actions} />
+              <span>#{task.number}</span> {task.name}
+            </UnstyledButton>
+            {task.labels.length > 0 && (
+              <Group gap={8}>
+                {task.labels.map(label => (
+                  <Label
+                    key={label.id}
+                    name={label.name}
+                    color={label.color}
+                  />
+                ))}
+              </Group>
             )}
-          </Group>
-        </Flex>
+          </div>
+          {user && (
+            <Tooltip
+              label={user.name}
+              withArrow
+            >
+              <Avatar
+                component={Link}
+                href={route('users.edit', user.id)}
+                aria-label={user.name}
+                size={27}
+                radius='xl'
+                src={user.avatar}
+                color='blue'
+              >
+                {getInitials(user.name)}
+              </Avatar>
+            </Tooltip>
+          )}
+          {(can('archive task') || can('restore task')) && <TaskActions task={task} />}
+        </div>
       )}
     </Draggable>
   );

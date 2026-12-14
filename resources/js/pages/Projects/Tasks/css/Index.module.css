@@ -1,16 +1,20 @@
-:global(.kanban-view) {
-    .viewport {
-        display: flex;
-        gap: rem(15px);
+.viewport {
+  min-width: 0;
+}
 
-        padding-left: 4rem;
-        padding-right: 4rem;
+:global(.kanban-view) .viewport {
+  display: flex;
+  gap: 16px;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  padding: 2px;
+  max-height: max(440px, calc(100dvh - 244px));
+}
 
-        height: calc(100dvh - 147px);
-    }
-
-    overflow-x: auto;
-    margin-left: -4rem;
-    margin-right: -4rem;
-    margin-bottom: -4rem;
+.filters {
+  padding: 18px;
+  background: var(--surface);
+  border-radius: var(--mantine-radius-md);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-border);
 }

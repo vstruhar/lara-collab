@@ -1,35 +1,226 @@
-.card {
-    transition: 0.3s ease all;
-
-    @mixin hover {
-        border: 1px solid light-dark(var(--mantine-color-gray-4), var(--mantine-color-gray-7));
-
-        .title {
-            color: var(--mantine-color-blue-5);
-        }
-    }
+.hero {
+  position: relative;
+  isolation: isolate;
+  min-height: 158px;
+  padding: 28px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-bottom: 24px;
+  border-radius: var(--mantine-radius-lg);
+  background: light-dark(#e6efff, #203050);
+  overflow: hidden;
 }
 
-.link {
-    @mixin hover {
-        cursor: pointer;
-    }
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(68%, 530px);
+  background: url('../../../../images/alpine.svg') right 37% / cover;
+  mask-image: linear-gradient(90deg, transparent, black 38%);
+  z-index: -1;
 }
 
-.myMasonryGrid {
-    display: flex;
-    width: auto;
+:global([data-mantine-color-scheme='dark']) .hero::before {
+  filter: brightness(0.75) saturate(1.2);
 }
 
-.myMasonryGridColumn {
-    padding-left: rem(20px);
-    background-clip: padding-box;
+.hero h1 {
+  max-width: 56%;
+  font-size: clamp(24px, 2.4vw, 34px);
+  letter-spacing: -0.035em;
+}
 
-    &:first-child {
-        padding-left: 0;
-    }
+.columns,
+.side {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+  min-width: 0;
+}
 
-    >div {
-        margin-bottom: rem(20px);
-    }
+.columns {
+  grid-template-columns: minmax(0, 1.42fr) minmax(320px, 1fr);
+}
+
+.heading,
+.row,
+.more,
+.time,
+.empty {
+  display: flex;
+  align-items: center;
+}
+
+.heading,
+.row {
+  padding-inline: 22px;
+  gap: 14px;
+}
+
+.heading {
+  justify-content: space-between;
+  min-height: 64px;
+}
+
+.heading h2 {
+  font-size: 19px;
+}
+
+.more {
+  gap: 5px;
+  text-decoration: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.columns :global(.mantine-Tabs-tab) {
+  font-weight: 600;
+  padding-inline: 10px;
+  color: var(--secondary);
+}
+
+.columns :global(.mantine-Tabs-tab[data-active]) {
+  color: var(--accent);
+}
+
+.count {
+  color: var(--danger);
+  background: light-dark(#ffedf0, #492938);
+  border-radius: 20px;
+  padding: 3px 7px;
+  font-size: 12px;
+}
+
+.scroll {
+  max-height: 342px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.expand {
+  display: block;
+  width: 100%;
+  padding-block: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  text-align: center;
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  position: relative;
+  text-decoration: none;
+  color: inherit;
+  padding-block: 15px;
+  overflow-wrap: anywhere;
+  outline-offset: -3px;
+}
+
+.row + .row,
+.scroll {
+  border-top: 1px solid var(--line);
+}
+
+.details {
+  flex: 1;
+  min-width: 0;
+}
+
+.time {
+  gap: 5px;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+
+.time[data-overdue='true'],
+.late {
+  color: var(--danger);
+}
+
+.subject {
+  font-size: 13px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.subject::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.comment {
+  margin-top: 5px;
+  color: var(--secondary);
+  font-size: 14px;
+}
+
+.comment p {
+  margin: 0;
+}
+
+.comment a {
+  position: relative;
+}
+
+.empty {
+  min-height: 168px;
+  gap: 14px;
+  color: var(--mantine-color-dimmed);
+  flex-direction: column;
+  justify-content: center;
+}
+
+@media (hover: hover) {
+  .expand:hover,
+  .row:hover {
+    background-color: var(--mantine-color-body);
+  }
+  .more:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (max-width: 51em), (min-width: 62em) and (max-width: 68em) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 36em) {
+  .columns,
+  .side {
+    gap: 16px;
+  }
+  .hero {
+    margin-bottom: 16px;
+    min-height: 134px;
+    padding: 18px;
+  }
+  .hero::before {
+    width: 78%;
+    background-position: right 42%;
+    mask-image: linear-gradient(90deg, transparent 28%, black 100%);
+  }
+  .hero h1 {
+    max-width: 76%;
+  }
+  .heading,
+  .row {
+    padding-inline: 14px;
+    gap: 8px;
+  }
+  .tasks .row {
+    align-items: start;
+    flex-direction: column;
+  }
+  .details {
+    max-width: 100%;
+  }
 }

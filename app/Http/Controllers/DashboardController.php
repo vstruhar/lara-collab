@@ -48,7 +48,8 @@ class DashboardController extends Controller
                 ->where('assigned_to_user_id', $user->id)
                 ->with('project:id,name')
                 ->with('taskGroup:id,name')
-                ->orderBy('assigned_at')
+                ->latest('assigned_at')
+                ->latest('id')
                 ->limit(10)
                 ->get(['id', 'name', 'assigned_at', 'group_id', 'project_id']),
             'recentComments' => Comment::query()

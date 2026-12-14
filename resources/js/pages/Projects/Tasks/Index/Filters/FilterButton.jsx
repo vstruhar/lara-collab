@@ -1,30 +1,26 @@
-import { Button, rem } from "@mantine/core";
-import { IconCheck } from "@tabler/icons-react";
-import classes from "./css/FilterButton.module.css";
+import { Button } from '@mantine/core';
+import { IconSquare, IconSquareCheckFilled } from '@tabler/icons-react';
+import classes from './css/FilterButton.module.css';
 
 export default function FilterButton({ selected, children, ...props }) {
+  const Indicator = selected ? IconSquareCheckFilled : IconSquare;
   return (
     <Button
       className={classes.button}
-      variant={selected ? "filled" : "default"}
-      radius="md"
-      justify="flex-start"
-      size="xs"
+      aria-pressed={selected}
+      variant={selected ? 'light' : 'subtle'}
+      c={selected ? 'var(--accent)' : 'var(--secondary)'}
+      radius='md'
+      justify='flex-start'
+      size='xs'
       fullWidth
       leftSection={
-        <IconCheck
-          stroke={2}
-          opacity={selected ? 1 : 0.2}
-          radius="xl"
-          style={{
-            width: rem(13),
-            height: rem(13),
-            marginLeft: rem(3),
-            marginRight: rem(3),
-          }}
+        <Indicator
+          size={16}
+          stroke={1.6}
         />
       }
-      style={{ height: rem(32) }}
+      h={32}
       {...props}
     >
       {children}

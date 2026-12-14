@@ -46,6 +46,7 @@ export default function TableRowActions({
       {children}
       {can(editPermission) && !route().params.archived && (
         <ActionIcon
+          aria-label='Edit'
           variant='subtle'
           color='blue'
           onClick={() => redirectTo(editRoute, item.id)}
@@ -69,6 +70,7 @@ export default function TableRowActions({
           >
             <Menu.Target>
               <ActionIcon
+                aria-label='More actions'
                 variant='subtle'
                 color='gray'
               >

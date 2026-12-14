@@ -1,104 +1,73 @@
 import Card from '@/components/Card';
-import EmptyWithIcon from '@/components/EmptyWithIcon';
 import { dateTime, diffForHumans } from '@/utils/datetime';
 import { sanitizeHtml } from '@/utils/sanitizeHtml';
-import { redirectTo } from '@/utils/route';
-import {
-  Avatar,
-  Box,
-  Center,
-  Divider,
-  Group,
-  ScrollArea,
-  Stack,
-  Text,
-  Title,
-  Tooltip,
-} from '@mantine/core';
-import { IconMessage } from '@tabler/icons-react';
-import classes from './css/RecentComments.module.css';
+import { getInitials } from '@/utils/user';
+import { Link } from '@inertiajs/react';
+import { Avatar, Group, Text, Title } from '@mantine/core';
+import { IconMessages } from '@tabler/icons-react';
+import classes from '../css/Index.module.css';
 
 export default function RecentComments({ comments }) {
   return (
-    <Card bg='none'>
-      <Title
-        order={3}
-        ml={15}
-      >
-        Recent comments
-      </Title>
-
-      <Divider my={14} />
-
-      {comments.length > 0 ? (
-        <ScrollArea
-          h={300}
-          scrollbarSize={7}
-        >
-          <Stack gap={6}>
-            {comments.map(comment => (
-              <Box
-                key={comment.id}
-                className={classes.item}
-                onClick={() =>
-                  redirectTo('projects.tasks.open', [comment.task.project_id, comment.task_id])
-                }
+    <Card>
+      <div className={classes.heading}>
+        <Title order={2}>Recent comments</Title>
+      </div>
+      <div className={classes.scroll}>
+        {comments.length ? (
+          comments.map(comment => (
+            <article
+              key={comment.id}
+              className={classes.row}
+            >
+              <Avatar
+                src={comment.user.avatar}
+                color='blue'
+                radius='xl'
               >
-                <Group justify='space-between'>
-                  <Group
-                    gap='xs'
-                    align='start'
+                {getInitials(comment.user.name)}
+              </Avatar>
+              <div className={classes.details}>
+                <Group
+                  justify='space-between'
+                  gap={6}
+                >
+                  <Text
+                    size='sm'
+                    fw={600}
                   >
-                    <Avatar
-                      src={comment.user.avatar}
-                      radius='xl'
-                      color='blue'
-                    />
-                    <div>
-                      <Text
-                        size='sm'
-                        c='blue'
-                        fw={600}
-                      >
-                        {comment.user.name}
-                      </Text>
-                      <Text
-                        fz={11}
-                        fw={500}
-                        c='dimmed'
-                      >
-                        {comment.task.project.name}
-                      </Text>
-                    </div>
-                  </Group>
-                  <Tooltip
-                    label={dateTime(comment.created_at)}
-                    openDelay={250}
-                    withArrow
+                    {comment.user.name}
+                  </Text>
+                  <time
+                    className={classes.time}
+                    title={dateTime(comment.created_at)}
                   >
-                    <Text size='xs'>{diffForHumans(comment.created_at)}</Text>
-                  </Tooltip>
+                    {diffForHumans(comment.created_at)}
+                  </time>
                 </Group>
-                <Text
-                  pl={49}
-                  fz={11}
-                  mt={5}
+                <Link
+                  className={classes.subject}
+                  href={route('projects.tasks.open', [comment.task.project_id, comment.task_id])}
+                >
+                  {comment.task.project.name} · {comment.task.name}
+                </Link>
+                <div
                   className={classes.comment}
                   dangerouslySetInnerHTML={{ __html: sanitizeHtml(comment.content) }}
-                ></Text>
-              </Box>
-            ))}
-          </Stack>
-        </ScrollArea>
-      ) : (
-        <Center my={30}>
-          <EmptyWithIcon
-            title='No comments'
-            subtitle='On your tasks'
-            icon={IconMessage}
-          />
-        </Center>
-      )}
+                />
+              </div>
+            </article>
+          ))
+        ) : (
+          <div className={classes.empty}>
+            <IconMessages
+              size={36}
+              stroke={1.5}
+            />
+            <Text size='sm'>No comments on your tasks yet</Text>
+          </div>
+        )}
+      </div>
     </Card>
   );
 }

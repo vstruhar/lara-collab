@@ -1,79 +1,137 @@
-import { stopOnIgnoreLink } from "@/utils/domEvents";
-import { getInitials } from "@/utils/user";
-import { Link } from "@inertiajs/react";
-import { Avatar, Card, Group, Progress, Text, Tooltip } from "@mantine/core";
-import ToggleFavorite from "./FavoriteToggle";
-import ProjectCardActions from "./ProjectCardActions";
-import classes from "./css/ProjectCard.module.css";
+import { getInitials } from '@/utils/user';
+import { Link } from '@inertiajs/react';
+import { Avatar, Group, Progress, Text, Tooltip } from '@mantine/core';
+import { IconFolder } from '@tabler/icons-react';
+import ToggleFavorite from './FavoriteToggle';
+import ProjectCardActions from './ProjectCardActions';
+import classes from './css/ProjectCard.module.css';
 
 export default function ProjectCard({ item }) {
-  const completedPercent = (item.completed_tasks_count / item.all_tasks_count) * 100;
-  const overduePercent = (item.overdue_tasks_count / item.all_tasks_count) * 100;
+  const {
+    completed_tasks_count: done,
+    overdue_tasks_count: overdue,
+    all_tasks_count: total,
+    users_with_access: users,
+  } = item;
+  const completedPercent = total ? (done / total) * 100 : 0;
 
   return (
-    <Link
-      href={route("projects.tasks", item.id)}
-      className={classes.link}
-      onClick={stopOnIgnoreLink}
-    >
-      <Card withBorder padding="xl" radius="md" w={350} className={classes.card}>
-        <Group justify="space-between">
-          <Text fz={23} fw={700} className={classes.title}>
+    <article className={classes.card}>
+      <Group
+        align='center'
+        gap='sm'
+        wrap='nowrap'
+      >
+        <IconFolder
+          size={26}
+          color='var(--accent)'
+          stroke={1.8}
+        />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Link
+            href={route('projects.tasks', item.id)}
+            className={classes.link}
+          >
             {item.name}
+          </Link>
+          <Text
+            size='xs'
+            c='dimmed'
+          >
+            {item.client_company?.name}
           </Text>
-          <ToggleFavorite item={item} />
-        </Group>
-
-        <Text fz="sm" fw={500}>
-          {item.client_company?.name}
+        </div>
+        <ToggleFavorite item={item} />
+      </Group>
+      <Text
+        fz='sm'
+        c='var(--secondary)'
+        my='lg'
+        style={{ flex: 1 }}
+      >
+        {item.description}
+      </Text>
+      <Group
+        justify='space-between'
+        gap={4}
+      >
+        <Text
+          size='sm'
+          fw={500}
+        >
+          {done} of {total} tasks
         </Text>
-
-        {item.description?.length > 0 && (
-          <Text fz="sm" c="dimmed" mt="lg">
-            {item.description}
+        <Text
+          size='sm'
+          fw={600}
+        >
+          {Math.round(completedPercent)}%
+        </Text>
+      </Group>
+      <Progress.Root
+        mt={8}
+        radius='xl'
+        size={7}
+        bg='var(--subtle)'
+      >
+        <Progress.Section
+          value={completedPercent}
+          color='blue'
+          aria-label='Completed tasks'
+        />
+        <Progress.Section
+          value={total ? (overdue / total) * 100 : 0}
+          color='red'
+          aria-label='Overdue tasks'
+        />
+      </Progress.Root>
+      <Group
+        justify='space-between'
+        mt='lg'
+        gap='xs'
+        wrap='nowrap'
+      >
+        <Avatar.Group
+          spacing={7}
+          className={classes.people}
+        >
+          {users.slice(0, 4).map(user => (
+            <Tooltip
+              key={user.id}
+              label={user.name}
+              openDelay={300}
+            >
+              <Avatar
+                src={user.avatar}
+                alt={user.name}
+                color='blue'
+                size={29}
+                radius='xl'
+              >
+                {getInitials(user.name)}
+              </Avatar>
+            </Tooltip>
+          ))}
+          {users.length > 4 && (
+            <Avatar
+              size={29}
+              radius='xl'
+            >
+              +{users.length - 4}
+            </Avatar>
+          )}
+        </Avatar.Group>
+        {overdue > 0 && (
+          <Text
+            size='xs'
+            c='var(--danger)'
+            ml='auto'
+          >
+            {overdue} overdue
           </Text>
         )}
-
-        <Text c="dimmed" fz="sm" mt="md">
-          Completed tasks:{" "}
-          <Text span fw={500} c="bright">
-            {item.completed_tasks_count} / {item.all_tasks_count}
-          </Text>
-        </Text>
-
-        <Progress.Root value={item.all_tasks_count} mt={10} radius="xl">
-          <Tooltip label={`Completed: ${item.completed_tasks_count}`} withArrow>
-            <Progress.Section value={completedPercent} color="blue" />
-          </Tooltip>
-          <Tooltip label={`Overdue: ${item.overdue_tasks_count}`} withArrow>
-            <Progress.Section value={overduePercent} color="red" />
-          </Tooltip>
-          <Progress.Section value={100 - (completedPercent + overduePercent)} color="gray" />
-        </Progress.Root>
-
-        <Group justify="space-between" mt="md">
-          <Avatar.Group spacing="sm">
-            {item.users_with_access.slice(0, 4).map((user) => (
-              <Tooltip key={user.id} label={user.name} openDelay={300} withArrow>
-                <Avatar
-                  src={user.avatar}
-                  radius="xl"
-                  style={{ cursor: "default" }}
-                  data-ignore-link
-                  className={classes.avatar}
-                >
-                  {getInitials(user.name)}
-                </Avatar>
-              </Tooltip>
-            ))}
-            {item.users_with_access.length - 4 > 0 && (
-              <Avatar radius="xl">+{item.users_with_access.length - 4}</Avatar>
-            )}
-          </Avatar.Group>
-
-          <ProjectCardActions item={item} />
-        </Group>
-      </Card>
-    </Link>
+        <ProjectCardActions item={item} />
+      </Group>
+    </article>
   );
 }

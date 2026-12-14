@@ -1,14 +1,12 @@
-import ArchivedFilterButton from '@/components/ArchivedFilterButton';
+import { reloadWithQuery } from '@/utils/route';
+import IndexToolbar from '@/components/IndexToolbar';
 import Pagination from '@/components/Pagination';
-import SearchInput from '@/components/SearchInput';
 import TableHead from '@/components/TableHead';
 import TableRowEmpty from '@/components/TableRowEmpty';
 import Layout from '@/layouts/MainLayout';
-import { redirectTo, reloadWithQuery } from '@/utils/route';
 import { actionColumnVisibility, prepareColumns } from '@/utils/table';
 import { usePage } from '@inertiajs/react';
-import { Button, Grid, Group, Table } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { Table } from '@mantine/core';
 import TableRow from './TableRow';
 
 const ClientCompaniesIndex = () => {
@@ -36,39 +34,18 @@ const ClientCompaniesIndex = () => {
     <TableRowEmpty colSpan={columns.length} />
   );
 
-  const search = search => reloadWithQuery({ search });
   const sort = sort => reloadWithQuery(sort);
 
   return (
     <>
-      <Grid
-        justify='space-between'
-        align='center'
-      >
-        <Grid.Col span='content'>
-          <Group>
-            <SearchInput
-              placeholder='Search companies'
-              search={search}
-            />
-            <ArchivedFilterButton />
-          </Group>
-        </Grid.Col>
-        <Grid.Col span='content'>
-          {can('create client company') && (
-            <Button
-              leftSection={<IconPlus size={14} />}
-              radius='xl'
-              onClick={() => redirectTo('clients.companies.create')}
-            >
-              Create
-            </Button>
-          )}
-        </Grid.Col>
-      </Grid>
+      <IndexToolbar
+        placeholder='Search companies'
+        createLabel='Create company'
+        createRoute={can('create client company') && 'clients.companies.create'}
+      />
 
       <Table.ScrollContainer
-        miw={800}
+        minWidth={800}
         my='lg'
       >
         <Table verticalSpacing='sm'>

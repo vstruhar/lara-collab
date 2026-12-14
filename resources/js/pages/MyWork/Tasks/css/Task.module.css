@@ -1,34 +1,35 @@
-.user {
-    background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
-    border-radius: var(--mantine-radius-xl);
-    border: rem(1px) solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-6));
-    transition: 0.3s ease border, 0.3s ease color;
-
-    @mixin hover {
-        color: light-dark(var(--mantine-color-dark-4), var(--mantine-color-white));
-        border: rem(1px) solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
-    }
-
-    &>span {
-        cursor: pointer;
-    }
-}
-
 .task {
-    transition: 0.3s ease color, 0.3s ease background-color;
-    padding: 5px 10px 5px 15px;
-    border-radius: var(--mantine-radius-md);
-
-    @mixin hover {
-        color: light-dark(var(--mantine-color-dark-4), var(--mantine-color-white));
-        background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-gray-9));
-    }
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: inherit;
+  border-top: 1px solid var(--line);
+  padding: 14px 20px;
+  outline-offset: -3px;
 }
 
-.name {
-    cursor: pointer;
+.details {
+  flex: 1;
+  min-width: 0;
 }
 
-.completed {
-    opacity: 0.35;
+.details p > span {
+  color: var(--mantine-color-dimmed);
+  margin-inline-end: 5px;
+  font-weight: 400;
+}
+
+@media (max-width: 36em) {
+  .task {
+    align-items: start;
+    flex-direction: column;
+    padding-inline: 14px;
+  }
+}
+
+@media (hover: hover) {
+  .task:hover {
+    background: var(--mantine-color-body);
+  }
 }

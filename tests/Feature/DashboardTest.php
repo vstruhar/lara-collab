@@ -62,3 +62,23 @@ it('returns the requested dropdown values', function () {
         ->assertJsonPath('mentionProjectUsers.0', $this->admin->name)
         ->assertJsonStructure(['users', 'clients', 'mentionProjectUsers']);
 });
+
+it('shows the ten newest assignments first on the dashboard', function () {
+    $this->task->update(['assigned_to_user_id' => $this->admin->id]);
+    $this->task->updateQuietly(['assigned_at' => now()->subDay()]);
+
+    foreach (range(2, 11) as $number) {
+        $task = $this->task->replicate();
+        $task->number = $number;
+        $task->name = "Task $number";
+        $task->save();
+        $task->updateQuietly(['assigned_at' => now()->subHours(12 - $number)]);
+    }
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('recentlyAssignedTasks', 10)
+            ->where('recentlyAssignedTasks.0.name', 'Task 11')
+            ->where('recentlyAssignedTasks.9.name', 'Task 2'));
+});

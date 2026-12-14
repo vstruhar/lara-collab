@@ -1,76 +1,72 @@
-import Card from "@/components/Card";
-import { redirectTo } from "@/utils/route";
-import { Group, RingProgress, Stack, Text, Title, Tooltip, rem } from "@mantine/core";
-import { IconStarFilled } from "@tabler/icons-react";
-import round from "lodash/round";
-import classes from "./css/ProjectCard.module.css";
+import { Link } from '@inertiajs/react';
+import { Group, RingProgress, Text } from '@mantine/core';
+import { IconStarFilled } from '@tabler/icons-react';
+import classes from '../css/Index.module.css';
 
 export function ProjectCard({ project }) {
-  let completedPercent = 0;
-  let overduePercent = 0;
-
-  if (project.all_tasks_count > 0) {
-    completedPercent = (project.completed_tasks_count / project.all_tasks_count) * 100;
-    overduePercent = (project.overdue_tasks_count / project.all_tasks_count) * 100;
-  }
-
+  const {
+    all_tasks_count: total,
+    completed_tasks_count: done,
+    overdue_tasks_count: late,
+  } = project;
+  const percent = total ? Math.round((done / total) * 100) : 0;
   return (
-    <Card bg="none">
-      <Group justify="space-between" wrap="nowrap">
-        <Stack gap={6}>
-          <Group justify="space-between">
-            <Title
-              fz={24}
-              onClick={() => redirectTo("projects.tasks", project.id)}
-              className={classes.link}
-            >
-              {project.favorite && (
-                <IconStarFilled
-                  style={{
-                    color: "var(--mantine-color-yellow-4)",
-                    width: rem(15),
-                    height: rem(15),
-                    marginRight: 10,
-                  }}
-                />
-              )}
-              {project.name}
-            </Title>
-          </Group>
-          <Text fz="xs" fw={700} c="dimmed" mb={4}>
+    <Link
+      href={route('projects.tasks', project.id)}
+      className={classes.row}
+    >
+      <RingProgress
+        size={68}
+        thickness={6}
+        roundCaps
+        rootColor='var(--subtle)'
+        sections={[{ value: percent, color: percent === 100 ? 'teal' : 'blue' }]}
+        label={
+          <Text
+            fz={13}
+            fw={700}
+            ta='center'
+          >
+            {percent}%
+          </Text>
+        }
+      />
+      <div className={classes.details}>
+        <Group
+          gap={5}
+          wrap='nowrap'
+        >
+          {project.favorite && (
+            <IconStarFilled
+              size={15}
+              color='var(--mantine-color-yellow-6)'
+            />
+          )}
+          <Text
+            fw={600}
+            truncate
+          >
+            {project.name}
+          </Text>
+        </Group>
+        {project.client_company && (
+          <Text
+            size='xs'
+            c='dimmed'
+            truncate
+          >
             {project.client_company.name}
           </Text>
-          <div>
-            <Tooltip label="Completed tasks" openDelay={500} withArrow>
-              <Text fz="lg" fw={500} inline span>
-                Tasks: {project.completed_tasks_count} / {project.all_tasks_count}
-              </Text>
-            </Tooltip>
-          </div>
-        </Stack>
-        <RingProgress
-          size={100}
-          thickness={10}
-          sections={[
-            { value: 100 - (completedPercent + overduePercent), color: "gray" },
-            {
-              value: overduePercent,
-              color: "red",
-              tooltip: `Overdue: ${project.overdue_tasks_count}`,
-            },
-            {
-              value: completedPercent,
-              color: "blue",
-              tooltip: `Completed: ${project.completed_tasks_count}`,
-            },
-          ]}
-          label={
-            <Text fz={15} fw={700} ta="center">
-              {round(completedPercent)}%
-            </Text>
-          }
-        />
-      </Group>
-    </Card>
+        )}
+        <Text
+          fz={13}
+          mt={4}
+          c='var(--secondary)'
+        >
+          {done} of {total} tasks completed
+          {late > 0 && <span className={classes.late}> · {late} overdue</span>}
+        </Text>
+      </div>
+    </Link>
   );
 }

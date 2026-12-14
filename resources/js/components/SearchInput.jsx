@@ -1,38 +1,40 @@
-import { reloadWithoutQueryParams } from "@/utils/route";
-import { TextInput, rem } from "@mantine/core";
-import { useDebouncedValue, useDidUpdate } from "@mantine/hooks";
-import { IconSearch, IconX } from "@tabler/icons-react";
-import { useState } from "react";
+import { reloadWithoutQueryParams } from '@/utils/route';
+import { CloseButton, TextInput } from '@mantine/core';
+import { useDebouncedValue, useDidUpdate } from '@mantine/hooks';
+import { IconSearch } from '@tabler/icons-react';
+import { useState } from 'react';
 
 export default function SearchInput({ search, ...props }) {
-  const [value, setValue] = useState(route().params.search || "");
+  const initialSearch = route().params.search || '';
+  const [value, setValue] = useState(initialSearch);
   const [debounced] = useDebouncedValue(value, 250);
 
   useDidUpdate(() => {
-    if (debounced !== "") search(debounced);
-    else reloadWithoutQueryParams({ exclude: ["search"] });
+    if (initialSearch === '') setValue('');
+  }, [initialSearch]);
+
+  useDidUpdate(() => {
+    if (debounced === initialSearch) return;
+    if (debounced !== '') search(debounced);
+    else reloadWithoutQueryParams({ exclude: ['search'] });
   }, [debounced]);
 
   return (
     <TextInput
+      aria-label={props.placeholder}
       value={value}
-      onChange={(event) => setValue(event.currentTarget.value)}
-      radius="xl"
-      leftSectionWidth={42}
+      onChange={event => setValue(event.currentTarget.value)}
       leftSection={
-        <IconSearch style={{ width: rem(16), height: rem(16) }} stroke={2.5} />
+        <IconSearch
+          size={17}
+          stroke={2}
+        />
       }
-      rightSectionWidth={38}
       rightSection={
-        debounced !== "" && (
-          <IconX
-            style={{
-              width: rem(16),
-              height: rem(16),
-              cursor: "pointer",
-            }}
-            stroke={2.5}
-            onClick={() => setValue("")}
+        value && (
+          <CloseButton
+            aria-label='Clear search'
+            onClick={() => setValue('')}
           />
         )
       }

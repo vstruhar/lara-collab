@@ -34,11 +34,8 @@ import axios from 'axios';
 import { useEffect, useRef, useState } from 'react';
 import classes from './css/Index.module.css';
 
-let currentProject = null;
-
 const NotesIndex = () => {
   const { project, notes } = usePage().props;
-  currentProject = project;
 
   const [selectedId, setSelectedId] = useState(notes[0]?.id ?? null);
   const [title, setTitle] = useState(notes[0]?.title ?? '');
@@ -248,58 +245,66 @@ const NotesIndex = () => {
             order={1}
             mt={4}
           >
-            {project.name}{' '}
-            <Text
-              size='1rem'
-              fw={400}
-              c='dimmed'
-              span
-            ></Text>
+            {project.name}
           </Title>
         </div>
       </Group>
 
-      <div className={classes.layout}>
+      {empty ? (
         <Paper
-          withBorder
+          className={classes.editorColumn}
           radius='md'
-          p='sm'
-          className={classes.listColumn}
         >
-          <Group
-            justify='space-between'
-            mb='sm'
-            px={4}
-          >
-            <Title order={4}>Notes</Title>
-            {canCreate && (
-              <Tooltip
-                label='New note'
-                openDelay={500}
-                withArrow
-              >
-                <ActionIcon
-                  variant='default'
+          <Center className={classes.emptyState}>
+            <Stack align='center'>
+              <EmptyWithIcon
+                icon={IconNote}
+                title='No notes yet'
+                subtitle='Project notes will appear here.'
+              />
+              {canCreate && (
+                <Button
+                  leftSection={<IconPlus size={16} />}
                   onClick={createNote}
                 >
-                  <IconPlus size={16} />
-                </ActionIcon>
-              </Tooltip>
-            )}
-          </Group>
+                  New note
+                </Button>
+              )}
+            </Stack>
+          </Center>
+        </Paper>
+      ) : (
+        <div className={classes.layout}>
+          <Paper
+            radius='md'
+            p='sm'
+            className={classes.listColumn}
+          >
+            <Group
+              justify='space-between'
+              mb='sm'
+              px={4}
+            >
+              <Title order={4}>Notes</Title>
+              {canCreate && (
+                <Tooltip
+                  label='New note'
+                  openDelay={500}
+                  withArrow
+                >
+                  <ActionIcon
+                    variant='default'
+                    aria-label='New note'
+                    onClick={createNote}
+                  >
+                    <IconPlus size={16} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+            </Group>
 
-          <div className={classes.list}>
-            {empty ? (
-              <Text
-                c='dimmed'
-                size='sm'
-                ta='center'
-                py='lg'
-              >
-                No notes yet
-              </Text>
-            ) : (
-              notes.map(note => {
+            <div className={classes.list}>
+              {notes.map(note => {
                 const isSelected = note.id === selectedId;
                 return (
                   <Group
@@ -343,6 +348,7 @@ const NotesIndex = () => {
                       <ActionIcon
                         variant='subtle'
                         color='gray'
+                        aria-label='Delete note'
                         onClick={() => deleteNote(note)}
                       >
                         <IconTrash size={16} />
@@ -350,152 +356,145 @@ const NotesIndex = () => {
                     )}
                   </Group>
                 );
-              })
-            )}
-          </div>
-        </Paper>
+              })}
+            </div>
+          </Paper>
 
-        <Paper
-          withBorder
-          radius='md'
-          p='lg'
-          className={classes.editorColumn}
-        >
-          {selectedNote ? (
-            showLockedView ? (
-              <Center className={classes.lockedView}>
-                <Stack
-                  align='center'
-                  gap='md'
-                >
-                  <ThemeIcon
-                    size={56}
-                    radius='xl'
-                    color='yellow'
-                    variant='light'
-                  >
-                    <IconLock size={28} />
-                  </ThemeIcon>
+          <Paper
+            radius='md'
+            p='lg'
+            className={classes.editorColumn}
+          >
+            {selectedNote ? (
+              showLockedView ? (
+                <Center className={classes.lockedView}>
                   <Stack
                     align='center'
-                    gap={0}
+                    gap='md'
                   >
-                    <Text
-                      fw={600}
-                      size='lg'
+                    <ThemeIcon
+                      size={56}
+                      radius='xl'
+                      color='yellow'
+                      variant='light'
                     >
-                      This note is locked
-                    </Text>
-                    <Text
-                      size='sm'
-                      c='dimmed'
+                      <IconLock size={28} />
+                    </ThemeIcon>
+                    <Stack
+                      align='center'
+                      gap={0}
                     >
-                      Enter the passcode to view and edit its content.
-                    </Text>
+                      <Text
+                        fw={600}
+                        size='lg'
+                      >
+                        This note is locked
+                      </Text>
+                      <Text
+                        size='sm'
+                        c='dimmed'
+                      >
+                        Enter the passcode to view and edit its content.
+                      </Text>
+                    </Stack>
+                    <Button
+                      leftSection={<IconLockOpen size={16} />}
+                      onClick={openUnlockModal}
+                    >
+                      Unlock
+                    </Button>
                   </Stack>
-                  <Button
-                    leftSection={<IconLockOpen size={16} />}
-                    onClick={openUnlockModal}
-                  >
-                    Unlock
-                  </Button>
-                </Stack>
-              </Center>
-            ) : (
-              <Stack
-                className={classes.editorStack}
-                gap='md'
-              >
-                <Group
-                  justify='space-between'
-                  align='center'
+                </Center>
+              ) : (
+                <Stack
+                  className={classes.editorStack}
                   gap='md'
-                  wrap='nowrap'
                 >
-                  <TextInput
-                    className={classes.titleInput}
-                    size='md'
-                    placeholder='Note title'
-                    value={title}
-                    onChange={e => setTitle(e.target.value)}
-                    disabled={!canEdit}
-                    error={title.trim() ? false : 'Title is required'}
-                  />
                   <Group
-                    gap='sm'
+                    justify='space-between'
+                    align='center'
+                    gap='md'
                     wrap='nowrap'
                   >
-                    {canEdit && !isLocked && (
-                      <Button
-                        size='md'
-                        variant='light'
-                        color='gray'
-                        onClick={openLockModal}
-                        px={12}
-                      >
-                        <IconLock size={20} />
-                      </Button>
-                    )}
-                    {canEdit && isUnlockedInSession && (
-                      <Tooltip
-                        label='Remove lock'
-                        openDelay={250}
-                        withArrow
-                      >
+                    <TextInput
+                      className={classes.titleInput}
+                      size='md'
+                      placeholder='Note title'
+                      value={title}
+                      onChange={e => setTitle(e.target.value)}
+                      disabled={!canEdit}
+                      error={title.trim() ? false : 'Title is required'}
+                    />
+                    <Group
+                      gap='sm'
+                      wrap='nowrap'
+                    >
+                      {canEdit && !isLocked && (
                         <Button
                           size='md'
                           variant='light'
-                          color='red'
-                          onClick={removeLock}
+                          color='gray'
+                          onClick={openLockModal}
                           px={12}
                         >
-                          <IconLockOff size={20} />
+                          <IconLock size={20} />
                         </Button>
-                      </Tooltip>
-                    )}
-                    {canEdit && (
-                      <Button
-                        size='md'
-                        loading={saving}
-                        onClick={saveNote}
-                        disabled={!title.trim()}
-                      >
-                        Save
-                      </Button>
-                    )}
+                      )}
+                      {canEdit && isUnlockedInSession && (
+                        <Tooltip
+                          label='Remove lock'
+                          openDelay={250}
+                          withArrow
+                        >
+                          <Button
+                            size='md'
+                            variant='light'
+                            color='red'
+                            onClick={removeLock}
+                            px={12}
+                          >
+                            <IconLockOff size={20} />
+                          </Button>
+                        </Tooltip>
+                      )}
+                      {canEdit && (
+                        <Button
+                          size='md'
+                          loading={saving}
+                          onClick={saveNote}
+                          disabled={!title.trim()}
+                        >
+                          Save
+                        </Button>
+                      )}
+                    </Group>
                   </Group>
-                </Group>
 
-                <div className={classes.editorWrapper}>
-                  <RichTextEditor
-                    key={selectedId}
-                    content={isUnlockedInSession ? content : selectedNote.content || ''}
-                    onChange={setContent}
-                    placeholder='Start writing your note...'
-                    height={300}
-                    fill
-                    readOnly={!canEdit}
-                  />
-                </div>
-              </Stack>
-            )
-          ) : (
-            <Center className={classes.emptyState}>
-              <EmptyWithIcon
-                icon={IconNote}
-                title={empty ? 'No notes' : 'Select a note'}
-                subtitle={
-                  empty
-                    ? canCreate
-                      ? 'Create a new note to get started'
-                      : 'No notes have been added to this project'
-                    : 'Choose a note from the list to view or edit it'
-                }
-              />
-            </Center>
-          )}
-        </Paper>
-      </div>
+                  <div className={classes.editorWrapper}>
+                    <RichTextEditor
+                      key={selectedId}
+                      content={isUnlockedInSession ? content : selectedNote.content || ''}
+                      onChange={setContent}
+                      placeholder='Start writing your note...'
+                      height={300}
+                      fill
+                      readOnly={!canEdit}
+                    />
+                  </div>
+                </Stack>
+              )
+            ) : (
+              <Center className={classes.emptyState}>
+                <EmptyWithIcon
+                  icon={IconNote}
+                  title='Select a note'
+                  subtitle='Choose a note from the list to view or edit it.'
+                />
+              </Center>
+            )}
+          </Paper>
+        </div>
+      )}
 
       <Modal
         opened={lockOpened}
@@ -592,8 +591,6 @@ const NotesIndex = () => {
   );
 };
 
-NotesIndex.layout = page => (
-  <Layout title={currentProject ? `${currentProject.name} - Notes` : 'Notes'}>{page}</Layout>
-);
+NotesIndex.layout = page => <Layout title='Notes'>{page}</Layout>;
 
 export default NotesIndex;

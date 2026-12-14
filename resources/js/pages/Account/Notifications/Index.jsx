@@ -91,7 +91,7 @@ const NotificationsIndex = () => {
           <Center mih={160}>
             <EmptyWithIcon
               title='No notifications'
-              subtitle='List of recent notifications'
+              subtitle='You’re all caught up.'
               icon={IconMessage}
             />
           </Center>

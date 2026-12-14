@@ -1,19 +1,14 @@
-import { Pill, useComputedColorScheme } from "@mantine/core";
-import { forwardRef } from "react";
+import { Pill } from '@mantine/core';
 
-export default forwardRef(function TaskGroupLabel(props, ref) {
-  const computedColorScheme = useComputedColorScheme();
-
+export default function TaskGroupLabel(props) {
   return (
     <Pill
-      ref={ref}
-      size="xs"
-      bg={computedColorScheme === "light" ? "blue.6" : "blue.8"}
+      size='sm'
+      bg='var(--accent-soft)'
+      c='var(--accent)'
       fw={600}
-      c="white"
+      maw='55%'
       {...props}
-    >
-      {props.children}
-    </Pill>
+    />
   );
-});
+}

@@ -53,6 +53,7 @@ export default function TaskActions({ task, ...props }) {
         >
           <Menu.Target>
             <ActionIcon
+              aria-label='Task actions'
               variant='subtle'
               color='gray'
             >

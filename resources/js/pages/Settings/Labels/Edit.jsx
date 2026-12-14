@@ -93,6 +93,6 @@ const LabelEdit = () => {
   );
 };
 
-LabelEdit.layout = page => <Layout title='Edit user'>{page}</Layout>;
+LabelEdit.layout = page => <Layout title='Edit label'>{page}</Layout>;
 
 export default LabelEdit;

@@ -1,10 +1,20 @@
-import { ColorSwatch, Group, Text } from "@mantine/core";
+import { Group, Text } from '@mantine/core';
 
-export function Label({ name, color, size = 10, dot = true }) {
+export function Label({ name, color, size = 11 }) {
   return (
-    <Group gap={5} my={2} wrap="nowrap">
-      {dot === true && <ColorSwatch color={color} size={size} />}
-      <Text fz={size} tt="uppercase" c={color} fw={500}>
+    <Group
+      gap={5}
+      wrap='nowrap'
+      miw={0}
+    >
+      <span
+        style={{ backgroundColor: color, width: 7, height: 7, borderRadius: '50%', flexShrink: 0 }}
+      />
+      <Text
+        fz={Math.max(11, size)}
+        c='var(--secondary)'
+        fw={500}
+      >
         {name}
       </Text>
     </Group>

@@ -1,5 +1,5 @@
 import { EmptyResult } from '@/components/EmptyResult';
-import useTaskFiltersStore from '@/hooks/store/useTaskFiltersStore';
+import useTaskFilters from '@/hooks/useTaskFilters';
 import useTaskGroupsStore from '@/hooks/store/useTaskGroupsStore';
 import useTasksStore from '@/hooks/store/useTasksStore';
 import usePreferences from '@/hooks/usePreferences';
@@ -7,6 +7,7 @@ import useWebSockets from '@/hooks/useWebSockets';
 import Layout from '@/layouts/MainLayout';
 import { DragDropContext, Droppable } from '@hello-pangea/dnd';
 import { usePage } from '@inertiajs/react';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { Button, Grid } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useEffect } from 'react';
@@ -20,19 +21,19 @@ import CreateTasksGroupModal from './Index/Modals/CreateTasksGroupModal';
 import TaskGroup from './Index/TaskGroup';
 import classes from './css/Index.module.css';
 
-let currentProject = null;
-
 const TasksIndex = () => {
   const { project, taskGroups, groupedTasks, openedTask } = usePage().props;
-  currentProject = project;
 
   const { groups, setGroups, reorderGroup } = useTaskGroupsStore();
   const { tasks, setTasks, addTask, reorderTask, moveTask } = useTasksStore();
-  const { hasFilters } = useTaskFiltersStore();
+  const { hasFilters } = useTaskFilters();
   const { initProjectWebSocket } = useWebSockets();
   const { tasksView } = usePreferences();
 
-  const usingFilters = hasFilters();
+  const [filtersOpen, drawer] = useDisclosure();
+  const narrow = useMediaQuery('(max-width: 74.99em)');
+  const drawerFilters = narrow || tasksView === 'kanban';
+  const visibleGroups = hasFilters ? groups.filter(group => tasks[group.id]?.length) : groups;
 
   useEffect(() => {
     setGroups(taskGroups);
@@ -55,26 +56,30 @@ const TasksIndex = () => {
         moveTask(source, destination);
       }
     } else {
-      reorderGroup(source.index, destination.index);
+      const groupIndex = index => groups.findIndex(group => group.id === visibleGroups[index]?.id);
+      reorderGroup(groupIndex(source.index), groupIndex(destination.index));
     }
   };
 
   return (
     <>
-      <Header />
+      <Header
+        drawerFilters={drawerFilters}
+        openDrawer={drawer.open}
+      />
 
       {can('create task') && <CreateTaskDrawer />}
       <EditTaskDrawer />
 
       <Grid
         columns={12}
-        gap={50}
-        mt='xl'
+        gap='lg'
+        mt='lg'
         className={`${tasksView}-view`}
       >
         {!route().params.archived ? (
-          <Grid.Col span={tasksView === 'list' ? 9 : 12}>
-            {groups.length ? (
+          <Grid.Col span={drawerFilters ? 12 : 9}>
+            {visibleGroups.length || !hasFilters ? (
               <>
                 <DragDropContext onDragEnd={onDragEnd}>
                   <Droppable
@@ -84,39 +89,33 @@ const TasksIndex = () => {
                   >
                     {provided => (
                       <div
+                        className={classes.viewport}
                         {...provided.droppableProps}
                         ref={provided.innerRef}
                       >
-                        <div className={classes.viewport}>
-                          {groups
-                            .filter(
-                              group =>
-                                !usingFilters || (usingFilters && tasks[group.id]?.length > 0)
-                            )
-                            .map((group, index) => (
-                              <TaskGroup
-                                key={group.id}
-                                index={index}
-                                group={group}
-                                tasks={tasks[group.id] || []}
-                              />
-                            ))}
-                          {provided.placeholder}
-                          {!route().params.archived && can('create task group') && (
-                            <Button
-                              leftSection={<IconPlus size={14} />}
-                              variant='transparent'
-                              size='sm'
-                              mt={14}
-                              m={4}
-                              radius='xl'
-                              onClick={CreateTasksGroupModal}
-                              style={{ width: '200px' }}
-                            >
-                              Add {tasksView === 'list' ? 'tasks group' : 'group'}
-                            </Button>
-                          )}
-                        </div>
+                        {visibleGroups.map((group, index) => (
+                          <TaskGroup
+                            key={group.id}
+                            index={index}
+                            group={group}
+                            tasks={tasks[group.id] || []}
+                          />
+                        ))}
+                        {provided.placeholder}
+                        {!route().params.archived && can('create task group') && (
+                          <Button
+                            leftSection={<IconPlus size={14} />}
+                            variant='transparent'
+                            size='sm'
+                            mt={14}
+                            m={4}
+                            radius='xl'
+                            onClick={CreateTasksGroupModal}
+                            style={{ flexShrink: 0 }}
+                          >
+                            Add group
+                          </Button>
+                        )}
                       </div>
                     )}
                   </Droppable>
@@ -125,30 +124,35 @@ const TasksIndex = () => {
             ) : (
               <EmptyResult
                 title='No tasks found'
-                subtitle='or none match your search criteria'
+                subtitle='Try changing your filters.'
               />
             )}
           </Grid.Col>
         ) : (
-          <Grid.Col span={tasksView === 'list' ? 9 : 12}>
+          <Grid.Col span={drawerFilters ? 12 : 9}>
             <ArchivedItems
               groups={groups}
               tasks={tasks}
             />
           </Grid.Col>
         )}
-        {tasksView === 'list' ? (
+        {!drawerFilters ? (
           <Grid.Col span={3}>
-            <Filters />
+            <div className={classes.filters}>
+              <Filters />
+            </div>
           </Grid.Col>
         ) : (
-          <FiltersDrawer />
+          <FiltersDrawer
+            opened={filtersOpen}
+            onClose={drawer.close}
+          />
         )}
       </Grid>
     </>
   );
 };
 
-TasksIndex.layout = page => <Layout title={currentProject?.name}>{page}</Layout>;
+TasksIndex.layout = page => <Layout>{page}</Layout>;
 
 export default TasksIndex;

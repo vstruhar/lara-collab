@@ -1,20 +1,42 @@
-.link {
-    text-decoration: none;
-}
-
 .card {
-    transition: 0.3s ease all;
-
-    @mixin hover {
-        border: 1px solid light-dark(var(--mantine-color-gray-4), var(--mantine-color-gray-7));
-
-        .title {
-            color: var(--mantine-color-blue-5);
-        }
-    }
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding: 22px;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-border);
+  border-radius: var(--mantine-radius-md);
 }
 
-.title {
-    color: var(--mantine-color-blue-6);
-    transition: 0.2s ease all;
+.link {
+  color: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration: none;
+  letter-spacing: -0.02em;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--mantine-radius-md);
+  z-index: 1;
+}
+
+.people,
+.card button {
+  position: relative;
+  z-index: 2;
+}
+
+@media (hover: hover) {
+  .card:hover {
+    box-shadow: var(--shadow-border-hover);
+  }
+  .link:hover {
+    color: var(--accent);
+  }
 }

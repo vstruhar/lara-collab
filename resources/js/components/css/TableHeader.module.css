@@ -1,18 +1,27 @@
 .th {
-    padding: 0;
+  padding: 0;
 }
 
 .control {
-    width: 100%;
-    padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
-
-    @mixin hover {
-        background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
-    }
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  width: 100%;
+  padding: 13px 16px;
 }
 
-.icon {
-    width: rem(21px);
-    height: rem(21px);
-    border-radius: rem(21px);
+.th[aria-sort] {
+  color: var(--accent);
+}
+
+.th:last-child > div {
+  justify-content: end;
+}
+
+@media (hover: hover) {
+  button.control:hover {
+    background: var(--subtle);
+  }
 }

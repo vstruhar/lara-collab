@@ -37,16 +37,10 @@ export default function TableRow({ item }) {
       </Table.Td>
       <Table.Td>
         <Text fz="sm">{item.email}</Text>
-        <Text fz="xs" c="dimmed">
-          Email
-        </Text>
       </Table.Td>
       {can("view user rate") && (
         <Table.Td>
           <Text fz="sm">{money(item.rate)} / hr</Text>
-          <Text fz="xs" c="dimmed">
-            Rate
-          </Text>
         </Table.Td>
       )}
       {(can("edit user") || can("archive user") || can("restore user")) && (

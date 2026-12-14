@@ -3,7 +3,7 @@ import Layout from "@/layouts/MainLayout";
 import { dateTime, diffForHumans } from "@/utils/datetime";
 import { redirectTo, reloadWithQuery, reloadWithoutQueryParams } from "@/utils/route";
 import { usePage } from "@inertiajs/react";
-import { Anchor, Breadcrumbs, Center, Select, Text, Timeline, Title, Tooltip } from "@mantine/core";
+import { Anchor, Center, Select, Text, Timeline, Title, Tooltip } from "@mantine/core";
 import {
   IconActivity,
   IconArchive,
@@ -63,13 +63,8 @@ const ActivityIndex = () => {
 
   return (
     <>
-      <Breadcrumbs fz={14} mb={30}>
-        <div>My Work</div>
-        <div>Projects activity</div>
-      </Breadcrumbs>
-
       <Title order={1} mb={20}>
-        Projects activity
+        Project activity
       </Title>
 
       <Select

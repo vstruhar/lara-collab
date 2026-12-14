@@ -1,70 +1,61 @@
-import useNavigationStore from '@/hooks/store/useNavigationStore';
-import { redirectToUrl } from '@/utils/route';
-import { Box, Collapse, Group, UnstyledButton, rem } from '@mantine/core';
-import { IconChevronRight } from '@tabler/icons-react';
+import { Link } from '@inertiajs/react';
+import { Collapse, UnstyledButton } from '@mantine/core';
+import { IconChevronDown } from '@tabler/icons-react';
+import { useState } from 'react';
 import classes from './css/NavbarLinksGroup.module.css';
 
-export default function NavbarLinksGroup({ item }) {
-  const { toggle, active } = useNavigationStore();
-  const hasLinks = Array.isArray(item.links);
+export default function NavbarLinksGroup({ item, onClose }) {
+  const [opened, setOpened] = useState(item.active);
+  const content = (
+    <>
+      <item.icon
+        size={20}
+        stroke={item.active ? 2.4 : 1.8}
+      />
+      {item.label}
+    </>
+  );
 
-  const itemClick = () => {
-    if (hasLinks) {
-      toggle(item.label);
-    } else {
-      active(item.label, false);
-      redirectToUrl(item.link);
-    }
-  };
-
-  const subItemClick = subItem => {
-    active(subItem.label, true);
-    redirectToUrl(subItem.link);
-  };
+  if (!item.links) {
+    return (
+      <Link
+        href={item.link}
+        onClick={onClose}
+        className={classes.control}
+        aria-current={item.active ? 'page' : undefined}
+      >
+        {content}
+      </Link>
+    );
+  }
 
   return (
     <>
       <UnstyledButton
-        onClick={itemClick}
-        className={`${classes.control} ${item.active ? classes.active : ''}`}
+        onClick={() => setOpened(!opened)}
+        className={classes.control}
+        aria-expanded={opened}
+        data-active={item.active || undefined}
       >
-        <Group
-          justify='space-between'
-          gap={0}
-        >
-          <Box style={{ display: 'flex', alignItems: 'center' }}>
-            <item.icon
-              className={classes.linkIcon}
-              stroke={1.5}
-            />
-            <Box ml='md'>{item.label}</Box>
-          </Box>
-          {hasLinks && (
-            <IconChevronRight
-              className={classes.chevron}
-              stroke={1.5}
-              style={{
-                width: rem(16),
-                height: rem(16),
-                transform: item.opened ? 'rotate(-90deg)' : 'none',
-              }}
-            />
-          )}
-        </Group>
+        {content}
+        <IconChevronDown
+          size={15}
+          className={classes.chevron}
+        />
       </UnstyledButton>
-      {hasLinks ? (
-        <Collapse expanded={item.opened}>
-          {(hasLinks ? item.links.filter(l => l.visible) : []).map(item => (
-            <UnstyledButton
-              key={item.label}
-              className={`${classes.link} ${item.active ? classes.active : ''}`}
-              onClick={() => subItemClick(item)}
-            >
-              {item.label}
-            </UnstyledButton>
-          ))}
-        </Collapse>
-      ) : null}
+      <Collapse expanded={opened}>
+        {item.links.map(child => (
+          <Link
+            key={child.label}
+            className={classes.link}
+            href={child.link}
+            onClick={onClose}
+            aria-current={child.active ? 'page' : undefined}
+          >
+            {child.label}
+          </Link>
+        ))}
+      </Collapse>
     </>
   );
 }

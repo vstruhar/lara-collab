@@ -1,6 +1,15 @@
-.accordionControl:not([data-active="true"]) {
-    background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
-    border-radius: var(--mantine-radius-md);
-    border: rem(1px) solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-6));
-    transition: 0.3s ease border, 0.3s ease color;
+.project,
+.project[data-active] {
+  background: var(--surface);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-border);
+  overflow-wrap: anywhere;
+}
+
+.project :global(.mantine-Accordion-content) {
+  padding: 0;
+}
+
+.project :global(.mantine-Accordion-control) {
+  color: inherit;
 }

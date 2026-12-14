@@ -100,9 +100,9 @@ export function CreateTaskDrawer() {
       onClose={closeDrawer}
       title={
         <Text
-          fz={rem(28)}
+          fz={{ base: 22, sm: rem(24) }}
           fw={600}
-          ml={25}
+          ml={{ base: 0, sm: 25 }}
           my='sm'
         >
           Add new task
@@ -174,28 +174,6 @@ export function CreateTaskDrawer() {
             }))}
             error={form.errors.subscribed_users}
           />
-
-          <Flex
-            justify='space-between'
-            mt='xl'
-          >
-            <Button
-              variant='transparent'
-              w={100}
-              disabled={form.processing}
-              onClick={closeDrawer}
-            >
-              Cancel
-            </Button>
-
-            <Button
-              type='submit'
-              w={120}
-              loading={form.processing}
-            >
-              Add task
-            </Button>
-          </Flex>
         </div>
         <div className={classes.sidebar}>
           <Select
@@ -304,6 +282,28 @@ export function CreateTaskDrawer() {
             />
           )}
         </div>
+        <Flex
+          className={classes.buttons}
+          justify='space-between'
+          mt='xl'
+        >
+          <Button
+            variant='transparent'
+            w={100}
+            disabled={form.processing}
+            onClick={() => closeDrawer()}
+          >
+            Cancel
+          </Button>
+
+          <Button
+            type='submit'
+            w={120}
+            loading={form.processing}
+          >
+            Add task
+          </Button>
+        </Flex>
       </form>
     </Drawer>
   );

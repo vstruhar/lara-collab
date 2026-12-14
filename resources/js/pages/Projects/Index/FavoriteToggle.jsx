@@ -1,35 +1,23 @@
-import { UnstyledButton, rem } from '@mantine/core';
+import { ActionIcon } from '@mantine/core';
 import { IconStar, IconStarFilled } from '@tabler/icons-react';
 import { useForm } from '@inertiajs/react';
-import classes from './css/FavoriteToggle.module.css';
 
 export default function ToggleFavorite({ item }) {
   const favorite = useForm('put', route('projects.favorite.toggle', item.id), {});
-
+  const Star = item.favorite ? IconStarFilled : IconStar;
   return (
-    <UnstyledButton
+    <ActionIcon
+      aria-label={`Favorite ${item.name}`}
+      aria-pressed={Boolean(item.favorite)}
       onClick={() => favorite.submit({ preserveScroll: true })}
-      className={classes.button}
-      data-ignore-link
+      loading={favorite.processing}
+      variant='subtle'
+      color={item.favorite ? 'yellow' : 'gray'}
     >
-      {item.favorite ? (
-        <IconStarFilled
-          style={{
-            color: 'var(--mantine-color-yellow-4)',
-            width: rem(20),
-            height: rem(20),
-          }}
-          data-ignore-link
-        />
-      ) : (
-        <IconStar
-          style={{
-            width: rem(20),
-            height: rem(20),
-          }}
-          data-ignore-link
-        />
-      )}
-    </UnstyledButton>
+      <Star
+        size={18}
+        stroke={2}
+      />
+    </ActionIcon>
   );
 }

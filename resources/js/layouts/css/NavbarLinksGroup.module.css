@@ -1,71 +1,60 @@
-.control {
-    font-weight: 500;
-    display: block;
-    width: 100%;
-    padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
-    color: light-dark(var(--mantine-color-blue-2), var(--mantine-color-text));
-    font-size: var(--mantine-font-size-sm);
-    border-radius: var(--mantine-radius-sm);
-
-    @mixin hover {
-        background-color: light-dark(var(--mantine-color-blue-7), var(--mantine-color-dark-6));
-        color: light-dark(var(--mantine-color-white), var(--mantine-color-white));
-
-        & .linkIcon {
-            color: light-dark(var(--mantine-color-white), var(--mantine-color-white));
-        }
-    }
-
-    &.active {
-
-        &,
-        &:hover {
-            background-color: light-dark(var(--mantine-color-blue-9), var(--mantine-color-blue-light));
-            color: light-dark(var(--mantine-color-white), var(--mantine-color-blue-light-color));
-
-            & .linkIcon {
-                color: light-dark(var(--mantine-color-white), var(--mantine-color-blue-light-color));
-            }
-        }
-    }
-}
-
+.control,
 .link {
-    font-weight: 500;
-    display: block;
-    width: calc(100% - var(--mantine-spacing-md) - var(--mantine-spacing-md));
-    text-decoration: none;
-    padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
-    padding-left: var(--mantine-spacing-md);
-    margin-left: var(--mantine-spacing-xl);
-    font-size: var(--mantine-font-size-sm);
-    color: light-dark(var(--mantine-color-blue-2), var(--mantine-color-dark-0));
-    border-left: 1px solid light-dark(var(--mantine-color-blue-4), var(--mantine-color-dark-4));
-    border-top-right-radius: var(--mantine-radius-sm);
-    border-bottom-right-radius: var(--mantine-radius-sm);
-
-    @mixin hover {
-        background-color: light-dark(var(--mantine-color-blue-7), var(--mantine-color-dark-6));
-        color: light-dark(var(--mantine-color-white), var(--mantine-color-white));
-    }
-
-    &.active {
-
-        &,
-        &:hover {
-            background-color: light-dark(var(--mantine-color-blue-7), var(--mantine-color-dark-6));
-            color: light-dark(var(--mantine-color-white), var(--mantine-color-white));
-        }
-    }
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  margin-block: 3px;
+  color: var(--secondary);
+  text-decoration: none;
+  font-size: 15px;
+  padding: 8px 12px;
+  font-weight: 500;
+  border-radius: var(--mantine-radius-sm);
 }
 
-.linkIcon {
-    color: light-dark(var(--mantine-color-blue-2), var(--mantine-color-dark-2));
-    margin-right: var(--mantine-spacing-sm);
-    width: rem(25px);
-    height: rem(25px);
+.control {
+  width: 100%;
+}
+
+.control > svg {
+  flex: none;
 }
 
 .chevron {
-    transition: transform 200ms ease;
+  margin-inline-start: auto;
+}
+
+.control[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+.link {
+  min-height: 36px;
+  font-size: 14px;
+  margin-inline-start: 21px;
+  padding-inline-start: 22px;
+  border-inline-start: 1px solid var(--line);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+@media (hover: hover) {
+  .control:hover,
+  .link:hover {
+    background: var(--subtle);
+    color: var(--mantine-color-text);
+  }
+}
+
+.control[data-active] {
+  color: var(--accent);
+}
+
+.control[aria-current],
+.link[aria-current] {
+  color: var(--accent);
+  background-color: var(--accent-soft);
+  font-weight: 600;
+  border-color: currentColor;
 }

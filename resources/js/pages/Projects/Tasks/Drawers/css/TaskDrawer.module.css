@@ -1,34 +1,48 @@
 .inner {
-    padding: 0 rem(20);
-    display: flex;
-    column-gap: rem(30);
+  padding: 0 rem(20);
+  display: flex;
+  column-gap: rem(30);
+  flex-wrap: wrap;
 }
 
 .content {
-    padding: rem(5);
-    width: 70%;
-    flex-grow: 1;
+  padding: rem(5);
+  width: calc(70% - 30px);
+  flex-grow: 1;
 
-    @media (max-width: $mantine-breakpoint-md) {
-        width: 100%;
-    }
+  @media (max-width: $mantine-breakpoint-md) {
+    width: 100%;
+  }
 }
 
 .sidebar {
-    padding: rem(5);
-    width: 30%;
-    flex-grow: 1;
+  padding: rem(5);
+  width: 30%;
+  flex-grow: 1;
 
-    @media (max-width: $mantine-breakpoint-md) {
-        width: 100%;
-    }
+  @media (max-width: $mantine-breakpoint-md) {
+    width: 100%;
+  }
+}
+
+.buttons {
+  width: 100%;
+  padding: 5px;
 }
 
 .checkbox input {
-    cursor: pointer;
+  cursor: pointer;
 }
 
 .disabledCheckbox input {
-    cursor: default;
-    pointer-events: none;
+  cursor: default;
+  pointer-events: none;
+}
+
+@media (max-width: 61.99em) {
+  .inner {
+    flex-direction: column;
+    gap: 18px;
+    padding: 0;
+  }
 }

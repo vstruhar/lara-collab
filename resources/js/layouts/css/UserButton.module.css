@@ -1,11 +1,18 @@
 .user {
-    display: block;
-    width: 100%;
-    padding: var(--mantine-spacing-md);
-    color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-0));
-    transition: 0.3s ease background-color;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 4px;
+  border-radius: var(--mantine-radius-sm);
+}
 
-    @mixin hover {
-        background-color: light-dark(var(--mantine-color-blue-9), var(--mantine-color-dark-8)) !important;
-    }
+.user[data-expanded] {
+  background: var(--subtle);
+}
+
+@media (hover: hover) {
+  .user:hover {
+    background: var(--subtle);
+  }
 }

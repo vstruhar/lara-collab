@@ -15,12 +15,6 @@ export default function TableRow({ item }) {
       </Table.Td>
       <Table.Td>
         <Text fz='sm'>{item.email}</Text>
-        <Text
-          fz='xs'
-          c='dimmed'
-        >
-          Email
-        </Text>
       </Table.Td>
       <Table.Td>
         <Group gap='sm'>

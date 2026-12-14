@@ -67,7 +67,7 @@ const CompanyEdit = () => {
             <Grid.Col span='content'>
               {item.logo || form.data.logo ? (
                 <Image
-                  src={form.data.logo === null ? item.logo : URL.createObjectURL(form.data.logo)}
+                  alt='Company logo' style={{outline:'none'}} src={form.data.logo === null ? item.logo : URL.createObjectURL(form.data.logo)}
                   w={240}
                   h={64}
                 />
@@ -75,10 +75,10 @@ const CompanyEdit = () => {
                 <Box
                   w={240}
                   h={64}
-                  bg='#25262b'
-                  align='center'
-                  pt='lg'
-                  opacity={0.6}
+                  bg='var(--subtle)'
+                  c='dimmed'
+                  fz='sm'
+                  style={{display:'grid',placeItems:'center',borderRadius:'var(--mantine-radius-sm)'}}
                 >
                   Company logo
                 </Box>
@@ -300,6 +300,6 @@ const CompanyEdit = () => {
   );
 };
 
-CompanyEdit.layout = page => <Layout title='Edit user'>{page}</Layout>;
+CompanyEdit.layout = page => <Layout title='My company'>{page}</Layout>;
 
 export default CompanyEdit;

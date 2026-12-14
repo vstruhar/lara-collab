@@ -1,27 +1,31 @@
-import { reloadWithQuery, reloadWithoutQueryParams } from "@/utils/route";
-import { ActionIcon, Tooltip } from "@mantine/core";
-import { useDidUpdate, useDisclosure } from "@mantine/hooks";
-import { IconArchive } from "@tabler/icons-react";
+import { reloadWithQuery, reloadWithoutQueryParams } from '@/utils/route';
+import { ActionIcon, Tooltip } from '@mantine/core';
+import { IconArchive } from '@tabler/icons-react';
 
 export default function ArchivedFilterButton() {
-  const [selected, { toggle }] = useDisclosure(
-    route().params?.archived !== undefined,
-  );
-
-  useDidUpdate(() => {
-    if (selected) reloadWithQuery({ archived: 1 });
-    else reloadWithoutQueryParams({ exclude: ["archived"] });
-  }, [selected]);
+  const selected = route().params?.archived !== undefined;
+  const toggle = () => {
+    if (selected) reloadWithoutQueryParams({ exclude: ['archived', 'page'] });
+    else reloadWithQuery({ archived: 1, page: undefined }, true);
+  };
 
   return (
-    <Tooltip label="Archived" openDelay={500} withArrow>
+    <Tooltip
+      label='Show archived'
+      openDelay={500}
+      withArrow
+    >
       <ActionIcon
-        variant={selected ? "filled" : "default"}
-        color={selected ? "red" : ""}
-        size="lg"
+        aria-label='Show archived'
+        aria-pressed={selected}
+        variant={selected ? 'filled' : 'default'}
+        size='lg'
         onClick={toggle}
       >
-        <IconArchive style={{ width: "60%", height: "60%" }} stroke={1.5} />
+        <IconArchive
+          size={18}
+          stroke={2}
+        />
       </ActionIcon>
     </Tooltip>
   );

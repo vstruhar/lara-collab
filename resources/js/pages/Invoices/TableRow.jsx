@@ -47,9 +47,6 @@ export default function TableRow({ item }) {
             {item.client_company.name}
           </Text>
         </Anchor>
-        <Text fz="xs" c="dimmed">
-          Client company
-        </Text>
       </Table.Td>
       <Table.Td>
         {item.note ? (

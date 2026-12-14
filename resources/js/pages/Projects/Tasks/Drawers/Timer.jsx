@@ -41,13 +41,14 @@ export default function Timer({ task, ...props }) {
                 size={32}
                 radius="xl"
                 variant="filled"
+                aria-label="Stop timer"
                 onClick={() => stopTimer(task, runningTimer.id)}
               >
                 <IconPlayerStopFilled style={{ width: rem(16), height: rem(16) }} />
               </ActionIcon>
             ) : (
-              <ActionIcon size={32} radius="xl" variant="filled" onClick={() => startTimer(task)}>
-                <IconPlayerPlayFilled style={{ width: rem(16), height: rem(16) }} />
+              <ActionIcon aria-label="Start timer" size={32} radius="xl" variant="filled" onClick={() => startTimer(task)}>
+                <IconPlayerPlayFilled style={{ transform: "translateX(2px)", width: rem(16), height: rem(16) }} />
               </ActionIcon>
             )}
 
@@ -75,6 +76,7 @@ export default function Timer({ task, ...props }) {
               size={32}
               radius="xl"
               variant="filled"
+              aria-label="Log time"
               onClick={() => saveTimeLog(task, timerValue)}
               disabled={!isTimeValueValid(timerValue) || runningTimer}
             >
@@ -94,7 +96,6 @@ export default function Timer({ task, ...props }) {
                   key={timeLog.id}
                   wrap="nowrap"
                   justify="space-between"
-                  className={classes.row}
                 >
                   <Text fz={14}>
                     <Link href={route("users.edit", timeLog.user_id)}>{timeLog.user.name}</Link>
@@ -106,11 +107,10 @@ export default function Timer({ task, ...props }) {
                   ) : (
                     <Group gap={7}>
                       {can("delete time log") && timeLog.user_id === user.id && (
-                        <IconX
-                          className={classes.delete}
-                          stroke={1.5}
-                          onClick={() => deleteTimerLog(task, timeLog.id)}
-                        />
+                        <ActionIcon aria-label="Remove time log" variant="subtle" color="red" size="sm"
+                          onClick={() => deleteTimerLog(task, timeLog.id)}>
+                          <IconX size={15} />
+                        </ActionIcon>
                       )}
                       <Tooltip label={dateTime(timeLog.created_at)} openDelay={250} withArrow>
                         <Text fz={14} c="dimmed">

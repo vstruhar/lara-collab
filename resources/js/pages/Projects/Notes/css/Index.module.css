@@ -1,7 +1,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 8rem);
+  height: calc(100dvh - var(--header-height) - var(--gutter) - 30px);
   min-height: 480px;
 }
 
@@ -38,6 +38,7 @@
   gap: 8px;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .noteItem {
@@ -50,12 +51,12 @@
   transition: background-color 120ms ease;
 }
 
-.noteItem:hover {
-  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+@media (hover: hover) {
+  .noteItem:hover {
+    background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+  }
 }
-
-.noteItem.noteItemSelected,
-.noteItem.noteItemSelected:hover {
+.noteItem.noteItemSelected {
   background-color: var(--mantine-primary-color-light);
   border-color: var(--mantine-primary-color-filled);
 }
@@ -86,4 +87,29 @@
 
 .lockIcon {
   color: var(--mantine-color-yellow-6);
+}
+
+@media (max-width: 47.99em) {
+  .page {
+    height: auto;
+  }
+  .layout {
+    flex-direction: column;
+  }
+  .listColumn {
+    width: 100%;
+    min-width: 0;
+    max-height: 260px;
+  }
+  .editorColumn {
+    flex: auto;
+    min-height: 360px;
+  }
+}
+
+.listColumn,
+.editorColumn {
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-border);
+  background: var(--surface);
 }
