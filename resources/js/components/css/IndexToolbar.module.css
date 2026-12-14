@@ -1,0 +1,37 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.toolbar > :first-child {
+  width: min(280px, 100%);
+  min-width: 0;
+}
+
+.toolbar > a {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.short {
+  display: none;
+}
+
+@media (max-width: 36em) {
+  .toolbar {
+    gap: 6px;
+  }
+
+  .toolbar > a {
+    padding-inline: 10px;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  .full {
+    display: none;
+  }
+}

@@ -1,0 +1,117 @@
+.shell {
+  display: flex;
+  min-height: 100dvh;
+  --gutter: clamp(24px, 3vw, 48px);
+  --header-height: 68px;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  width: 244px;
+  flex-shrink: 0;
+  border-inline-end: 1px solid var(--line);
+}
+
+.workspace {
+  flex: 1;
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  height: var(--header-height);
+  padding-inline: calc(var(--gutter) - 8px);
+}
+
+.main {
+  max-width: 1600px;
+  margin: auto;
+  padding: 30px var(--gutter) var(--gutter);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  padding: 0 8px 0 11px;
+  color: var(--mantine-color-dimmed);
+  background: var(--mantine-color-body);
+  border: 1px solid var(--line);
+  border-radius: var(--mantine-radius-sm);
+  height: 36px;
+  margin-inline-end: 12px;
+}
+
+.search kbd {
+  margin-inline-start: 44px;
+  font: inherit;
+  font-size: 12px;
+  padding-inline: 5px;
+  background: var(--surface);
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+
+.results {
+  margin-top: 12px;
+  overflow-y: auto;
+  max-height: 52dvh;
+  overscroll-behavior: contain;
+}
+
+.results a {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+  padding: 10px;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.results a:first-child,
+.results a:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .search:hover,
+  .results a:hover {
+    background: var(--subtle);
+    color: var(--mantine-color-text);
+  }
+}
+
+@media (max-width: 47.99em) {
+  .shell {
+    --gutter: 16px;
+    --header-height: 60px;
+  }
+
+  .main {
+    padding-top: 18px;
+  }
+
+  .search {
+    margin: 0;
+    padding: 8px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--secondary);
+  }
+
+  .search span,
+  .search kbd {
+    display: none;
+  }
+}
