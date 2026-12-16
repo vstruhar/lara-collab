@@ -1,24 +1,90 @@
-.indicator div {
-    font-weight: 700;
-    font-size: 11px;
-    pointer-events: none;
+.badge {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--surface);
+  border: 1px solid transparent;
 }
-
-.notification {
-    margin: rem(10px) 0;
-    transition: 0.3s ease opacity;
-
-    @mixin hover {
-        opacity: 1 !important;
-    }
+.bell {
+  color: var(--secondary);
 }
-
-.link {
-    color: light-dark(var(--mantine-color-black), var(--mantine-color-white));
-    opacity: 0.6;
-
-    @mixin hover {
-        opacity: 0.9;
-        text-decoration: underline;
-    }
+.bell[aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.bell svg > *,
+.footer svg > * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2px;
+}
+.popup {
+  display: flex;
+  flex-direction: column;
+  max-height: min(640px, calc(100dvh - var(--header-height) - 16px));
+  border: 1px solid transparent;
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: var(--shadow-floating);
+  overflow: hidden;
+}
+.heading,
+.footer {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.heading {
+  padding: 11px 8px 11px 17px;
+  justify-content: space-between;
+  min-height: 54px;
+  border-bottom: 1px solid var(--line);
+}
+.heading h2 {
+  outline: none;
+  font-size: 1.0625rem;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.empty {
+  padding: 12px 26px;
+}
+.footer {
+  justify-content: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 13px;
+  border-top: 1px solid var(--line);
+  outline-offset: -3px;
+  -webkit-tap-highlight-color: transparent;
+}
+.footer:dir(rtl) svg {
+  scale: -1 1;
+}
+.footer:active {
+  background: var(--accent-soft);
+}
+@media (hover: hover) {
+  .footer:hover {
+    background: var(--accent-soft);
+  }
+}
+@media (max-width: 23em) {
+  .heading {
+    padding-inline: 12px 2px;
+  }
+  .heading h2 {
+    font-size: 1rem;
+  }
 }

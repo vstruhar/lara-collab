@@ -20,30 +20,28 @@ class TaskPriorityController extends Controller
 
     public function index(Request $request): Response
     {
-        return Inertia::render('Settings/Priorities/Index', [
-            'items' => TaskPriorityResource::collection(
-                TaskPriority::when($request->has('archived'), fn ($query) => $query->onlyArchived())
-                    ->orderBy('order')
-                    ->paginate(12)
-            ),
-        ]);
+        return Inertia::render('Settings/Priorities/Index', $this->directory(
+            $request,
+            TaskPriority::searchByQueryString()->sortByQueryString(),
+            TaskPriorityResource::class
+        ));
     }
 
     public function create()
     {
-        return Inertia::render('Settings/Priorities/Create');
+        return Inertia::render('Settings/Priorities/Form');
     }
 
     public function store(StoreTaskPriorityRequest $request)
     {
         TaskPriority::create($request->validated());
 
-        return redirect()->route('settings.task-priorities.index')->success('Priority created', 'A new priority was successfully created.');
+        return $this->afterForm('settings.task-priorities.index')->success('Priority created', 'A new priority was successfully created.');
     }
 
     public function edit(TaskPriority $taskPriority)
     {
-        return Inertia::render('Settings/Priorities/Edit', [
+        return Inertia::render('Settings/Priorities/Form', [
             'item' => new TaskPriorityResource($taskPriority),
         ]);
     }
@@ -52,7 +50,7 @@ class TaskPriorityController extends Controller
     {
         $taskPriority->update($request->validated());
 
-        return redirect()->route('settings.task-priorities.index')->success('Priority updated', 'The priority was successfully updated.');
+        return $this->afterForm('settings.task-priorities.index')->success('Priority updated', 'The priority was successfully updated.');
     }
 
     public function destroy(TaskPriority $taskPriority)

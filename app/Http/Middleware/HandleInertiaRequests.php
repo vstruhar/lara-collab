@@ -55,8 +55,8 @@ class HandleInertiaRequests extends Middleware
                         'permissions' => $user->getAllPermissions()->pluck('name'),
                     ];
                 },
-                'notifications' => NotificationService::getLatest(6),
             ],
+            'inbox' => fn () => $request->user() ? NotificationService::inbox($request->user(), 6) : null,
             'shared' => [
                 'roles' => fn () => Role::orderBy('name')->get(['id', 'name'])->toArray(),
             ],

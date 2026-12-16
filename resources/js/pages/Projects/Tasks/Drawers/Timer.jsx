@@ -1,8 +1,9 @@
+import FormLink from '@/components/FormLink';
 import useTasksStore from "@/hooks/store/useTasksStore";
 import useTimer from "@/hooks/useTimer";
 import { dateTime } from "@/utils/datetime";
 import { humanReadableTime, isTimeValueValid } from "@/utils/timer";
-import { Link, usePage } from "@inertiajs/react";
+import { usePage } from "@inertiajs/react";
 import {
   ActionIcon,
   Box,
@@ -41,19 +42,19 @@ export default function Timer({ task, ...props }) {
                 size={32}
                 radius="xl"
                 variant="filled"
+                aria-label="Stop timer"
                 onClick={() => stopTimer(task, runningTimer.id)}
               >
                 <IconPlayerStopFilled style={{ width: rem(16), height: rem(16) }} />
               </ActionIcon>
             ) : (
-              <ActionIcon size={32} radius="xl" variant="filled" onClick={() => startTimer(task)}>
-                <IconPlayerPlayFilled style={{ width: rem(16), height: rem(16) }} />
+              <ActionIcon aria-label="Start timer" size={32} radius="xl" variant="filled" onClick={() => startTimer(task)}>
+                <IconPlayerPlayFilled style={{ transform: "translateX(2px)", width: rem(16), height: rem(16) }} />
               </ActionIcon>
             )}
 
             <Group wrap="nowrap" gap={5}>
               <TextInput
-                variant="unstyled"
                 size="sm"
                 placeholder="0:00"
                 readOnly={runningTimer !== undefined}
@@ -75,6 +76,7 @@ export default function Timer({ task, ...props }) {
               size={32}
               radius="xl"
               variant="filled"
+              aria-label="Log time"
               onClick={() => saveTimeLog(task, timerValue)}
               disabled={!isTimeValueValid(timerValue) || runningTimer}
             >
@@ -94,10 +96,9 @@ export default function Timer({ task, ...props }) {
                   key={timeLog.id}
                   wrap="nowrap"
                   justify="space-between"
-                  className={classes.row}
                 >
                   <Text fz={14}>
-                    <Link href={route("users.edit", timeLog.user_id)}>{timeLog.user.name}</Link>
+                    <FormLink formRoute="users.edit" params={timeLog.user_id}>{timeLog.user.name}</FormLink>
                   </Text>
                   {isTimerRunning(timeLog) ? (
                     <Text fz={14} fw={600} c="blue" className={classes.blink}>
@@ -106,11 +107,10 @@ export default function Timer({ task, ...props }) {
                   ) : (
                     <Group gap={7}>
                       {can("delete time log") && timeLog.user_id === user.id && (
-                        <IconX
-                          className={classes.delete}
-                          stroke={1.5}
-                          onClick={() => deleteTimerLog(task, timeLog.id)}
-                        />
+                        <ActionIcon aria-label="Remove time log" variant="subtle" color="red" size="sm"
+                          onClick={() => deleteTimerLog(task, timeLog.id)}>
+                          <IconX size={15} />
+                        </ActionIcon>
                       )}
                       <Tooltip label={dateTime(timeLog.created_at)} openDelay={250} withArrow>
                         <Text fz={14} c="dimmed">

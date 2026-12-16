@@ -19,6 +19,7 @@ use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\TaskPriority;
 use App\Services\PermissionService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,8 @@ use Inertia\Response;
 
 class TaskController extends Controller
 {
+    private const TASKS_PER_GROUP = 14;
+
     public function index(Request $request, Project $project, ?Task $task = null): Response
     {
         $this->authorize('viewAny', [Task::class, $project]);
@@ -36,38 +39,23 @@ class TaskController extends Controller
             ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
             ->get();
 
-        $groupedTasks = $project
-            ->taskGroups()
-            ->with(['project' => fn ($query) => $query->withArchived()])
-            ->get()
-            ->mapWithKeys(function (TaskGroup $group) use ($request, $project) {
-                $prioritySort = data_get($request->input('sort', []), 'priority');
+        $groupedTasks = [];
+        $remainingTasks = [];
+        $taskGroups = $request->has('archived') ? $project->taskGroups()->get() : $groups;
 
-                return [
-                    $group->id => Task::where('project_id', $project->id)
-                        ->where('group_id', $group->id)
-                        ->searchByQueryString()
-                        ->filterByQueryString()
-                        ->visibleTo($request->user())
-                        ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
-                        ->when(! $request->has('status'), fn ($query) => $query->whereNull('completed_at'))
-                        ->withDefault()
-                        ->when($project->isArchived(), fn ($query) => $query->with(['project' => fn ($query) => $query->withArchived()]))
-                        ->when($prioritySort, function ($query, $direction) {
-                            $direction = $direction === 'asc' ? 'asc' : 'desc';
+        foreach ($taskGroups as $group) {
+            $query = $this->groupTasks($request, $project, $group);
 
-                            $query
-                                ->leftJoin('task_priorities', 'tasks.priority_id', '=', 'task_priorities.id')
-                                ->orderByRaw('tasks.priority_id IS NULL')
-                                ->orderBy('task_priorities.order', $direction)
-                                ->orderByDesc('tasks.created_at')
-                                ->select('tasks.*');
-                        }, function ($query) {
-                            $query->orderByDesc('created_at');
-                        })
-                        ->get(),
-                ];
-            });
+            if ($request->has('archived')) {
+                $groupedTasks[$group->id] = $query->onlyArchived()->get();
+
+                continue;
+            }
+
+            $page = $this->taskPage($query, $task);
+            $groupedTasks[$group->id] = $page['tasks'];
+            $remainingTasks[$group->id] = $page['remaining'];
+        }
 
         return Inertia::render('Projects/Tasks/Index', [
             'project' => $project,
@@ -76,11 +64,66 @@ class TaskController extends Controller
             'priorities' => TaskPriorityResource::collection(TaskPriority::orderBy('order')->get()),
             'taskGroups' => $groups,
             'groupedTasks' => $groupedTasks,
+            'remainingTasks' => $remainingTasks,
             'openedTask' => $task ? $task->loadDefault() : null,
             'currency' => [
                 'symbol' => OwnerCompany::with('currency')->first()->currency->symbol,
             ],
         ]);
+    }
+
+    public function more(Request $request, Project $project, int $taskGroupId): JsonResponse
+    {
+        $this->authorize('viewAny', [Task::class, $project]);
+
+        $taskGroup = $project->taskGroups()->findOrFail($taskGroupId);
+        $validated = $request->validate([
+            'loaded' => ['present', 'array', 'list'],
+            'loaded.*' => ['integer'],
+        ]);
+
+        // A task may have moved or been opened directly since the first page.
+        $query = $this->groupTasks($request, $project, $taskGroup)
+            ->whereIntegerNotInRaw('tasks.id', $validated['loaded']);
+
+        return response()->json($this->taskPage($query));
+    }
+
+    private function groupTasks(Request $request, Project $project, TaskGroup $group): Builder
+    {
+        return Task::query()
+            ->withoutGlobalScope('ordered')
+            ->where('tasks.project_id', $project->id)
+            ->where('tasks.group_id', $group->id)
+            ->searchByQueryString()
+            ->filterByQueryString()
+            ->visibleTo($request->user())
+            ->withDefault()
+            ->when($project->isArchived(), fn ($query) => $query->with(['project' => fn ($query) => $query->withArchived()]))
+            ->when($request->input('sort.priority'), function ($query, $direction) {
+                $query->leftJoin('task_priorities', 'tasks.priority_id', '=', 'task_priorities.id')
+                    ->orderByRaw('tasks.priority_id IS NULL')
+                    ->orderBy('task_priorities.order', $direction === 'asc' ? 'asc' : 'desc')
+                    ->select('tasks.*');
+            })
+            ->orderByDesc('tasks.created_at')
+            ->orderBy('tasks.order_column')
+            ->orderByDesc('tasks.id');
+    }
+
+    private function taskPage(Builder $query, ?Task $openedTask = null): array
+    {
+        $tasks = (clone $query)->limit(self::TASKS_PER_GROUP)->get();
+        $remaining = 0;
+
+        if ($tasks->count() === self::TASKS_PER_GROUP) {
+            // A direct link also loads the opened task, even if it falls outside this page.
+            $remaining = $query->whereIntegerNotInRaw('tasks.id', $tasks->modelKeys())
+                ->when($openedTask, fn ($query) => $query->whereKeyNot($openedTask->id))
+                ->count();
+        }
+
+        return ['tasks' => $tasks, 'remaining' => $remaining];
     }
 
     public function store(StoreTaskRequest $request, Project $project): RedirectResponse

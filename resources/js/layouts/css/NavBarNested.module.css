@@ -1,38 +1,79 @@
 .navbar {
-    background-color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-dark-7));
-    height: 100vh;
-    height: 100dvh;
-    width: rem(300px);
-    padding: var(--mantine-spacing-md);
-    padding-bottom: 0;
-    display: flex;
-    flex-direction: column;
-    border-right: rem(1px) solid light-dark(var(--mantine-color-blue-3), var(--mantine-color-dark-4));
+  height: 100dvh;
+  background: var(--sidebar);
+  display: flex;
+  flex-direction: column;
 }
 
 .header {
-    padding: var(--mantine-spacing-md);
-    padding-top: 0;
-    margin-left: calc(var(--mantine-spacing-md) * -1);
-    margin-right: calc(var(--mantine-spacing-md) * -1);
-    color: light-dark(var(--mantine-color-white), var(--mantine-color-white));
-    border-bottom: rem(1px) solid light-dark(var(--mantine-color-blue-7), var(--mantine-color-dark-4));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: var(--header-height, 4.25rem);
+  padding-inline: 24px;
+}
+
+.header a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.navbar[data-collapsed] .header {
+  padding-inline: 19px;
 }
 
 .links {
-    flex: 1;
-    padding: var(--mantine-spacing-md) 0;
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding: 16px 14px;
+}
+
+.links section + section {
+  position: relative;
+  margin-top: 30px;
+}
+
+.navbar[data-collapsed] section + section::before {
+  content: '';
+  position: absolute;
+  inset: -15px 6px auto;
+  border-top: 1px solid var(--strong-line);
+}
+
+.links h2 {
+  overflow: hidden;
+  color: var(--mantine-color-dimmed);
+  font-size: 0.8125rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin: 0 12px 10px;
+  height: 1rem;
+}
+
+.navbar[data-collapsed] h2 {
+  height: 0;
+  margin-bottom: 0;
+  opacity: 0;
 }
 
 .footer {
-    margin-left: calc(var(--mantine-spacing-md) * -1);
-    margin-right: calc(var(--mantine-spacing-md) * -1);
-    border-top: rem(1px) solid light-dark(var(--mantine-color-blue-7), var(--mantine-color-dark-4));
+  padding: 12px 14px max(14px, env(safe-area-inset-bottom));
 }
 
-.version {
-    font-weight: 600;
-    background-color: light-dark(var(--mantine-color-blue-9), var(--mantine-color-dark-6));
-    padding: 3px 7px;
-    border-radius: var(--mantine-radius-sm);
+@media (prefers-reduced-motion: no-preference) {
+  .navbar {
+    transition: background-color 160ms, color 160ms;
+  }
+
+  .header {
+    transition: padding 240ms var(--ease-out);
+  }
+
+  .links h2 {
+    transition: height 240ms var(--ease-out), margin-bottom 240ms var(--ease-out), opacity 100ms;
+  }
 }

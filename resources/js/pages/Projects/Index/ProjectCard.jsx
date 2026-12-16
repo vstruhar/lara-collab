@@ -1,79 +1,159 @@
-import { stopOnIgnoreLink } from "@/utils/domEvents";
-import { getInitials } from "@/utils/user";
-import { Link } from "@inertiajs/react";
-import { Avatar, Card, Group, Progress, Text, Tooltip } from "@mantine/core";
-import ToggleFavorite from "./FavoriteToggle";
-import ProjectCardActions from "./ProjectCardActions";
-import classes from "./css/ProjectCard.module.css";
+import ProjectFolder from '@/components/ProjectFolder';
+import { getInitials } from '@/utils/user';
+import { Link } from '@inertiajs/react';
+import { Avatar, Progress, Spoiler, Tooltip } from '@mantine/core';
+import { IconCircleCheck, IconClockExclamation } from '@tabler/icons-react';
+import ToggleFavorite from './FavoriteToggle';
+import ProjectCardActions from './ProjectCardActions';
+import classes from './css/ProjectCard.module.css';
 
-export default function ProjectCard({ item }) {
-  const completedPercent = (item.completed_tasks_count / item.all_tasks_count) * 100;
-  const overduePercent = (item.overdue_tasks_count / item.all_tasks_count) * 100;
+const colors = ['blue', 'violet', 'cyan', 'indigo', 'teal', 'grape'];
+const colorFor = id => colors[(id - 1) % colors.length];
+
+function Team({ users }) {
+  const extra = users.slice(4);
+  return (
+    <Avatar.Group
+      className={classes.people}
+      spacing={7}
+      aria-label='People with access'
+    >
+      {users.slice(0, 4).map(user => (
+        <Tooltip
+          key={user.id}
+          label={user.name}
+          openDelay={300}
+        >
+          <Avatar
+            src={user.avatar}
+            alt={user.name}
+            aria-label={user.name}
+            color={colorFor(user.id)}
+            size={31}
+            radius='xl'
+          >
+            {getInitials(user.name)}
+          </Avatar>
+        </Tooltip>
+      ))}
+      {extra.length > 0 && (
+        <Tooltip
+          label={extra.map(user => user.name).join(', ')}
+          multiline
+          maw={280}
+          openDelay={300}
+        >
+          <Avatar
+            size={31}
+            radius='xl'
+            aria-label={extra.length + ' more people'}
+          >
+            +{extra.length}
+          </Avatar>
+        </Tooltip>
+      )}
+    </Avatar.Group>
+  );
+}
+
+export default function ProjectCard({ item, list }) {
+  const {
+    completed_tasks_count: done,
+    overdue_tasks_count: overdue,
+    all_tasks_count: total,
+  } = item;
+  const percent = total ? (done / total) * 100 : 0;
+  const complete = total > 0 && done === total;
 
   return (
-    <Link
-      href={route("projects.tasks", item.id)}
-      className={classes.link}
-      onClick={stopOnIgnoreLink}
+    <article
+      className={classes.card}
+      data-list={list}
     >
-      <Card withBorder padding="xl" radius="md" w={350} className={classes.card}>
-        <Group justify="space-between">
-          <Text fz={23} fw={700} className={classes.title}>
-            {item.name}
-          </Text>
-          <ToggleFavorite item={item} />
-        </Group>
+      <div className={classes.identity}>
+        <ProjectFolder
+          id={item.id}
+          className={classes.folder}
+        />
+        <div>
+          <h2>
+            <Link
+              href={route('projects.tasks', item.id)}
+              className={classes.link}
+            >
+              {item.name}
+            </Link>
+          </h2>
+          <div className={classes.client}>{item.client_company?.name}</div>
+        </div>
+      </div>
+      <div className={classes.actions}>
+        <ToggleFavorite item={item} />
+        <ProjectCardActions item={item} />
+      </div>
 
-        <Text fz="sm" fw={500}>
-          {item.client_company?.name}
-        </Text>
+      {!list && item.description && (
+        <Spoiler
+          className={classes.description}
+          maxHeight={44}
+          showLabel='Show more'
+          hideLabel='Show less'
+        >
+          {item.description}
+        </Spoiler>
+      )}
 
-        {item.description?.length > 0 && (
-          <Text fz="sm" c="dimmed" mt="lg">
-            {item.description}
-          </Text>
-        )}
-
-        <Text c="dimmed" fz="sm" mt="md">
-          Completed tasks:{" "}
-          <Text span fw={500} c="bright">
-            {item.completed_tasks_count} / {item.all_tasks_count}
-          </Text>
-        </Text>
-
-        <Progress.Root value={item.all_tasks_count} mt={10} radius="xl">
-          <Tooltip label={`Completed: ${item.completed_tasks_count}`} withArrow>
-            <Progress.Section value={completedPercent} color="blue" />
-          </Tooltip>
-          <Tooltip label={`Overdue: ${item.overdue_tasks_count}`} withArrow>
-            <Progress.Section value={overduePercent} color="red" />
-          </Tooltip>
-          <Progress.Section value={100 - (completedPercent + overduePercent)} color="gray" />
-        </Progress.Root>
-
-        <Group justify="space-between" mt="md">
-          <Avatar.Group spacing="sm">
-            {item.users_with_access.slice(0, 4).map((user) => (
-              <Tooltip key={user.id} label={user.name} openDelay={300} withArrow>
-                <Avatar
-                  src={user.avatar}
-                  radius="xl"
-                  style={{ cursor: "default" }}
-                  data-ignore-link
-                  className={classes.avatar}
-                >
-                  {getInitials(user.name)}
-                </Avatar>
-              </Tooltip>
-            ))}
-            {item.users_with_access.length - 4 > 0 && (
-              <Avatar radius="xl">+{item.users_with_access.length - 4}</Avatar>
+      <div className={classes.progress}>
+        <div className={classes.summary}>
+          <span>
+            {total ? (
+              <>
+                <strong>
+                  {done} of {total}
+                </strong>{' '}
+                {list ? 'done' : total === 1 ? 'task complete' : 'tasks complete'}
+              </>
+            ) : (
+              'No tasks yet'
             )}
-          </Avatar.Group>
+          </span>
+          {total > 0 && <strong>{complete ? 100 : Math.min(99, Math.round(percent))}%</strong>}
+        </div>
+        <Progress
+          value={percent}
+          aria-label={'Task completion for ' + item.name}
+          color={complete ? 'teal' : 'blue'}
+          size={6}
+          radius='xl'
+          mt={8}
+          className={classes.track}
+        />
+      </div>
 
-          <ProjectCardActions item={item} />
-        </Group>
-      </Card>
-    </Link>
+      <Team users={item.users_with_access} />
+      <div className={classes.status}>
+        {overdue > 0 ? (
+          <span className={classes.overdue}>
+            <IconClockExclamation
+              size={15}
+              aria-hidden
+            />
+            {overdue} overdue
+          </span>
+        ) : complete ? (
+          <span className={classes.complete}>
+            <IconCircleCheck
+              size={15}
+              aria-hidden
+            />
+            Completed
+          </span>
+        ) : total ? (
+          <span>{total - done} open</span>
+        ) : (
+          list && <span>—</span>
+        )}
+      </div>
+    </article>
   );
 }

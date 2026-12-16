@@ -1,93 +1,180 @@
-import { Label } from "@/components/Label";
-import useTaskDrawerStore from "@/hooks/store/useTaskDrawerStore";
-import useTasksStore from "@/hooks/store/useTasksStore";
-import { isOverdue } from "@/utils/task";
-import { shortName } from "@/utils/user";
-import { Draggable } from "@hello-pangea/dnd";
-import { Link } from "@inertiajs/react";
-import { Checkbox, Flex, Group, Pill, Text, Tooltip, rem } from "@mantine/core";
-import { IconGripVertical } from "@tabler/icons-react";
-import TaskActions from "../TaskActions";
-import classes from "./css/TaskRow.module.css";
+import FormLink from '@/components/FormLink';
+import { Label } from '@/components/Label';
+import useTaskDrawerStore from '@/hooks/store/useTaskDrawerStore';
+import useTasksStore from '@/hooks/store/useTasksStore';
+import { date } from '@/utils/datetime';
+import { getInitials } from '@/utils/user';
+import { Draggable } from '@hello-pangea/dnd';
+import { Avatar, Checkbox, Tooltip, UnstyledButton } from '@mantine/core';
+import { IconCalendar, IconFlagFilled, IconGripVertical } from '@tabler/icons-react';
+import dayjs from 'dayjs';
+import TaskActions from '../TaskActions';
+import classes from '../css/TaskList.module.css';
+
+function Assignee({ user }) {
+  if (!user) return <span className={classes.missing}>Unassigned</span>;
+  const editable = can('edit user');
+  const Wrapper = editable ? FormLink : 'span';
+  return (
+    <Tooltip
+      label={user.name}
+      openDelay={450}
+    >
+      <Wrapper
+        {...(editable && { formRoute: 'users.edit', params: user.id })}
+        className={classes.user}
+        aria-label={user.name}
+      >
+        <Avatar
+          size={26}
+          radius='xl'
+          color='blue'
+          src={user.avatar}
+        >
+          {getInitials(user.name)}
+        </Avatar>
+        <span>{user.name}</span>
+      </Wrapper>
+    </Tooltip>
+  );
+}
 
 export default function TaskRow({ task, index }) {
-  const { complete } = useTasksStore();
-  const { openEditTask } = useTaskDrawerStore();
+  const complete = useTasksStore(state => state.complete);
+  const openEditTask = useTaskDrawerStore(state => state.openEditTask);
+  const { assigned_to_user: user, priority, due_on: due } = task;
+  const done = task.completed_at !== null;
+  const canMove = can('reorder task');
+  const today = dayjs();
+  const deadline = due && dayjs(due);
+  const overdue = !!deadline && !done && deadline.isBefore(today, 'day');
 
   return (
-    <Draggable draggableId={"task-" + task.id} index={index}>
+    <Draggable
+      draggableId={'task-' + task.id}
+      index={index}
+      isDragDisabled={!canMove}
+    >
       {(provided, snapshot) => (
-        <Flex
+        <div
           {...provided.draggableProps}
           ref={provided.innerRef}
-          className={`${classes.task} ${snapshot.isDragging && classes.itemDragging} ${
-            task.completed_at !== null && classes.completed
-          }`}
-          wrap="nowrap"
+          className={classes.row}
+          data-done={done}
+          data-dragging={snapshot.isDragging}
         >
-          {task.priority && (
-            <Tooltip label={task.priority.label + " priority"} withArrow openDelay={300}>
-              <div
-                className={classes.priorityIndicator}
-                style={{ backgroundColor: task.priority.color }}
-              />
-            </Tooltip>
-          )}
-
-          <Group gap="sm" wrap="nowrap" w="100%">
-            <div {...provided.dragHandleProps}>
-              <IconGripVertical
-                style={{
-                  width: rem(18),
-                  height: rem(18),
-                  display: can("reorder task") ? "inline" : "none",
-                }}
-                stroke={1.5}
-                className={classes.dragHandle}
-              />
+          {canMove && (
+            <div
+              {...provided.dragHandleProps}
+              aria-label={`Move task #${task.number}`}
+              className={classes.handle}
+            >
+              <IconGripVertical size={17} />
             </div>
-
-            <Checkbox
-              size="sm"
-              radius="xl"
-              color="green"
-              checked={task.completed_at !== null}
-              onChange={(e) => complete(task, e.currentTarget.checked)}
-              className={can("complete task") ? classes.checkbox : classes.disabledCheckbox}
-            />
-
-            {task.assigned_to_user && (
-              <Link href={route("users.edit", task.assigned_to_user.id)}>
-                <Tooltip label={task.assigned_to_user.name} openDelay={1000} withArrow>
-                  <Pill size="sm" className={classes.user}>
-                    {shortName(task.assigned_to_user.name)}
-                  </Pill>
-                </Tooltip>
-              </Link>
-            )}
-
-            <Text
-              className={classes.name}
-              size="sm"
-              fw={500}
-              truncate="end"
-              c={isOverdue(task) && task.completed_at === null ? "red.7" : ""}
+          )}
+          <Checkbox
+            className={classes.check}
+            size='sm'
+            radius='xl'
+            color='green'
+            checked={done}
+            disabled={!can('complete task')}
+            aria-label={`Complete ${task.name}`}
+            onChange={event => complete(task, event.currentTarget.checked)}
+          />
+          <div className={classes.content}>
+            <UnstyledButton
+              className={classes.open}
               onClick={() => openEditTask(task)}
             >
-              #{task.number + ": " + task.name}
-            </Text>
-
-            <Group wrap="nowrap" style={{ rowGap: rem(3), columnGap: rem(12) }}>
-              {task.labels.map((label) => (
-                <Label key={label.id} name={label.name} color={label.color} />
-              ))}
-            </Group>
-
-            {(can("archive task") || can("restore task")) && (
-              <TaskActions task={task} className={classes.actions} />
+              <span className={classes.number}>#{task.number}</span>
+              <span className={classes.name}>{task.name}</span>
+            </UnstyledButton>
+            {!!task.labels.length && (
+              <div className={classes.labels}>
+                {task.labels.map(label => (
+                  <div
+                    className={classes.label}
+                    key={label.id}
+                    style={{ '--label-color': label.color }}
+                  >
+                    <Label
+                      name={label.name}
+                      color={label.color}
+                      size={12}
+                    />
+                  </div>
+                ))}
+              </div>
             )}
-          </Group>
-        </Flex>
+          </div>
+          <div className={classes.details}>
+            <div
+              className={classes.priority}
+              data-empty={!priority}
+            >
+              {priority ? (
+                <span
+                  title={priority.label + ' priority'}
+                  className={classes.flag}
+                >
+                  <IconFlagFilled
+                    size={16}
+                    color={priority.color}
+                    aria-label='Priority'
+                  />
+                  <span>{priority.label}</span>
+                </span>
+              ) : (
+                <span
+                  className={classes.missing}
+                  aria-label='No priority'
+                >
+                  —
+                </span>
+              )}
+            </div>
+            <div
+              className={classes.due}
+              data-empty={!due}
+            >
+              {due ? (
+                <time
+                  dateTime={due}
+                  data-overdue={overdue}
+                  aria-label={`${overdue ? 'Overdue' : 'Due'} ${date(due)}`}
+                >
+                  <IconCalendar
+                    size={16}
+                    aria-hidden
+                  />
+                  {deadline.isSame(today, 'day')
+                    ? 'Today'
+                    : deadline.format(deadline.year() === today.year() ? 'MMM D' : 'MMM D, YYYY')}
+                </time>
+              ) : (
+                <span
+                  className={classes.missing}
+                  aria-label='No due date'
+                >
+                  —
+                </span>
+              )}
+            </div>
+            <div
+              className={classes.assignee}
+              data-empty={!user}
+            >
+              <Assignee user={user} />
+            </div>
+          </div>
+          {can('archive task') && (
+            <TaskActions
+              task={task}
+              className={classes.actions}
+            />
+          )}
+        </div>
       )}
     </Draggable>
   );

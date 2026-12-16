@@ -28,7 +28,11 @@ class UpdateAuthUserRequest extends FormRequest
             'job_title' => 'required|string',
             'name' => 'required|string',
             'phone' => 'string|nullable',
-            'email' => ['required', 'email:rfc,dns', Rule::unique('users')->ignore(auth()->id())],
+            'email' => [
+                'required',
+                $this->input('email') === $this->user()->email ? 'email:rfc' : 'email:rfc,dns',
+                Rule::unique('users')->ignore($this->user()),
+            ],
             'password' => 'nullable|min:8|confirmed',
             'avatar' => [File::image(), 'nullable'],
         ];

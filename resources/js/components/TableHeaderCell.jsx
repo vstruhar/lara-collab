@@ -1,10 +1,6 @@
-import { Table, UnstyledButton, Group, Text, Center, rem } from "@mantine/core";
-import {
-  IconSelector,
-  IconChevronDown,
-  IconChevronUp,
-} from "@tabler/icons-react";
-import classes from "./css/TableHeader.module.css";
+import { Table, UnstyledButton } from '@mantine/core';
+import { IconSelector, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
+import classes from './css/TableHeader.module.css';
 
 export default function TableHeader({
   children,
@@ -12,34 +8,30 @@ export default function TableHeader({
   sorted,
   sortable,
   onSort,
+  width,
+  className = '',
 }) {
-  const Icon = sorted
-    ? reversed
-      ? IconChevronUp
-      : IconChevronDown
-    : IconSelector;
+  const Icon = sorted ? (reversed ? IconChevronDown : IconChevronUp) : IconSelector;
   return (
-    <Table.Th className={classes.th}>
+    <Table.Th
+      className={classes.th + ' ' + className}
+      style={{ '--column-width': width }}
+      data-sortable={sortable || undefined}
+      aria-sort={sorted ? (reversed ? 'descending' : 'ascending') : undefined}
+    >
       {sortable !== false ? (
-        <UnstyledButton onClick={onSort} className={classes.control}>
-          <Group justify="space-between">
-            <Text fw={500} fz="sm">
-              {children}
-            </Text>
-            <Center className={classes.icon}>
-              <Icon style={{ width: rem(16), height: rem(16) }} stroke={1.5} />
-            </Center>
-          </Group>
+        <UnstyledButton
+          onClick={onSort}
+          className={classes.control}
+        >
+          {children}
+          <Icon
+            size={15}
+            stroke={2}
+          />
         </UnstyledButton>
       ) : (
-        <UnstyledButton
-          className={classes.control}
-          style={{ cursor: "default" }}
-        >
-          <Text fw={500} fz="sm">
-            {children}
-          </Text>
-        </UnstyledButton>
+        <div className={classes.control}>{children}</div>
       )}
     </Table.Th>
   );

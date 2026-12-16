@@ -1,171 +1,348 @@
-import ActionButton from '@/components/ActionButton';
+import Card from '@/components/Card';
+import FormSection from '@/components/FormSection';
+import RoleBadge from '@/components/RoleBadge';
 import useForm from '@/hooks/useForm';
-import ContainerBox from '@/layouts/ContainerBox';
 import Layout from '@/layouts/MainLayout';
 import { getInitials } from '@/utils/user';
 import { usePage } from '@inertiajs/react';
 import {
   Anchor,
   Avatar,
-  Divider,
-  FileInput,
-  Grid,
+  Button,
+  FileButton,
   Group,
   PasswordInput,
   Text,
   TextInput,
   Title,
 } from '@mantine/core';
+import {
+  IconCamera,
+  IconCheck,
+  IconEye,
+  IconEyeOff,
+  IconLock,
+  IconUser,
+} from '@tabler/icons-react';
+import { useEffect, useState } from 'react';
+import classes from './Edit.module.css';
 
-const ProfileIndex = () => {
-  const { user } = usePage().props;
+function VisibilityIcon({ reveal }) {
+  const Icon = reveal ? IconEyeOff : IconEye;
+  return (
+    <Icon
+      size={18}
+      aria-hidden
+    />
+  );
+}
 
-  const [form, submit, updateValue] = useForm('post', route('account.profile.update', user.id), {
+function profileData(user) {
+  return {
     _method: 'put',
     avatar: null,
-    job_title: user.job_title,
     name: user.name,
-    phone: user.phone || '',
+    job_title: user.job_title ?? '',
+    phone: user.phone ?? '',
     email: user.email,
     password: '',
     password_confirmation: '',
+  };
+}
+
+function ProfileCard({ user, roles, form, onPhotoChange }) {
+  const [preview, setPreview] = useState(null);
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview]
+  );
+
+  function selectPhoto(file) {
+    setPreview(file ? URL.createObjectURL(file) : null);
+    onPhotoChange(file);
+  }
+
+  const name = form.data.name.trim() || user.name;
+  const photo = preview ?? user.avatar;
+  return (
+    <Card aria-label='Profile preview'>
+      <div className={classes.identity}>
+        <Avatar
+          src={photo}
+          className={classes.avatar}
+          color='blue'
+          radius='50%'
+          alt='Profile photo'
+        >
+          {getInitials(name)}
+        </Avatar>
+        <div className={classes.caption}>
+          <Title order={2}>{name}</Title>
+          {form.data.job_title && (
+            <Text
+              size='sm'
+              c='dimmed'
+              mt={4}
+            >
+              {form.data.job_title}
+            </Text>
+          )}
+          {roles.length > 0 && (
+            <Group
+              gap={6}
+              justify='center'
+              mt={12}
+            >
+              {roles.map(role => (
+                <RoleBadge
+                  key={role}
+                  role={role}
+                />
+              ))}
+            </Group>
+          )}
+        </div>
+      </div>
+      <div className={classes.photoControls}>
+        <Group
+          gap={8}
+          justify='center'
+        >
+          <FileButton
+            key={form.data.avatar?.name}
+            disabled={form.processing}
+            accept='image/png,image/jpeg'
+            onChange={selectPhoto}
+          >
+            {props => (
+              <Button
+                {...props}
+                name='avatar'
+                variant='default'
+                leftSection={
+                  <IconCamera
+                    size={17}
+                    aria-hidden
+                  />
+                }
+              >
+                {photo ? 'Change photo' : 'Upload photo'}
+              </Button>
+            )}
+          </FileButton>
+          {preview && (
+            <Button
+              size='compact-sm'
+              variant='subtle'
+              disabled={form.processing}
+              onClick={() => selectPhoto(null)}
+            >
+              Undo
+            </Button>
+          )}
+        </Group>
+        {form.errors.avatar && (
+          <Text
+            role='alert'
+            size='sm'
+            c='var(--danger)'
+          >
+            {form.errors.avatar}
+          </Text>
+        )}
+        <Text
+          size='xs'
+          c='dimmed'
+        >
+          {preview ? form.data.avatar.name : 'JPG or PNG'}
+        </Text>
+        {!photo && (
+          <Text
+            size='xs'
+            c='dimmed'
+          >
+            Without a photo, we’ll look for one on{' '}
+            <Anchor
+              href='https://unavatar.io'
+              target='_blank'
+              rel='noreferrer'
+              inherit
+            >
+              unavatar.io
+            </Anchor>
+            .
+          </Text>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+export default function ProfileEdit() {
+  const { user, auth } = usePage().props;
+  const [form, submit, updateValue] = useForm(
+    'post',
+    route('account.profile.update'),
+    profileData(user)
+  );
+  const [revision, setRevision] = useState(0);
+  const changingPassword = Boolean(form.data.password || form.data.password_confirmation);
+  const field = name => ({
+    name,
+    value: form.data[name],
+    onChange: event => {
+      updateValue(name, event.currentTarget.value);
+      if (name === 'password_confirmation') form.clearErrors('password');
+    },
+    error: form.errors[name],
+    disabled: form.processing,
   });
 
+  function save(event) {
+    if (form.processing) return event.preventDefault();
+    const fields = event.currentTarget.elements;
+    submit(event, {
+      forceFormData: true,
+      preserveScroll: true,
+      onError: errors => {
+        const first = Array.from(fields).find(field => errors[field.name]);
+        requestAnimationFrame(() => first?.focus());
+      },
+      onSuccess: ({ props }) => {
+        const saved = profileData(props.user);
+        form.setDefaults(saved);
+        form.setData(saved);
+        setRevision(value => value + 1);
+      },
+    });
+  }
+
+  function discard() {
+    form.resetAndClearErrors();
+    setRevision(value => value + 1);
+  }
+
   return (
-    <>
-      <Grid
-        justify='space-between'
-        align='flex-end'
-        gap='xl'
-        mb='lg'
-      >
-        <Grid.Col span='auto'>
-          <Title order={1}>My Profile</Title>
-        </Grid.Col>
-        <Grid.Col span='content'></Grid.Col>
-      </Grid>
-
-      <ContainerBox maw={600}>
-        <form onSubmit={e => submit(e, { forceFormData: true })}>
-          <Grid
-            justify='flex-start'
-            align='flex-start'
-            gap='lg'
+    <form
+      className={classes.page}
+      onSubmit={save}
+    >
+      <div className={classes.layout}>
+        <Title>My profile</Title>
+        <ProfileCard
+          key={revision}
+          user={user}
+          roles={auth.user.roles}
+          form={form}
+          onPhotoChange={file => updateValue('avatar', file)}
+        />
+        <Card>
+          <FormSection
+            title='Personal details'
+            icon={IconUser}
           >
-            <Grid.Col span='content'>
-              <Avatar
-                src={
-                  form.data.avatar === null ? user.avatar : URL.createObjectURL(form.data.avatar)
-                }
-                size={120}
-                color='blue'
-              >
-                {getInitials(form.data.name)}
-              </Avatar>
-            </Grid.Col>
-            <Grid.Col span='auto'>
-              <FileInput
-                label='Profile image'
-                placeholder='Choose image'
-                accept='image/png,image/jpeg'
-                onChange={image => updateValue('avatar', image)}
-                clearable
-                error={form.errors.avatar}
+            <div className={classes.fields}>
+              <TextInput
+                label='Full name'
+                autoComplete='name'
+                required
+                {...field('name')}
               />
-              <Text
-                size='xs'
-                c='dimmed'
-                mt='sm'
-              >
-                If no image is uploaded we will try to fetch it via{' '}
-                <Anchor
-                  href='https://unavatar.io'
-                  target='_blank'
-                  opacity={0.6}
-                >
-                  unavatar.io
-                </Anchor>{' '}
-                service.
-              </Text>
-            </Grid.Col>
-          </Grid>
-
-          <TextInput
-            label='Name'
-            placeholder='User full name'
-            required
-            mt='md'
-            value={form.data.name}
-            onChange={e => updateValue('name', e.target.value)}
-            error={form.errors.name}
-          />
-
-          <TextInput
-            label='Job title'
-            placeholder='e.g. Frontend Developer'
-            required
-            mt='md'
-            value={form.data.job_title}
-            onChange={e => updateValue('job_title', e.target.value)}
-            error={form.errors.job_title}
-          />
-
-          <TextInput
-            label='Phone'
-            placeholder='Users phone number'
-            mt='md'
-            value={form.data.phone}
-            onChange={e => updateValue('phone', e.target.value)}
-            error={form.errors.phone}
-          />
-
-          <Divider
-            mt='xl'
-            mb='md'
-            label='Login credentials'
-            labelPosition='center'
-          />
-
-          <TextInput
-            label='Email'
-            placeholder='User email'
-            required
-            value={form.data.email}
-            onChange={e => updateValue('email', e.target.value)}
-            onBlur={() => form.validate('email')}
-            error={form.errors.email}
-          />
-
-          <PasswordInput
-            label='Password'
-            placeholder='User password'
-            mt='md'
-            value={form.data.password}
-            onChange={e => updateValue('password', e.target.value)}
-            error={form.errors.password}
-          />
-
-          <PasswordInput
-            label='Confirm password'
-            placeholder='Confirm password'
-            mt='md'
-            value={form.data.password_confirmation}
-            onChange={e => updateValue('password_confirmation', e.target.value)}
-            error={form.errors.password_confirmation}
-          />
-
-          <Group
-            justify='flex-end'
-            mt='xl'
+              <TextInput
+                label='Job title'
+                autoComplete='organization-title'
+                required
+                {...field('job_title')}
+              />
+              <TextInput
+                label='Sign-in email'
+                type='email'
+                autoComplete='username'
+                required
+                onBlur={() => {
+                  if (form.data.email !== user.email) form.validate('email');
+                }}
+                {...field('email')}
+              />
+              <TextInput
+                label='Phone'
+                placeholder='Phone number'
+                type='tel'
+                autoComplete='tel'
+                {...field('phone')}
+              />
+            </div>
+          </FormSection>
+          <FormSection
+            title='Password'
+            icon={IconLock}
           >
-            <ActionButton loading={form.processing}>Update</ActionButton>
-          </Group>
-        </form>
-      </ContainerBox>
-    </>
+            <div
+              className={classes.fields}
+              key={revision}
+            >
+              <PasswordInput
+                label='New password'
+                autoComplete='new-password'
+                placeholder='At least 8 characters'
+                visibilityToggleIcon={VisibilityIcon}
+                visibilityToggleFocusable
+                visibilityToggleButtonProps={{ 'aria-label': 'Show new password' }}
+                required={changingPassword}
+                minLength={8}
+                {...field('password')}
+              />
+              <PasswordInput
+                label='Confirm password'
+                autoComplete='new-password'
+                placeholder='Repeat new password'
+                visibilityToggleIcon={VisibilityIcon}
+                visibilityToggleFocusable
+                visibilityToggleButtonProps={{ 'aria-label': 'Show password confirmation' }}
+                required={changingPassword}
+                {...field('password_confirmation')}
+              />
+            </div>
+            <Text
+              size='sm'
+              c='dimmed'
+            >
+              Leave both fields blank to keep your current password.
+            </Text>
+          </FormSection>
+        </Card>
+        <Group
+          className={classes.actions}
+          justify='flex-end'
+          gap={10}
+        >
+          {form.isDirty && (
+            <Button
+              variant='default'
+              disabled={form.processing}
+              onClick={discard}
+            >
+              Discard changes
+            </Button>
+          )}
+          <Button
+            type='submit'
+            loading={form.processing}
+            leftSection={
+              <IconCheck
+                size={17}
+                aria-hidden
+              />
+            }
+          >
+            Save changes
+          </Button>
+        </Group>
+      </div>
+    </form>
   );
-};
+}
 
-ProfileIndex.layout = page => <Layout title='Profile'>{page}</Layout>;
-
-export default ProfileIndex;
+ProfileEdit.layout = page => <Layout title='Profile'>{page}</Layout>;

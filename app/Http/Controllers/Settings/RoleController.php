@@ -22,20 +22,16 @@ class RoleController extends Controller
 
     public function index(Request $request): Response
     {
-        return Inertia::render('Settings/Roles/Index', [
-            'items' => RoleResource::collection(
-                Role::searchByQueryString()
-                    ->sortByQueryString()
-                    ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
-                    ->withCount('permissions')
-                    ->paginate(12),
-            ),
-        ]);
+        return Inertia::render('Settings/Roles/Index', $this->directory(
+            $request,
+            Role::searchByQueryString()->sortByQueryString()->withCount('permissions')->with('permissions:id,name'),
+            RoleResource::class
+        ));
     }
 
     public function create()
     {
-        return Inertia::render('Settings/Roles/Create', [
+        return Inertia::render('Settings/Roles/Form', [
             'allPermissionsGrouped' => PermissionService::allPermissionsGrouped(),
         ]);
     }
@@ -45,12 +41,12 @@ class RoleController extends Controller
         $role = Role::create(['name' => $request->name, 'guard_name' => 'web']);
         $role->syncPermissions($request->permissions);
 
-        return redirect()->route('settings.roles.index')->success('Role created', 'A new role was successfully created.');
+        return $this->afterForm('settings.roles.index')->success('Role created', 'A new role was successfully created.');
     }
 
     public function edit(Role $role)
     {
-        return Inertia::render('Settings/Roles/Edit', [
+        return Inertia::render('Settings/Roles/Form', [
             'item' => new RoleResource($role),
             'allPermissionsGrouped' => PermissionService::allPermissionsGrouped(),
         ]);
@@ -61,7 +57,7 @@ class RoleController extends Controller
         $role->update(['name' => $request->name]);
         $role->syncPermissions($request->permissions);
 
-        return redirect()->route('settings.roles.index')->success('Role updated', 'The role was successfully updated.');
+        return $this->afterForm('settings.roles.index')->success('Role updated', 'The role was successfully updated.');
     }
 
     public function destroy(Role $role)

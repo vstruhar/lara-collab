@@ -1,49 +1,67 @@
+import { usePage } from '@inertiajs/react';
+import { showNotification } from '@mantine/notifications';
 import axios from 'axios';
-import dayjs from 'dayjs';
-import { produce } from 'immer';
 import { create } from 'zustand';
 
-const useNotificationsStore = create((set) => ({
-  notifications: [],
-  setNotifications: (notifications) => {
-    return set(produce(state => {
-      state.notifications = [...notifications];
+const initialState = { incoming: [], readIds: [], pending: [], markingAll: false };
+
+// Keep session changes separate from Inertia's snapshots, including cached back navigation.
+const useNotificationsStore = create((set, get) => ({
+  ...initialState,
+  reset: () => set(initialState),
+  addNotification: item => {
+    if (get().incoming.some(entry => entry.id === item.id)) return;
+    set(state => ({
+      incoming: [{ ...item, created_at: new Date().toISOString() }, ...state.incoming],
     }));
   },
-  addNotification: (notification) => {
-    return set(produce(state => {
-      const oldNotifications = state.notifications.length >= 6
-        ? state.notifications.slice(0, state.notifications.length - 1)
-        : state.notifications;
+  markRead: async (ids, all = false) => {
+    const { pending, markingAll } = get();
+    if (!ids.length || markingAll || (all ? pending.length : pending.includes(ids[0]))) return;
 
-      state.notifications = [notification, ...oldNotifications];
-    }));
-  },
-  markAsRead: async (notification) => {
+    set(state => ({ pending: [...state.pending, ...ids], markingAll: all }));
     try {
-      await axios.put(route("notifications.read", notification.id));
-
-      return set(produce(state => {
-        const index = state.notifications.findIndex(i => i.id === notification.id);
-        state.notifications[index].read_at = dayjs().toISOString();
+      await axios.put(all ? route('notifications.read.all') : route('notifications.read', ids[0]));
+      set(state => ({ readIds: [...state.readIds, ...ids] }));
+    } catch {
+      showNotification({
+        color: 'red',
+        message: 'Could not update notifications. Please try again.',
+      });
+    } finally {
+      set(state => ({
+        pending: state.pending.filter(id => !ids.includes(id)),
+        markingAll: false,
       }));
-    } catch (e) {
-      console.warn("Failed to set notification as read", e);
-    }
-  },
-  markAllAsRead: async () => {
-    try {
-      await axios.put(route("notifications.read.all"));
-
-      return set(produce(state => {
-        state.notifications.forEach(notification => {
-          notification.read_at = dayjs().toISOString();
-        });
-      }));
-    } catch (e) {
-      console.warn("Failed to set notifications as read", e);
     }
   },
 }));
+
+export function useInbox() {
+  const { inbox } = usePage().props;
+  const { incoming, readIds, pending, markingAll, markRead } = useNotificationsStore();
+  const known = new Set(inbox.items.map(item => item.id));
+  // An older broadcast may already have dropped out of the six-item preview.
+  const newest = Date.parse(inbox.items[0]?.created_at) || 0;
+  const arrivals = incoming.filter(
+    item => !known.has(item.id) && Date.parse(item.created_at) >= newest
+  );
+  const unread = new Set([...inbox.unreadIds, ...arrivals.map(item => item.id)]);
+  readIds.forEach(id => unread.delete(id));
+
+  return {
+    items: [...arrivals, ...inbox.items].map(item => ({
+      ...item,
+      unread: unread.has(item.id),
+      pending: !markingAll && pending.includes(item.id),
+      markingAll,
+    })),
+    unreadCount: unread.size,
+    markingAll,
+    busy: pending.length > 0,
+    markAsRead: id => markRead([id]),
+    markAllAsRead: () => markRead([...unread], true),
+  };
+}
 
 export default useNotificationsStore;

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ClientCompany;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,12 +29,57 @@ it('lists and opens the project forms', function () {
 
     $this->get(route('projects.create'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Projects/Create'));
+        ->assertInertia(fn (Assert $page) => $page->component('Projects/Form'));
 
     $this->get(route('projects.edit', $this->project))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Projects/Edit'));
+        ->assertInertia(fn (Assert $page) => $page->component('Projects/Form'));
 });
+
+it('filters directly shared projects by name for non-admins', function () {
+    $member = User::factory()->create();
+    $member->assignRole('developer');
+    $this->project->users()->attach($member);
+    $other = Project::create(['name' => 'Mobile app', 'client_company_id' => $this->company->id]);
+    $other->users()->attach($member);
+
+    $this->actingAs($member)->get(route('projects.index', ['search' => 'Website']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('items', 1)
+            ->where('items.0.id', $this->project->id));
+});
+
+it('offers only accessible active projects in global search', function () {
+    $member = User::factory()->create();
+    $member->assignRole('client');
+    $member->clientCompanies()->attach($this->company);
+    $other = ClientCompany::create(['name' => 'Other company']);
+    $shared = Project::create(['name' => 'App', 'client_company_id' => $other->id]);
+    $shared->users()->attach($member);
+    $private = Project::create(['name' => 'Internal', 'client_company_id' => $other->id]);
+    Project::create(['name' => 'Archived', 'client_company_id' => $this->company->id])->archive();
+
+    $url = route('dropdown.values', ['projects' => true]);
+    $visible = [
+        ['id' => $this->project->id, 'name' => 'Acme Website'],
+        ['id' => $shared->id, 'name' => 'App'],
+    ];
+
+    $this->getJson($url)->assertExactJson(['projects' => [
+        ...$visible,
+        ['id' => $private->id, 'name' => 'Internal'],
+    ]]);
+    $this->actingAs($member)->getJson($url)->assertExactJson(['projects' => $visible]);
+});
+
+it('requires both project list and task board permissions for global project search', function (string $permission) {
+    $member = User::factory()->create();
+    $member->givePermissionTo($permission);
+    $this->project->users()->attach($member);
+
+    $this->actingAs($member)->getJson(route('dropdown.values', ['projects' => true]))
+        ->assertForbidden();
+})->with(['view projects', 'view tasks']);
 
 it('creates a project with the default task groups', function () {
     $this->post(route('projects.store'), [

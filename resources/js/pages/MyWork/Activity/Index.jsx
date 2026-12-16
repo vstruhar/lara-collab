@@ -1,145 +1,207 @@
-import EmptyWithIcon from "@/components/EmptyWithIcon";
-import Layout from "@/layouts/MainLayout";
-import { dateTime, diffForHumans } from "@/utils/datetime";
-import { redirectTo, reloadWithQuery, reloadWithoutQueryParams } from "@/utils/route";
-import { usePage } from "@inertiajs/react";
-import { Anchor, Breadcrumbs, Center, Select, Text, Timeline, Title, Tooltip } from "@mantine/core";
+import CountFilters from '@/components/CountFilters';
+import EmptyWithIcon from '@/components/EmptyWithIcon';
+import Layout from '@/layouts/MainLayout';
+import { router, usePage, useRemember } from '@inertiajs/react';
 import {
-  IconActivity,
-  IconArchive,
-  IconCalendarMonth,
-  IconCheck,
-  IconClock,
-  IconEdit,
-  IconMessage,
-  IconPaperclip,
-  IconPlus,
-  IconX,
-} from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+  Button,
+  CloseButton,
+  Loader,
+  Select,
+  TextInput,
+  Title,
+  UnstyledButton,
+} from '@mantine/core';
+import { IconActivity, IconChevronDown, IconFolder, IconSearch } from '@tabler/icons-react';
+import dayjs from 'dayjs';
+import { useState } from 'react';
+import { activityFilters, filterActivity } from './activity';
+import ActivityItem from './ActivityItem';
+import classes from './css/Index.module.css';
 
-const ActivityIndex = () => {
-  let { groupedActivities, dropdowns } = usePage().props;
+function ActivityDay({ date, entries }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const day = dayjs(date);
+  const today = dayjs();
+  const heading = day.isSame(today, 'day')
+    ? 'Today'
+    : day.isSame(today.subtract(1, 'day'), 'day')
+      ? 'Yesterday'
+      : day.format('dddd');
+  const id = 'activity-' + date;
+  return (
+    <section aria-labelledby={id + '-title'}>
+      <h2
+        id={id + '-title'}
+        className={classes.day}
+      >
+        <UnstyledButton
+          className={classes.toggle}
+          aria-expanded={!collapsed}
+          aria-controls={id}
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          <IconChevronDown
+            size={16}
+            aria-hidden
+          />
+          {heading}
+          <time dateTime={date}>
+            {day.format(day.isSame(today, 'year') ? 'MMMM D' : 'MMM D, YYYY')}
+          </time>
+          <span className={classes.total}>
+            {entries.length} {entries.length === 1 ? 'update' : 'updates'}
+          </span>
+        </UnstyledButton>
+      </h2>
+      <ol
+        id={id}
+        hidden={collapsed}
+        className={classes.entries}
+      >
+        {entries.map(entry => (
+          <ActivityItem
+            key={entry.id}
+            entry={entry}
+          />
+        ))}
+      </ol>
+    </section>
+  );
+}
 
-  const [selectedProject, setSelectedProject] = useState(route().params?.project || "0");
+function ActivityIndex() {
+  const { activities, dropdowns } = usePage().props;
+  const [search, setSearch] = useRemember('', 'Activity.search');
+  const [filter, setFilter] = useRemember('all', 'Activity.filter');
+  const [pending, setPending] = useState(null);
+  const project = route().params.project || '0';
+  const { days, counts } = filterActivity(activities, search, filter);
+  const filtered = filter !== 'all' || Boolean(search.trim());
 
-  useEffect(() => {
-    if (selectedProject > 0) {
-      reloadWithQuery({ project: selectedProject });
-    } else {
-      reloadWithoutQueryParams({ exclude: ["project"] });
-    }
-  }, [selectedProject]);
+  function changeProject(value) {
+    if (!value || value === project) return;
+    setPending(value);
+    router.get(route('my-work.activity.index'), value === '0' ? {} : { project: value }, {
+      preserveState: true,
+      replace: true,
+      onFinish: () => setPending(null),
+    });
+  }
 
-  const getIcon = (title) => {
-    if (title.includes("archived")) {
-      return <IconArchive size={18} />;
-    }
-    if (title.includes("comment")) {
-      return <IconMessage size={18} />;
-    }
-    if (title.includes("was changed")) {
-      return <IconEdit size={18} />;
-    }
-    if (title.includes("Due date")) {
-      return <IconCalendarMonth size={18} />;
-    }
-    if (title.includes("Attachment")) {
-      return <IconPaperclip size={18} />;
-    }
-    if (title.includes("Estimation was set")) {
-      return <IconClock size={18} />;
-    }
-    if (title.includes("was completed")) {
-      return <IconCheck size={18} />;
-    }
-    if (title.includes("uncompleted")) {
-      return <IconX size={18} />;
-    }
-    if (title === "New task" || title === "New project" || title.includes("Assigned user")) {
-      return <IconPlus size={18} />;
-    }
-  };
+  function reset() {
+    setSearch('');
+    setFilter('all');
+    if (!activities.length) changeProject('0');
+  }
 
   return (
-    <>
-      <Breadcrumbs fz={14} mb={30}>
-        <div>My Work</div>
-        <div>Projects activity</div>
-      </Breadcrumbs>
-
-      <Title order={1} mb={20}>
-        Projects activity
-      </Title>
-
-      <Select
-        size="md"
-        placeholder="Select project"
-        allowDeselect={false}
-        value={selectedProject}
-        onChange={(value) => setSelectedProject(value)}
-        data={dropdowns.projects}
-        mb={35}
-        maw={260}
-      />
-
-      {Object.keys(groupedActivities).length ? (
-        Object.keys(groupedActivities).map((date) => (
-          <div key={date}>
-            <Title order={3} mb="lg">
-              {date}
-            </Title>
-            <Timeline active={9999} bulletSize={32} lineWidth={3} mb="xl">
-              {groupedActivities[date].map((activity) => (
-                <Timeline.Item key={activity.id} bullet={getIcon(activity.title)}>
-                  <div>
-                    <Anchor
-                      href="#"
-                      fz="md"
-                      fw={600}
-                      onClick={() =>
-                        redirectTo("projects.tasks.open", [
-                          activity.project.id,
-                          activity.activity_capable.id,
-                        ])
-                      }
-                    >
-                      {activity.title}
-                    </Anchor>
-                    <Text c="dimmed" size="sm">
-                      {activity.subtitle}
-                    </Text>
-                    <Anchor
-                      href="#"
-                      fz="xs"
-                      onClick={() => redirectTo("projects.tasks", [activity.project_id])}
-                    >
-                      {activity.project.name}
-                    </Anchor>
-                  </div>
-                  <Tooltip label={dateTime(activity.created_at)} openDelay={1000} withArrow>
-                    <Text inline span size="xs" mt={4}>
-                      {diffForHumans(activity.created_at)}
-                    </Text>
-                  </Tooltip>
-                </Timeline.Item>
-              ))}
-            </Timeline>
-          </div>
-        ))
-      ) : (
-        <Center mih={300}>
-          <EmptyWithIcon
-            title="No activities found"
-            subtitle="On projects you have access to"
-            icon={IconActivity}
+    <div className={classes.page}>
+      <div className={classes.heading}>
+        <Title>Project activity</Title>
+        <div className={classes.tools}>
+          <TextInput
+            className={classes.search}
+            placeholder='Search activity'
+            aria-label='Search activity'
+            value={search}
+            leftSection={<IconSearch size={17} />}
+            onChange={event => setSearch(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key === 'Escape') setSearch('');
+            }}
+            rightSection={
+              search && (
+                <CloseButton
+                  aria-label='Clear search'
+                  onClick={() => setSearch('')}
+                />
+              )
+            }
           />
-        </Center>
+          <Select
+            aria-label='Filter by project'
+            className={classes.project}
+            classNames={{ dropdown: classes.dropdown }}
+            maxDropdownHeight={300}
+            allowDeselect={false}
+            searchable
+            onFocus={event => event.currentTarget.select()}
+            nothingFoundMessage='No projects found'
+            placeholder='All projects'
+            leftSection={<IconFolder size={17} />}
+            rightSection={
+              pending ? (
+                <Loader
+                  size={15}
+                  aria-label='Loading activity'
+                />
+              ) : (
+                <IconChevronDown size={15} />
+              )
+            }
+            data={dropdowns.projects}
+            value={pending ?? project}
+            disabled={Boolean(pending)}
+            onChange={changeProject}
+          />
+        </div>
+      </div>
+      <CountFilters
+        label='Filter activity by type'
+        options={activityFilters}
+        counts={counts}
+        value={filter}
+        onChange={setFilter}
+      />
+      <div
+        className={classes.feed}
+        aria-busy={Boolean(pending)}
+      >
+        {days.size ? (
+          Array.from(days, ([date, entries]) => (
+            <ActivityDay
+              date={date}
+              entries={entries}
+              key={[date, project, filter, search].join(':')}
+            />
+          ))
+        ) : (
+          <div
+            className={classes.empty}
+            role='status'
+          >
+            <EmptyWithIcon
+              title={filtered ? 'No matching activity' : 'No activity yet'}
+              subtitle={
+                filtered
+                  ? 'Try another search or activity type.'
+                  : project !== '0'
+                    ? 'This project has no recent updates.'
+                    : 'Updates from your projects will appear here.'
+              }
+              icon={filtered ? IconSearch : IconActivity}
+            />
+            {(filtered || project !== '0') && (
+              <Button
+                variant='light'
+                onClick={reset}
+                disabled={Boolean(pending)}
+              >
+                {activities.length || project === '0' ? 'Clear filters' : 'Show all projects'}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      {activities.length === 100 && (
+        <p className={classes.limit}>
+          This feed includes the latest 100 updates for{' '}
+          {project === '0' ? 'all projects' : 'this project'}.
+        </p>
       )}
-    </>
+    </div>
   );
-};
+}
 
-ActivityIndex.layout = (page) => <Layout title="Activity">{page}</Layout>;
-
+ActivityIndex.layout = page => <Layout title='Activity'>{page}</Layout>;
 export default ActivityIndex;

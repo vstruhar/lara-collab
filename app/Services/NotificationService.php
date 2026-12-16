@@ -2,27 +2,23 @@
 
 namespace App\Services;
 
+use App\Http\Resources\Notification\NotificationResource;
+use App\Models\User;
+
 class NotificationService
 {
-    public static function getLatest(int $limit)
+    public static function inbox(User $user, ?int $limit = null): array
     {
-        if (! auth()->check()) {
-            return null;
-        }
-        /** @var User */
-        $user = auth()->user();
-
-        return $user
-            ->notifications()
+        $items = $user->notifications()
             ->latest()
-            ->limit($limit)
-            ->get()
-            ->map(function ($notification) {
-                return [
-                    ...$notification->data,
-                    'id' => $notification->id,
-                    'read_at' => $notification->read_at,
-                ];
-            });
+            ->when($limit, fn ($query) => $query->limit($limit))
+            ->get();
+
+        return [
+            'items' => NotificationResource::collection($items)->resolve(),
+            'unreadIds' => $limit && $items->count() === $limit
+                ? $user->unreadNotifications()->pluck('id')
+                : $items->whereNull('read_at')->pluck('id'),
+        ];
     }
 }

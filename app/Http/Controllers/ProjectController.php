@@ -25,10 +25,7 @@ class ProjectController extends Controller
         return Inertia::render('Projects/Index', [
             'items' => ProjectResource::collection(
                 Project::searchByQueryString()
-                    ->when($request->user()->isNotAdmin(), function ($query) {
-                        $query->whereHas('clientCompany.clients', fn ($query) => $query->where('users.id', auth()->id()))
-                            ->orWhereHas('users', fn ($query) => $query->where('id', auth()->id()));
-                    })
+                    ->visibleTo($request->user())
                     ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
                     ->with([
                         'clientCompany:id,name',
@@ -50,7 +47,7 @@ class ProjectController extends Controller
 
     public function create()
     {
-        return Inertia::render('Projects/Create', [
+        return Inertia::render('Projects/Form', [
             'dropdowns' => [
                 'companies' => ClientCompany::dropdownValues(),
                 'users' => User::userDropdownValues(),
@@ -78,13 +75,13 @@ class ProjectController extends Controller
             ['name' => 'Deployed'],
         ]);
 
-        return redirect()->route('projects.index')->success('Project created', 'A new project was successfully created.');
+        return $this->afterForm('projects.index')->success('Project created', 'A new project was successfully created.');
     }
 
     public function edit(Project $project)
     {
-        return Inertia::render('Projects/Edit', [
-            'item' => $project,
+        return Inertia::render('Projects/Form', [
+            'item' => $project->loadMissing('users:id'),
             'dropdowns' => [
                 'companies' => ClientCompany::dropdownValues(),
                 'users' => User::userDropdownValues(),
@@ -103,7 +100,7 @@ class ProjectController extends Controller
 
         $project->users()->sync($data['users']);
 
-        return redirect()->route('projects.index')->success('Project updated', 'The project was successfully updated.');
+        return $this->afterForm('projects.index')->success('Project updated', 'The project was successfully updated.');
     }
 
     public function destroy(Project $project)

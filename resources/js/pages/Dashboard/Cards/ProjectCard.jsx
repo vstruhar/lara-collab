@@ -1,76 +1,63 @@
-import Card from "@/components/Card";
-import { redirectTo } from "@/utils/route";
-import { Group, RingProgress, Stack, Text, Title, Tooltip, rem } from "@mantine/core";
-import { IconStarFilled } from "@tabler/icons-react";
-import round from "lodash/round";
-import classes from "./css/ProjectCard.module.css";
+import ProjectFolder from '@/components/ProjectFolder';
+import { Link } from '@inertiajs/react';
+import { Progress } from '@mantine/core';
+import { IconStarFilled } from '@tabler/icons-react';
+import classes from '../css/Index.module.css';
 
 export function ProjectCard({ project }) {
-  let completedPercent = 0;
-  let overduePercent = 0;
-
-  if (project.all_tasks_count > 0) {
-    completedPercent = (project.completed_tasks_count / project.all_tasks_count) * 100;
-    overduePercent = (project.overdue_tasks_count / project.all_tasks_count) * 100;
-  }
+  const {
+    all_tasks_count: total,
+    completed_tasks_count: done,
+    overdue_tasks_count: late,
+  } = project;
+  const percent = total ? (done / total) * 100 : 0;
+  const complete = total > 0 && done === total;
+  const Wrapper = can('view tasks') ? Link : 'div';
 
   return (
-    <Card bg="none">
-      <Group justify="space-between" wrap="nowrap">
-        <Stack gap={6}>
-          <Group justify="space-between">
-            <Title
-              fz={24}
-              onClick={() => redirectTo("projects.tasks", project.id)}
-              className={classes.link}
-            >
-              {project.favorite && (
-                <IconStarFilled
-                  style={{
-                    color: "var(--mantine-color-yellow-4)",
-                    width: rem(15),
-                    height: rem(15),
-                    marginRight: 10,
-                  }}
-                />
-              )}
-              {project.name}
-            </Title>
-          </Group>
-          <Text fz="xs" fw={700} c="dimmed" mb={4}>
-            {project.client_company.name}
-          </Text>
-          <div>
-            <Tooltip label="Completed tasks" openDelay={500} withArrow>
-              <Text fz="lg" fw={500} inline span>
-                Tasks: {project.completed_tasks_count} / {project.all_tasks_count}
-              </Text>
-            </Tooltip>
+    <Wrapper
+      href={can('view tasks') ? route('projects.tasks', project.id) : undefined}
+      className={classes.project}
+    >
+      <ProjectFolder
+        id={project.id}
+        size={36}
+      />
+      <div className={classes.details}>
+        <div className={classes.line}>
+          <div className={classes.name}>
+            {project.name}
+            {project.favorite && (
+              <IconStarFilled
+                size={14}
+                className={classes.star}
+                aria-label='Favorite'
+              />
+            )}
           </div>
-        </Stack>
-        <RingProgress
-          size={100}
-          thickness={10}
-          sections={[
-            { value: 100 - (completedPercent + overduePercent), color: "gray" },
-            {
-              value: overduePercent,
-              color: "red",
-              tooltip: `Overdue: ${project.overdue_tasks_count}`,
-            },
-            {
-              value: completedPercent,
-              color: "blue",
-              tooltip: `Completed: ${project.completed_tasks_count}`,
-            },
-          ]}
-          label={
-            <Text fz={15} fw={700} ta="center">
-              {round(completedPercent)}%
-            </Text>
-          }
+          {total > 0 && (
+            <strong className={classes.percent}>
+              {complete ? 100 : Math.min(99, Math.round(percent))}%
+            </strong>
+          )}
+        </div>
+        <div className={classes.meta}>
+          {project.client_company && (
+            <span className={classes.client}>{project.client_company.name}</span>
+          )}
+          <span>{total ? `${done} of ${total} done` : 'No tasks yet'}</span>
+          {late > 0 && <span className={classes.late}>{late} overdue</span>}
+        </div>
+        <Progress
+          value={percent}
+          aria-label={'Task completion for ' + project.name}
+          color={complete ? 'teal' : 'blue'}
+          size={5}
+          radius='xl'
+          mt={9}
+          className={classes.track}
         />
-      </Group>
-    </Card>
+      </div>
+    </Wrapper>
   );
 }

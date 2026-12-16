@@ -1,0 +1,112 @@
+:root:has(.shell) {
+  --header-height: 4.25rem;
+  scroll-padding-top: calc(var(--header-height) + 8px);
+}
+
+.shell {
+  display: flex;
+  min-height: 100dvh;
+  --gutter: clamp(24px, 3vw, 48px);
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  width: 15.25rem;
+  flex-shrink: 0;
+  overflow: clip;
+  border-inline-end: 1px solid var(--line);
+}
+
+.sidebar[data-collapsed] {
+  width: 4.5rem;
+}
+
+.workspace {
+  flex: 1;
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  height: var(--header-height);
+  padding-inline: calc(var(--gutter) - 8px);
+}
+
+.main {
+  max-width: 1600px;
+  margin: auto;
+  padding: 18px var(--gutter) var(--gutter);
+}
+
+.title {
+  font-size: 1.125rem;
+  letter-spacing: -0.023em;
+}
+
+.parent {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 1rem;
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--secondary);
+}
+
+.parent:dir(rtl) svg {
+  scale: -1 1;
+}
+
+@media (hover: hover) {
+  .parent:hover {
+    color: var(--accent);
+  }
+}
+
+.header :global(.mantine-ActionIcon-root) {
+  border-radius: 50%;
+}
+
+@media (max-width: 47.99em) {
+  :root:has(.shell) {
+    --header-height: 3.75rem;
+  }
+
+  .shell {
+    --gutter: 16px;
+  }
+
+  .title {
+    font-size: 1.0625rem;
+  }
+
+  .header :global(.mantine-ActionIcon-root) {
+    --ai-size: 2.5rem;
+  }
+}
+
+@media (max-width: 25em) {
+  .parent {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar {
+    transition: width 240ms var(--ease-out);
+  }
+
+  .header {
+    transition: background-color 160ms, color 160ms;
+  }
+}

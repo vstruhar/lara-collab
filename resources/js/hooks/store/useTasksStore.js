@@ -16,16 +16,27 @@ const useTasksStore = create((set, get) => ({
   ...createTaskWebSocketUpdatesSlice(set, get),
 
   tasks: {},
-  setTasks: (tasks) => set(() => ({ tasks: { ...tasks } })),
-  addTask: (task) => {
-    return set(produce(state => {
-      const index = state.tasks[task.group_id].findIndex((i) => i.id === task.id);
+  remaining: {},
+  setTasks: (groupedTasks, remainingTasks, openedTask) => {
+    const tasks = { ...groupedTasks };
+    const remaining = { ...remainingTasks };
 
-      if (index === -1) {
-        state.tasks[task.group_id] = [...state.tasks[task.group_id], task];
+    if (openedTask) {
+      const id = openedTask.group_id;
+      const group = tasks[id] ?? [];
+      if (!group.some(task => task.id === openedTask.id)) {
+        tasks[id] = [...group, openedTask];
       }
-    }));
+    }
+
+    set({ tasks, remaining });
   },
+  appendTasks: (groupId, page) => set(produce(state => {
+    const group = state.tasks[groupId];
+    const ids = new Set(group.map(task => task.id));
+    group.push(...page.tasks.filter(task => !ids.has(task.id)));
+    state.remaining[groupId] = page.remaining;
+  })),
   findTask: (id) => {
     for (const groupId in get().tasks) {
       const task = get().tasks[groupId].find((i) => i.id === id);

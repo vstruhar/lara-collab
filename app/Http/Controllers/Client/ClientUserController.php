@@ -20,15 +20,19 @@ class ClientUserController extends Controller
     {
         abort_if(! $request->user()->can('view client users'), 401);
 
+        $clients = User::role('client')->searchByQueryString();
+        if ($request->query('company') === 'none') {
+            $clients->doesntHave('clientCompanies');
+        } elseif ($request->filled('company')) {
+            $clients->whereHas('clientCompanies', fn ($query) => $query->whereKey($request->integer('company')));
+        }
+
         return Inertia::render('Clients/Users/Index', [
-            'items' => ClientResource::collection(
-                User::searchByQueryString()
-                    ->sortByQueryString()
-                    ->role('client')
-                    ->with('clientCompanies')
-                    ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
-                    ->paginate(12)
-            ),
+            ...$this->directory($request, $clients->sortByQueryString()->with('clientCompanies:id,name'), ClientResource::class),
+            'companies' => ClientCompany::whereHas('clients', fn ($query) => $query->withArchived()->role('client'))
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn ($company) => ['value' => (string) $company->id, 'label' => $company->name]),
         ]);
     }
 
@@ -36,7 +40,7 @@ class ClientUserController extends Controller
     {
         abort_if(! request()->user()->can('create client user'), 401);
 
-        return Inertia::render('Clients/Users/Create', [
+        return Inertia::render('Clients/Users/Form', [
             'dropdowns' => [
                 'companies' => ClientCompany::dropdownValues(),
             ],
@@ -49,13 +53,19 @@ class ClientUserController extends Controller
 
         $client = (new CreateClient)->create($request->validated());
 
-        if (empty($request->companies)) {
+        if (empty($request->companies) && $request->user()->can('create client company')) {
+            if ($request->header('X-Modal-Form')) {
+                Inertia::flash('newClientId', $client->id);
+
+                return $this->afterForm('clients.users.index')->success('Client created', 'You can now create a company for the client.');
+            }
+
             return redirect()
                 ->route('clients.companies.create', ['client_id' => $client->id])
                 ->success('Client created', 'A new client was successfully created. Now you can create a company for the client.');
         }
 
-        return redirect()->route('clients.users.index')->success('Client created', 'A new client was successfully created.');
+        return $this->afterForm('clients.users.index')->success('Client created', 'A new client was successfully created.');
     }
 
     public function edit(User $user)
@@ -64,8 +74,8 @@ class ClientUserController extends Controller
 
         abort_unless($user->hasExactRoles('client'), 404);
 
-        return Inertia::render('Clients/Users/Edit', [
-            'item' => new ClientResource($user),
+        return Inertia::render('Clients/Users/Form', [
+            'item' => [...(new ClientResource($user))->resolve(), 'phone' => $user->phone],
             'dropdowns' => [
                 'companies' => ClientCompany::dropdownValues(),
             ],
@@ -76,7 +86,7 @@ class ClientUserController extends Controller
     {
         (new UpdateClient)->update($user, $request->validated());
 
-        return redirect()->route('clients.users.index')->success('Client updated', 'The client was successfully updated.');
+        return $this->afterForm('clients.users.index')->success('Client updated', 'The client was successfully updated.');
     }
 
     public function destroy(User $user)

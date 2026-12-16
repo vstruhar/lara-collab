@@ -25,6 +25,7 @@
     width: 70px;
 
     input {
+        padding-inline: 2px;
         font-size: rem(18px);
         font-weight: 600;
         text-align: center;
@@ -47,21 +48,8 @@
         }
     }
 
-    .row {
-        @mixin hover {
-            .delete {
-                display: block;
-            }
-        }
-    }
 
-    .delete {
-        display: none;
-        width: rem(13);
-        height: rem(13);
-        color: var(--mantine-color-red-6);
-        cursor: pointer;
-    }
+
 }
 
 .summary {
@@ -83,4 +71,8 @@
     100% {
         opacity: 1;
     }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blink { animation: none; }
 }

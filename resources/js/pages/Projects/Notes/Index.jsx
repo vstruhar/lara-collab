@@ -1,599 +1,437 @@
 import { openConfirmModal } from '@/components/ConfirmModal';
-import EmptyWithIcon from '@/components/EmptyWithIcon';
 import RichTextEditor from '@/components/RichTextEditor';
 import Layout from '@/layouts/MainLayout';
-import { diffForHumans } from '@/utils/datetime';
-import { router, usePage } from '@inertiajs/react';
-import {
-  ActionIcon,
-  Button,
-  Center,
-  Group,
-  Modal,
-  Paper,
-  PasswordInput,
-  Stack,
-  Text,
-  TextInput,
-  ThemeIcon,
-  Title,
-  Tooltip,
-  UnstyledButton,
-} from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { dateTime, diffForHumans } from '@/utils/datetime';
+import { Link, router, usePage } from '@inertiajs/react';
+import { ActionIcon, Button, Menu, Text, Textarea, ThemeIcon, Title } from '@mantine/core';
+import { useElementSize } from '@mantine/hooks';
 import {
   IconArrowLeft,
+  IconChevronLeft,
+  IconClock,
+  IconDots,
   IconLock,
   IconLockOff,
-  IconLockOpen,
-  IconNote,
+  IconNotes,
   IconPlus,
   IconTrash,
 } from '@tabler/icons-react';
-import axios from 'axios';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import NoteList from './NoteList';
+import { LockedNote, LockModal } from './NoteLock';
 import classes from './css/Index.module.css';
 
-let currentProject = null;
-
-const NotesIndex = () => {
+function NotesIndex() {
   const { project, notes } = usePage().props;
-  currentProject = project;
+  const { ref, width } = useElementSize();
+  const [selectedId, setSelectedId] = useState(notes[0]?.id);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [draft, setDraft] = useState({});
+  const [unlocked, setUnlocked] = useState(null);
+  const [action, setAction] = useState(null);
+  const [lockOpen, setLockOpen] = useState(false);
+  const [error, setError] = useState(null);
 
-  const [selectedId, setSelectedId] = useState(notes[0]?.id ?? null);
-  const [title, setTitle] = useState(notes[0]?.title ?? '');
-  const [content, setContent] = useState(notes[0]?.content ?? '');
-  const [committedContent, setCommittedContent] = useState(notes[0]?.content ?? '');
-  const [passcode, setPasscode] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const pendingCreateRef = useRef(false);
-
-  const [lockOpened, { open: openLockModal, close: closeLockModal }] = useDisclosure(false);
-  const [unlockOpened, { open: openUnlockModal, close: closeUnlockModal }] = useDisclosure(false);
-  const [lockPass, setLockPass] = useState('');
-  const [lockConfirm, setLockConfirm] = useState('');
-  const [unlockPass, setUnlockPass] = useState('');
-  const [unlockError, setUnlockError] = useState(null);
-  const [processing, setProcessing] = useState(false);
-
-  const lockPassRef = useRef(null);
-  const unlockPassRef = useRef(null);
-
-  useEffect(() => {
-    if (lockOpened) {
-      const id = setTimeout(() => lockPassRef.current?.focus(), 50);
-      return () => clearTimeout(id);
-    }
-  }, [lockOpened]);
+  const compact = width > 0 && width < 690;
+  const note = notes.find(n => n.id === selectedId) ?? notes[0];
+  const protectedNote = note?.is_locked;
+  const locked = protectedNote && unlocked?.id !== note.id;
+  const editable = can('edit note') && !locked;
+  const canDelete = can('delete note');
+  const stored = (protectedNote ? unlocked?.content : note?.content) ?? '';
+  const title = draft.title ?? note?.title ?? '';
+  const content = draft.content ?? stored;
+  const dirty = note && (title !== note.title || content !== stored);
+  const busy = !!action;
 
   useEffect(() => {
-    if (unlockOpened) {
-      const id = setTimeout(() => unlockPassRef.current?.focus(), 50);
-      return () => clearTimeout(id);
-    }
-  }, [unlockOpened]);
+    if (!dirty) return;
+    const warn = event => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    const unsubscribe = router.on('before', event => {
+      if (
+        event.detail.visit.method === 'get' &&
+        !window.confirm('Discard unsaved changes to this note?')
+      )
+        event.preventDefault();
+    });
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      unsubscribe();
+    };
+  }, [dirty]);
 
-  const selectedNote = notes.find(n => n.id === selectedId) ?? null;
-  const isLocked = selectedNote?.is_locked ?? false;
-  const isUnlockedInSession = isLocked && passcode != null;
-
-  useEffect(() => {
-    if (pendingCreateRef.current && notes.length) {
-      setSelectedId(notes[0].id);
-      pendingCreateRef.current = false;
-      return;
-    }
-
-    if (!notes.some(n => n.id === selectedId)) {
-      setSelectedId(notes[0]?.id ?? null);
-    }
-  }, [notes]);
-
-  useEffect(() => {
-    setTitle(selectedNote?.title ?? '');
-    setContent(selectedNote?.content ?? '');
-    setCommittedContent(selectedNote?.content ?? '');
-    setPasscode(null);
-    setUnlockError(null);
-  }, [selectedId]);
-
-  const isDirty =
-    selectedNote != null &&
-    ((selectedNote.title ?? '') !== title || (committedContent ?? '') !== content);
-
-  const selectNote = id => {
-    if (id === selectedId) return;
-
-    if (isDirty) {
-      openConfirmModal({
-        type: 'warning',
-        title: 'Discard changes?',
-        content: 'You have unsaved changes in the current note. Switching will discard them.',
-        confirmLabel: 'Discard & switch',
-        onConfirm: () => setSelectedId(id),
-      });
-      return;
-    }
-
+  function resetEditor(id, open) {
     setSelectedId(id);
-  };
+    setDetailOpen(open);
+    setUnlocked(null);
+    setDraft({});
+    setError(null);
+  }
 
-  const createNote = () => {
-    pendingCreateRef.current = true;
-    router.post(
-      route('projects.notes.store', project.id),
-      { title: 'Untitled', content: '' },
-      { preserveScroll: true, preserveState: true }
-    );
-  };
+  function confirmDiscard(proceed) {
+    if (!dirty) return proceed();
+    openConfirmModal({
+      type: 'warning',
+      title: 'Discard changes?',
+      content: 'Your unsaved changes to this note will be lost.',
+      confirmLabel: 'Discard changes',
+      onConfirm: proceed,
+    });
+  }
 
-  const saveNote = () => {
-    if (!selectedNote || !title.trim() || saving) return;
+  function selectNote(id) {
+    if (note.id === id) return setDetailOpen(true);
+    confirmDiscard(() => resetEditor(id, true));
+  }
 
-    setSaving(true);
-    const payload = { title: title.trim(), content };
-    if (isLocked) payload.passcode = passcode;
-
-    router.put(route('projects.notes.update', [project.id, selectedNote.id]), payload, {
+  function request(name, data, onSuccess) {
+    if (busy) return;
+    setError(null);
+    setAction(name);
+    const creating = name === 'store';
+    const params = creating ? project.id : [project.id, note.id];
+    router.visit(route('projects.notes.' + name, params), {
+      method: name === 'destroy' ? 'delete' : name === 'update' ? 'put' : 'post',
+      data,
       preserveScroll: true,
       preserveState: true,
-      onSuccess: () => setCommittedContent(content),
-      onFinish: () => setSaving(false),
+      onSuccess: ({ props }) => {
+        if (props.flash?.type === 'error') return;
+        onSuccess(props.notes);
+      },
+      onError: errors => setError(Object.values(errors)[0]),
+      onFinish: () => setAction(null),
     });
-  };
+  }
 
-  const submitLock = () => {
-    setProcessing(true);
-    router.post(
-      route('projects.notes.lock', [project.id, selectedNote.id]),
-      { passcode: lockPass, content },
-      {
-        preserveScroll: true,
-        preserveState: true,
-        onSuccess: () => {
-          setPasscode(lockPass);
-          setCommittedContent(content);
-          setLockPass('');
-          setLockConfirm('');
-          closeLockModal();
-        },
-        onFinish: () => setProcessing(false),
+  function createNote() {
+    confirmDiscard(() =>
+      request('store', { title: 'Untitled', content: '' }, updated => {
+        const existing = new Set(notes.map(n => n.id));
+        const created = updated.find(n => !existing.has(n.id));
+        if (!created) return;
+        setSearch('');
+        resetEditor(created.id, true);
+        requestAnimationFrame(() => document.getElementById('note-title')?.select());
+      })
+    );
+  }
+
+  function saveNote() {
+    if (!editable || !title.trim() || !dirty) return;
+    request(
+      'update',
+      { title: title.trim(), content, ...(protectedNote && { passcode: unlocked.passcode }) },
+      () => {
+        if (protectedNote) setUnlocked({ ...unlocked, content });
+        // Keep any edits made while the save request was in flight.
+        setDraft(current => (current === draft ? {} : current));
       }
     );
-  };
+  }
 
-  const submitUnlock = async () => {
-    setUnlockError(null);
-    setProcessing(true);
-    try {
-      const res = await axios.post(route('projects.notes.unlock', [project.id, selectedNote.id]), {
-        passcode: unlockPass,
-      });
-      setContent(res.data.content ?? '');
-      setCommittedContent(res.data.content ?? '');
-      setPasscode(unlockPass);
-      setUnlockPass('');
-      closeUnlockModal();
-    } catch (e) {
-      setUnlockError(e.response?.data?.message ?? 'Incorrect passcode');
-    } finally {
-      setProcessing(false);
-    }
-  };
+  function lockNote(passcode) {
+    request('lock', { passcode, content }, () => {
+      setUnlocked({ id: note.id, passcode, content });
+      setLockOpen(false);
+    });
+  }
 
-  const removeLock = () => {
+  function removeLock() {
     openConfirmModal({
       type: 'danger',
       title: 'Remove lock?',
-      content: 'The note will be stored as plain text and no longer require a passcode.',
+      content:
+        'Anyone with access to project notes will be able to read this note without a passcode.',
       confirmLabel: 'Remove lock',
-      confirmProps: { color: 'red' },
       onConfirm: () =>
-        router.post(
-          route('projects.notes.remove-lock', [project.id, selectedNote.id]),
-          { passcode, content },
-          {
-            preserveScroll: true,
-            preserveState: true,
-            onSuccess: () => {
-              setPasscode(null);
-              setCommittedContent(content);
-            },
-          }
-        ),
+        request('remove-lock', { passcode: unlocked.passcode, content }, () => setUnlocked(null)),
     });
-  };
+  }
 
-  const deleteNote = note => {
+  function deleteNote() {
     openConfirmModal({
       type: 'danger',
       title: 'Delete note?',
-      content: `"${note.title}" will be permanently deleted. This action cannot be undone.`,
+      content: `“${note.title}” will be permanently deleted. This action cannot be undone.`,
       confirmLabel: 'Delete',
-      confirmProps: { color: 'red' },
-      onConfirm: () =>
-        router.delete(route('projects.notes.destroy', [project.id, note.id]), {
-          preserveScroll: true,
-          preserveState: true,
-        }),
+      onConfirm: () => request('destroy', {}, updated => resetEditor(updated[0]?.id, false)),
     });
-  };
+  }
 
-  const canEdit = can('edit note');
-  const canCreate = can('create note');
-  const canDelete = can('delete note');
-  const empty = notes.length === 0;
-  const showLockedView = isLocked && !isUnlockedInSession;
-
+  const newNoteButton = can('create note') && (
+    <Button
+      leftSection={<IconPlus size={17} />}
+      onClick={createNote}
+      loading={action === 'store'}
+      disabled={busy}
+    >
+      New note
+    </Button>
+  );
+  const showLockActions = editable && protectedNote;
   return (
-    <div className={classes.page}>
-      <Group
-        justify='space-between'
-        align='flex-end'
-        mb='xl'
-      >
+    <div
+      className={classes.page}
+      ref={ref}
+    >
+      <div className={classes.heading}>
         <div>
-          <Button
-            variant='transparent'
-            radius='xl'
-            size='sm'
-            color='gray'
-            pl={0}
-            leftSection={<IconArrowLeft size={14} />}
-            onClick={() => router.get(route('projects.tasks', project.id))}
-          >
-            Back to tasks
-          </Button>
-          <Title
-            order={1}
-            mt={4}
-          >
-            {project.name}{' '}
+          {can('view tasks') ? (
+            <Link
+              href={route('projects.tasks', project.id)}
+              className={classes.project}
+              title='Back to tasks'
+            >
+              <IconArrowLeft size={16} />
+              <span>{project.name}</span>
+            </Link>
+          ) : (
             <Text
-              size='1rem'
-              fw={400}
+              size='sm'
               c='dimmed'
-              span
-            ></Text>
-          </Title>
+            >
+              {project.name}
+            </Text>
+          )}
+          <Title order={1}>Project notes</Title>
         </div>
-      </Group>
+        {note && newNoteButton}
+      </div>
 
-      <div className={classes.layout}>
-        <Paper
-          withBorder
-          radius='md'
-          p='sm'
-          className={classes.listColumn}
-        >
-          <Group
-            justify='space-between'
-            mb='sm'
-            px={4}
+      {!note ? (
+        <div className={classes.empty}>
+          <ThemeIcon
+            size={52}
+            radius='lg'
+            variant='light'
           >
-            <Title order={4}>Notes</Title>
-            {canCreate && (
-              <Tooltip
-                label='New note'
-                openDelay={500}
-                withArrow
-              >
-                <ActionIcon
-                  variant='default'
-                  onClick={createNote}
-                >
-                  <IconPlus size={16} />
-                </ActionIcon>
-              </Tooltip>
-            )}
-          </Group>
-
-          <div className={classes.list}>
-            {empty ? (
-              <Text
-                c='dimmed'
-                size='sm'
-                ta='center'
-                py='lg'
-              >
-                No notes yet
-              </Text>
-            ) : (
-              notes.map(note => {
-                const isSelected = note.id === selectedId;
-                return (
-                  <Group
-                    key={note.id}
-                    gap={6}
-                    wrap='nowrap'
-                  >
-                    <UnstyledButton
-                      className={`${classes.noteItem} ${isSelected ? classes.noteItemSelected : ''}`}
-                      onClick={() => selectNote(note.id)}
-                      style={{ flex: 1 }}
-                    >
-                      <Group
-                        gap={6}
-                        wrap='nowrap'
-                      >
-                        {note.is_locked && (
-                          <IconLock
-                            size={13}
-                            stroke={2}
-                            className={classes.lockIcon}
-                          />
-                        )}
-                        <Text
-                          size='sm'
-                          fw={600}
-                          lineClamp={1}
-                        >
-                          {note.title}
-                        </Text>
-                      </Group>
-                      <Text
-                        size='xs'
-                        c='dimmed'
-                        mt={4}
-                      >
-                        {diffForHumans(note.updated_at)}
-                      </Text>
-                    </UnstyledButton>
-                    {canDelete && (
-                      <ActionIcon
-                        variant='subtle'
-                        color='gray'
-                        onClick={() => deleteNote(note)}
-                      >
-                        <IconTrash size={16} />
-                      </ActionIcon>
-                    )}
-                  </Group>
-                );
-              })
-            )}
-          </div>
-        </Paper>
-
-        <Paper
-          withBorder
-          radius='md'
-          p='lg'
-          className={classes.editorColumn}
+            <IconNotes size={26} />
+          </ThemeIcon>
+          <Title
+            order={2}
+            mt='md'
+          >
+            No notes yet
+          </Title>
+          <Text
+            size='sm'
+            c='dimmed'
+            mt={5}
+            mb='lg'
+          >
+            Keep meeting notes, decisions and ideas for {project.name} here.
+          </Text>
+          {newNoteButton}
+          {error && (
+            <Text
+              c='var(--danger)'
+              role='alert'
+            >
+              {error}
+            </Text>
+          )}
+        </div>
+      ) : (
+        <div
+          className={classes.workspace}
+          data-detail={detailOpen}
         >
-          {selectedNote ? (
-            showLockedView ? (
-              <Center className={classes.lockedView}>
-                <Stack
-                  align='center'
-                  gap='md'
-                >
-                  <ThemeIcon
-                    size={56}
-                    radius='xl'
-                    color='yellow'
-                    variant='light'
-                  >
-                    <IconLock size={28} />
-                  </ThemeIcon>
-                  <Stack
-                    align='center'
-                    gap={0}
-                  >
-                    <Text
-                      fw={600}
-                      size='lg'
-                    >
-                      This note is locked
-                    </Text>
-                    <Text
-                      size='sm'
-                      c='dimmed'
-                    >
-                      Enter the passcode to view and edit its content.
-                    </Text>
-                  </Stack>
+          <NoteList
+            notes={notes}
+            selectedId={compact ? null : note.id}
+            onSelect={selectNote}
+            busy={busy}
+            search={search}
+            setSearch={setSearch}
+          />
+          {(!compact || detailOpen) && (
+            <section
+              className={classes.document}
+              aria-label='Note'
+              onFocus={() => setDetailOpen(true)}
+              onKeyDown={event => {
+                if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+                  event.preventDefault();
+                  saveNote();
+                }
+              }}
+            >
+              <div className={classes.documentHeader}>
+                <div className={classes.actions}>
                   <Button
-                    leftSection={<IconLockOpen size={16} />}
-                    onClick={openUnlockModal}
+                    variant='subtle'
+                    size='compact-sm'
+                    leftSection={<IconChevronLeft size={16} />}
+                    className={classes.back}
+                    disabled={busy}
+                    onClick={() => confirmDiscard(() => resetEditor(note.id, false))}
                   >
-                    Unlock
+                    All notes
                   </Button>
-                </Stack>
-              </Center>
-            ) : (
-              <Stack
-                className={classes.editorStack}
-                gap='md'
-              >
-                <Group
-                  justify='space-between'
-                  align='center'
-                  gap='md'
-                  wrap='nowrap'
-                >
-                  <TextInput
-                    className={classes.titleInput}
-                    size='md'
-                    placeholder='Note title'
-                    value={title}
-                    onChange={e => setTitle(e.target.value)}
-                    disabled={!canEdit}
-                    error={title.trim() ? false : 'Title is required'}
-                  />
-                  <Group
-                    gap='sm'
-                    wrap='nowrap'
-                  >
-                    {canEdit && !isLocked && (
+                  <div className={classes.tools}>
+                    {editable && (
                       <Button
-                        size='md'
-                        variant='light'
-                        color='gray'
-                        onClick={openLockModal}
-                        px={12}
-                      >
-                        <IconLock size={20} />
-                      </Button>
-                    )}
-                    {canEdit && isUnlockedInSession && (
-                      <Tooltip
-                        label='Remove lock'
-                        openDelay={250}
-                        withArrow
-                      >
-                        <Button
-                          size='md'
-                          variant='light'
-                          color='red'
-                          onClick={removeLock}
-                          px={12}
-                        >
-                          <IconLockOff size={20} />
-                        </Button>
-                      </Tooltip>
-                    )}
-                    {canEdit && (
-                      <Button
-                        size='md'
-                        loading={saving}
+                        size='compact-md'
                         onClick={saveNote}
-                        disabled={!title.trim()}
+                        disabled={!dirty || !title.trim() || busy}
+                        loading={action === 'update'}
                       >
                         Save
                       </Button>
                     )}
-                  </Group>
-                </Group>
-
-                <div className={classes.editorWrapper}>
+                    {(canDelete || editable || (!locked && protectedNote)) && (
+                      <Menu
+                        position='bottom-end'
+                        shadow='md'
+                        width={185}
+                      >
+                        <Menu.Target>
+                          <ActionIcon
+                            aria-label='Note actions'
+                            size='lg'
+                            variant='subtle'
+                            color='gray'
+                            c='var(--secondary)'
+                            disabled={busy}
+                          >
+                            <IconDots size={20} />
+                          </ActionIcon>
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                          {editable && !protectedNote && (
+                            <Menu.Item
+                              leftSection={<IconLock size={17} />}
+                              onClick={() => {
+                                setError(null);
+                                setLockOpen(true);
+                              }}
+                            >
+                              Lock note
+                            </Menu.Item>
+                          )}
+                          {protectedNote && !locked && (
+                            <Menu.Item
+                              leftSection={<IconLock size={17} />}
+                              onClick={() => confirmDiscard(() => resetEditor(note.id, true))}
+                            >
+                              Lock now
+                            </Menu.Item>
+                          )}
+                          {showLockActions && (
+                            <Menu.Item
+                              leftSection={<IconLockOff size={17} />}
+                              onClick={removeLock}
+                            >
+                              Remove lock
+                            </Menu.Item>
+                          )}
+                          {canDelete && (
+                            <Menu.Item
+                              color='red'
+                              leftSection={<IconTrash size={17} />}
+                              onClick={deleteNote}
+                            >
+                              Delete note
+                            </Menu.Item>
+                          )}
+                        </Menu.Dropdown>
+                      </Menu>
+                    )}
+                  </div>
+                </div>
+                <div className={classes.titleBlock}>
+                  {editable ? (
+                    <Textarea
+                      id='note-title'
+                      aria-label='Note title'
+                      autosize
+                      maxRows={3}
+                      maxLength={255}
+                      placeholder='Note title'
+                      value={title}
+                      error={!title.trim() && 'Title is required'}
+                      onChange={event => setDraft({ ...draft, title: event.currentTarget.value })}
+                    />
+                  ) : (
+                    <Title order={2}>{title}</Title>
+                  )}
+                  <div
+                    className={classes.meta}
+                    aria-live='polite'
+                  >
+                    {dirty ? (
+                      <span className={classes.unsaved}>Unsaved changes</span>
+                    ) : (
+                      <>
+                        <IconClock size={15} />
+                        <time
+                          dateTime={note.updated_at}
+                          title={dateTime(note.updated_at)}
+                        >
+                          Edited {diffForHumans(note.updated_at)}
+                        </time>
+                      </>
+                    )}
+                    {protectedNote && !locked && (
+                      <span className={classes.protected}>
+                        <IconLock size={14} />
+                        Protected
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              {error && !lockOpen && (
+                <Text
+                  role='alert'
+                  c='var(--danger)'
+                  size='sm'
+                  px='lg'
+                  pb='sm'
+                >
+                  {error}
+                </Text>
+              )}
+              {locked ? (
+                <LockedNote
+                  key={note.id}
+                  noteId={note.id}
+                  projectId={project.id}
+                  onUnlock={setUnlocked}
+                />
+              ) : (
+                <div className={classes.editor}>
                   <RichTextEditor
-                    key={selectedId}
-                    content={isUnlockedInSession ? content : selectedNote.content || ''}
-                    onChange={setContent}
-                    placeholder='Start writing your note...'
-                    height={300}
+                    key={note.id}
+                    content={content}
+                    onChange={value => setDraft(current => ({ ...current, content: value }))}
+                    placeholder='Start writing your note…'
+                    height={0}
                     fill
-                    readOnly={!canEdit}
+                    readOnly={!editable}
                   />
                 </div>
-              </Stack>
-            )
-          ) : (
-            <Center className={classes.emptyState}>
-              <EmptyWithIcon
-                icon={IconNote}
-                title={empty ? 'No notes' : 'Select a note'}
-                subtitle={
-                  empty
-                    ? canCreate
-                      ? 'Create a new note to get started'
-                      : 'No notes have been added to this project'
-                    : 'Choose a note from the list to view or edit it'
-                }
-              />
-            </Center>
+              )}
+            </section>
           )}
-        </Paper>
-      </div>
-
-      <Modal
-        opened={lockOpened}
-        onClose={closeLockModal}
-        title='Lock note'
-        centered
-      >
-        <Stack>
-          <Text
-            size='sm'
-            c='dimmed'
-          >
-            Choose a passcode to encrypt this note&apos;s content. You will need it to view the
-            note. The content will be lost if you forget the passcode, so make sure to remember it.
-          </Text>
-          <PasswordInput
-            ref={lockPassRef}
-            label='Passcode'
-            placeholder='At least 4 characters'
-            value={lockPass}
-            onChange={e => setLockPass(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && lockPass.length >= 4 && lockPass === lockConfirm)
-                submitLock();
-            }}
-          />
-          <PasswordInput
-            label='Confirm passcode'
-            placeholder='Re-enter passcode'
-            value={lockConfirm}
-            onChange={e => setLockConfirm(e.target.value)}
-            error={lockConfirm && lockPass !== lockConfirm ? 'Passcodes do not match' : null}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && lockPass.length >= 4 && lockPass === lockConfirm)
-                submitLock();
-            }}
-          />
-          <Group justify='flex-end'>
-            <Button
-              variant='default'
-              onClick={closeLockModal}
-            >
-              Cancel
-            </Button>
-            <Button
-              loading={processing}
-              disabled={lockPass.length < 4 || lockPass !== lockConfirm}
-              onClick={submitLock}
-            >
-              Lock note
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
-
-      <Modal
-        opened={unlockOpened}
-        onClose={closeUnlockModal}
-        title='Unlock note'
-        centered
-      >
-        <Stack>
-          <PasswordInput
-            ref={unlockPassRef}
-            placeholder='Enter passcode'
-            value={unlockPass}
-            onChange={e => {
-              setUnlockPass(e.target.value);
-              setUnlockError(null);
-            }}
-            error={unlockError}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && unlockPass.length >= 4) submitUnlock();
-            }}
-          />
-          <Group justify='flex-end'>
-            <Button
-              variant='default'
-              onClick={closeUnlockModal}
-            >
-              Cancel
-            </Button>
-            <Button
-              loading={processing}
-              disabled={unlockPass.length < 4}
-              onClick={submitUnlock}
-            >
-              Unlock
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        </div>
+      )}
+      <LockModal
+        opened={lockOpen}
+        onClose={() => {
+          setLockOpen(false);
+          setError(null);
+        }}
+        onLock={lockNote}
+        busy={busy}
+        error={error}
+      />
     </div>
   );
-};
+}
 
-NotesIndex.layout = page => (
-  <Layout title={currentProject ? `${currentProject.name} - Notes` : 'Notes'}>{page}</Layout>
-);
-
+NotesIndex.layout = page => <Layout title='Notes'>{page}</Layout>;
 export default NotesIndex;

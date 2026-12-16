@@ -1,34 +1,58 @@
+:global(.mantine-Drawer-content):has(.inner) {
+  scroll-padding-block: 6.5rem 5rem;
+}
+
 .inner {
-    padding: 0 rem(20);
-    display: flex;
-    column-gap: rem(30);
+  padding: 0 rem(20);
+  display: flex;
+  column-gap: rem(30);
+  flex-wrap: wrap;
 }
 
 .content {
-    padding: rem(5);
-    width: 70%;
-    flex-grow: 1;
+  padding: rem(5);
+  width: calc(70% - 30px);
+  flex-grow: 1;
 
-    @media (max-width: $mantine-breakpoint-md) {
-        width: 100%;
-    }
+  @media (max-width: $mantine-breakpoint-md) {
+    width: 100%;
+  }
 }
 
 .sidebar {
-    padding: rem(5);
-    width: 30%;
-    flex-grow: 1;
+  padding: rem(5);
+  width: 30%;
+  flex-grow: 1;
 
-    @media (max-width: $mantine-breakpoint-md) {
-        width: 100%;
-    }
+  @media (max-width: $mantine-breakpoint-md) {
+    width: 100%;
+  }
+}
+
+.buttons {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  width: 100%;
+  padding: 1rem 5px max(1rem, env(safe-area-inset-bottom));
+  background: var(--frost);
+  backdrop-filter: var(--blur);
+  border-top: 1px solid var(--line);
 }
 
 .checkbox input {
-    cursor: pointer;
+  cursor: pointer;
 }
 
 .disabledCheckbox input {
-    cursor: default;
-    pointer-events: none;
+  cursor: default;
+  pointer-events: none;
+}
+
+@media (max-width: 61.99em) {
+  .inner {
+    flex-direction: column;
+    gap: 18px;
+    padding: 0;
+  }
 }

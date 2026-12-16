@@ -10,6 +10,7 @@ use App\Http\Resources\Invoice\InvoiceResource;
 use App\Models\ClientCompany;
 use App\Models\Currency;
 use App\Models\Invoice;
+use App\Models\OwnerCompany;
 use App\Models\Project;
 use App\Models\Task;
 use App\Services\InvoiceService;
@@ -32,21 +33,33 @@ class InvoiceController extends Controller
 
     public function index(Request $request): Response
     {
-        return Inertia::render('Invoices/Index', [
-            'items' => InvoiceResource::collection(
-                Invoice::searchByQueryString()
-                    ->sortByQueryString()
-                    ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
-                    ->with(['clientCompany.currency', 'createdByUser'])
-                    ->paginate(12)
-            ),
-        ]);
+        $invoices = Invoice::searchByQueryString()
+            ->with([
+                'clientCompany' => fn ($query) => $query->withArchived()
+                    ->select('id', 'name', 'currency_id', 'archived_at')
+                    ->with('currency:id,code'),
+                'createdByUser:id,name',
+            ])
+            ->when($request->filled('status'), fn ($query) => $query->where('status', $request->query('status')));
+
+        if ($request->has('sort.name')) {
+            $invoices->orderBy(
+                ClientCompany::withArchived()->select('name')->whereColumn('client_companies.id', 'invoices.client_company_id'),
+                $request->input('sort.name') === 'desc' ? 'desc' : 'asc'
+            );
+        } else {
+            $invoices->sortByQueryString();
+        }
+
+        return Inertia::render('Invoices/Index', $this->directory($request, $invoices, InvoiceResource::class));
     }
 
     public function create()
     {
         return Inertia::render('Invoices/Create', [
             'nextNumber' => Invoice::getNextNumber(),
+            'taxBasisPoints' => (int) OwnerCompany::value('tax'),
+            'dueDate' => today()->addWeeks(2)->toDateString(),
             'projects' => Project::orderBy('name')->get(['id', 'name', 'client_company_id', 'rate']),
             'clientCompanies' => ClientCompany::has('projects')
                 ->with(['currency'])

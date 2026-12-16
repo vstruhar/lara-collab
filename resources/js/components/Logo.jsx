@@ -1,21 +1,27 @@
-import { Center, Group, Text, rem, useComputedColorScheme } from "@mantine/core";
-import { IconChartArcs } from "@tabler/icons-react";
+import { Group, Text } from '@mantine/core';
 
-export default function Logo(props) {
-  const computedColorScheme = useComputedColorScheme();
-
+export default function Logo({ compact = false }) {
   return (
-    <Group wrap="nowrap" {...props}>
-      <Center
-        bg={computedColorScheme === "dark" ? "blue.8" : "blue.9"}
-        p={5}
-        style={{ borderRadius: "100%" }}
-      >
-        <IconChartArcs style={{ stroke: "#fff", width: rem(25), height: rem(25), flexShrink: 0 }} />
-      </Center>
-      <Text fz={20} fw={600}>
-        LaraCollab
-      </Text>
+    <Group
+      gap={10}
+      wrap='nowrap'
+    >
+      <img
+        src='/favicon.svg'
+        alt=''
+        width='34'
+        height='34'
+        style={{ filter: 'drop-shadow(0 2px 3px #075ac12b)' }}
+      />
+      {!compact && (
+        <Text
+          fz={21}
+          fw={700}
+          lts='-.032em'
+        >
+          LaraCollab
+        </Text>
+      )}
     </Group>
   );
 }

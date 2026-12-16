@@ -1,6 +1,5 @@
-import ContainerBox from '@/layouts/ContainerBox';
 import GuestLayout from '@/layouts/GuestLayout';
-import { redirectTo } from '@/utils/route';
+import { Link } from '@inertiajs/react';
 import {
   Alert,
   Anchor,
@@ -31,35 +30,15 @@ const ForgotPassword = ({ status }) => {
 
   return (
     <>
-      <Title
-        className={classes.title}
-        ta='center'
-      >
-        Forgot your password?
-      </Title>
+      <Title>Forgot your password?</Title>
       <Text
         c='dimmed'
-        fz='sm'
-        ta='center'
+        mt={8}
       >
         Enter your email to get a reset link
       </Text>
 
-      <ContainerBox
-        shadow='md'
-        p={30}
-        mt='xl'
-        radius='md'
-      >
-        <Text
-          c='dimmed'
-          fz='sm'
-          mb={20}
-        >
-          Enter your email and we will email you a password reset link that will allow you to choose
-          a new one.
-        </Text>
-
+      <div style={{ marginTop: 30 }}>
         {status && (
           <Alert
             radius='md'
@@ -67,14 +46,16 @@ const ForgotPassword = ({ status }) => {
             icon={<IconInfoCircle />}
             mb={10}
           >
-            Please read instruction in the email to set a new password for your account.
+            Follow the instructions in the email to set a new password.
           </Alert>
         )}
 
         <form onSubmit={submit}>
           <TextInput
             label='Email'
-            placeholder='Your email'
+            type='email'
+            autoComplete='email'
+            placeholder='you@company.com'
             required
             onChange={e => form.setData('email', e.target.value)}
             onBlur={() => form.validate('email')}
@@ -89,26 +70,27 @@ const ForgotPassword = ({ status }) => {
               c='dimmed'
               size='sm'
               className={classes.control}
-              onClick={() => redirectTo('auth.login.form')}
+              component={Link}
+              href={route('auth.login.form')}
             >
               <Center inline>
                 <IconArrowLeft
                   style={{ width: rem(12), height: rem(12) }}
                   stroke={1.5}
                 />
-                <Box ml={5}>Back to the login</Box>
+                <Box ml={5}>Back to sign in</Box>
               </Center>
             </Anchor>
             <Button
               type='submit'
               className={classes.control}
-              disabled={form.processing}
+              loading={form.processing}
             >
-              Reset password
+              Send reset link
             </Button>
           </Group>
         </form>
-      </ContainerBox>
+      </div>
     </>
   );
 };

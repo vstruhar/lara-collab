@@ -1,0 +1,65 @@
+import Card from '@/components/Card';
+import EmptyWithIcon from '@/components/EmptyWithIcon';
+import { getInitials } from '@/utils/user';
+import { Avatar } from '@mantine/core';
+import ReportFilters from './ReportFilters';
+import classes from './Reports.module.css';
+
+export default function Report({ title, icon, empty, children }) {
+  return (
+    <div className={classes.page}>
+      <ReportFilters title={title} />
+      {empty ? (
+        <Card>
+          <div
+            className={classes.empty}
+            role='status'
+          >
+            <EmptyWithIcon
+              title={empty}
+              icon={icon}
+              subtitle='Try a different date range or change the filters.'
+            />
+          </div>
+        </Card>
+      ) : (
+        children
+      )}
+    </div>
+  );
+}
+
+export function Summary({ metrics }) {
+  return (
+    <dl className={classes.summary}>
+      {metrics.map(([Icon, label, value]) => (
+        <div key={label}>
+          <dt>
+            <Icon
+              size={17}
+              aria-hidden
+            />
+            {label}
+          </dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Person({ name }) {
+  return (
+    <span className={classes.person}>
+      <Avatar
+        name={name}
+        color='initials'
+        size={32}
+        aria-hidden
+      >
+        {getInitials(name)}
+      </Avatar>
+      {name}
+    </span>
+  );
+}

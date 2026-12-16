@@ -20,38 +20,35 @@ class LabelController extends Controller
 
     public function index(Request $request): Response
     {
-        return Inertia::render('Settings/Labels/Index', [
-            'items' => LabelResource::collection(
-                Label::searchByQueryString()
-                    ->sortByQueryString()
-                    ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
-                    ->paginate(12)
-            ),
-        ]);
+        return Inertia::render('Settings/Labels/Index', $this->directory(
+            $request,
+            Label::searchByQueryString()->sortByQueryString(),
+            LabelResource::class
+        ));
     }
 
     public function create()
     {
-        return Inertia::render('Settings/Labels/Create');
+        return Inertia::render('Settings/Labels/Form');
     }
 
     public function store(StoreLabelRequest $request)
     {
         Label::create($request->validated());
 
-        return redirect()->route('settings.labels.index')->success('Label created', 'A new label was successfully created.');
+        return $this->afterForm('settings.labels.index')->success('Label created', 'A new label was successfully created.');
     }
 
     public function edit(Label $label)
     {
-        return Inertia::render('Settings/Labels/Edit', ['item' => new LabelResource($label)]);
+        return Inertia::render('Settings/Labels/Form', ['item' => new LabelResource($label)]);
     }
 
     public function update(Label $label, UpdateLabelRequest $request)
     {
         $label->update($request->validated());
 
-        return redirect()->route('settings.labels.index')->success('Label updated', 'The label was successfully updated.');
+        return $this->afterForm('settings.labels.index')->success('Label updated', 'The label was successfully updated.');
     }
 
     public function destroy(Label $label)

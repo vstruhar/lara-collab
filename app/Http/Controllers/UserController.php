@@ -21,40 +21,38 @@ class UserController extends Controller
 
     public function index(Request $request): Response
     {
-        return Inertia::render('Users/Index', [
-            'items' => UserResource::collection(
-                User::searchByQueryString()
-                    ->sortByQueryString()
-                    ->withoutRole('client')
-                    ->with('roles:id,name')
-                    ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
-                    ->paginate(12)
-            ),
-        ]);
+        $users = User::withoutRole('client')->searchByQueryString()->sortByQueryString()->with('roles:id,name');
+        if ($request->query('role') === 'none') {
+            $users->doesntHave('roles');
+        } elseif ($request->filled('role')) {
+            $users->whereHas('roles', fn ($query) => $query->whereKey($request->integer('role')));
+        }
+
+        return Inertia::render('Users/Index', $this->directory($request, $users, UserResource::class));
     }
 
     public function create()
     {
-        return Inertia::render('Users/Create');
+        return Inertia::render('Users/Form');
     }
 
     public function store(StoreUserRequest $request)
     {
         (new CreateUser)->create($request->validated());
 
-        return redirect()->route('users.index')->success('User created', 'A new user was successfully created.');
+        return $this->afterForm('users.index')->success('User created', 'A new user was successfully created.');
     }
 
     public function edit(User $user)
     {
-        return Inertia::render('Users/Edit', ['item' => new UserResource($user)]);
+        return Inertia::render('Users/Form', ['item' => new UserResource($user)]);
     }
 
     public function update(User $user, UpdateUserRequest $request)
     {
         (new UpdateUser)->update($user, $request->validated());
 
-        return redirect()->route('users.index')->success('User updated', 'The user was successfully updated.');
+        return $this->afterForm('users.index')->success('User updated', 'The user was successfully updated.');
     }
 
     public function destroy(User $user)

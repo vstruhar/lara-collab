@@ -7,60 +7,48 @@ export const redirectTo = (routeName, params = {}) => {
   router.get(route(routeName, params));
 };
 
-export const redirectToUrl = (url) => {
+export const redirectToUrl = url => {
   router.get(url);
 };
 
 export const currentUrl = () => {
   return location.origin + location.pathname;
-}
+};
 
-export const currentUrlParams = () => {
-  return queryString.parse(location.search, {
+export const currentUrlParams = (search = location.search) => {
+  return queryString.parse(search, {
     arrayFormat: 'index',
     parseBooleans: true,
     parseNumbers: true,
   });
-}
-
-export const reloadWithQuery = (query, keepPrevious = false) => {
-  router.get(
-    currentUrl(),
-    keepPrevious ? {...currentUrlParams(), ...query} : {...query},
-    {
-      preserveState: true,
-      preserveScroll: true,
-      replace: true,
-    }
-  );
 };
 
-export const reloadWithoutQueryParams = ({exclude, keep}) => {
+export const reloadWithQuery = (query, keepPrevious = false) => {
+  router.get(currentUrl(), keepPrevious ? { ...currentUrlParams(), ...query } : { ...query }, {
+    preserveState: true,
+    preserveScroll: true,
+    replace: true,
+  });
+};
+
+export const reloadWithoutQueryParams = ({ exclude, keep }) => {
   let params = currentUrlParams();
 
-  if(exclude) {
+  if (exclude) {
     params = omit(currentUrlParams(), exclude);
-  } else if(keep) {
+  } else if (keep) {
     params = pick(currentUrlParams(), keep);
   }
 
-  router.get(
-    currentUrl(),
-    params,
-    {
-      preserveState: true,
-      preserveScroll: true,
-      replace: true,
-    }
-  );
+  router.get(currentUrl(), params, {
+    preserveState: true,
+    preserveScroll: true,
+    replace: true,
+  });
 };
 
-export const replaceUrlWithoutReload = (url) => {
-  window.history.replaceState(
-    {},
-    "",
-    url + location.search,
-  );
+export const replaceUrlWithoutReload = url => {
+  window.history.replaceState({}, '', url + location.search);
 };
 
 export const openInNewTab = (routeName, params = {}) => {

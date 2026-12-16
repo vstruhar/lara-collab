@@ -1,0 +1,43 @@
+.page {
+  background: var(--surface);
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto 1fr;
+  row-gap: 32px;
+  padding: clamp(20px, 3vw, 40px) clamp(24px, 5vw, 84px);
+}
+
+.header {
+  align-self: start;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.form {
+  justify-self: center;
+  width: min(100%, 394px);
+}
+
+.form h1 {
+  font-size: clamp(30px, 3.4vw, 38px);
+  letter-spacing: -0.034em;
+  line-height: 1.2;
+}
+
+.form :global(.mantine-Input-input),
+.form :global(.mantine-Button-root) {
+  min-height: 3rem;
+  font-size: 1rem;
+}
+
+.form :global(.mantine-InputWrapper-label) {
+  margin-bottom: 7px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page {
+    transition: background-color 160ms, color 160ms;
+  }
+}

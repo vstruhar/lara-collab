@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\TaskPriority;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -34,6 +35,28 @@ it('shows the dashboard with an overdue task', function () {
             ->has('recentComments'));
 });
 
+it('orders open dashboard assignments by deadline and puts undated tasks last', function () {
+    $this->task->update(['assigned_to_user_id' => $this->admin->id, 'due_on' => null]);
+
+    foreach ([today()->addDay(), today()->subDay(), today(), today()->subDay(), today()] as $index => $due) {
+        $task = $this->task->replicate();
+        $task->number = $index + 2;
+        $task->due_on = $due;
+        if ($index === 3) {
+            $task->completed_at = now();
+        }
+        if ($index === 4) {
+            $task->assigned_to_user_id = null;
+        }
+        $task->save();
+    }
+
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('overdueTasks', fn ($tasks) => $tasks->pluck('number')->all() === [3])
+            ->where('remainingTasks', fn ($tasks) => $tasks->pluck('number')->all() === [4, 2, 1]));
+});
+
 it('shows tasks assigned to the current user', function () {
     $this->task->update(['assigned_to_user_id' => $this->admin->id]);
 
@@ -50,6 +73,39 @@ it('shows the activity feed', function () {
         ->assertInertia(fn (Assert $page) => $page->component('MyWork/Activity/Index'));
 });
 
+it('returns the parent task for comments and no task for project updates', function () {
+    $this->task->comments()->create(['user_id' => $this->admin->id, 'content' => 'First']);
+    $this->task->comments()->create([
+        'user_id' => $this->admin->id,
+        'content' => '<p>Review <strong>copy</strong> &amp; layout</p><p>Ready?</p>',
+    ]);
+    createProjectWithTask();
+
+    $this->get(route('my-work.activity.index', ['project' => $this->project->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('activities', 4)
+            ->where('activities.0.type', 'comments')
+            ->where('activities.0.user.name', $this->admin->name)
+            ->missing('activities.0.user.email')
+            ->where('activities.0.comment', 'Review copy & layout Ready?')
+            ->where('activities.0.task.id', $this->task->id)
+            ->where('activities.2.type', 'tasks')
+            ->where('activities.2.task.number', $this->task->number)
+            ->where('activities.3.type', 'projects')
+            ->where('activities.3.project.id', $this->project->id)
+            ->where('activities.3.task', null));
+});
+
+it('keeps archived task events readable without a broken task link', function () {
+    $this->task->archive();
+
+    $this->get(route('my-work.activity.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('activities.0.title', 'Task was archived')
+            ->where('activities.0.task', null)
+            ->where('activities.0.project.id', $this->project->id));
+});
+
 it('returns the requested dropdown values', function () {
     $this->getJson(route('dropdown.values', [
         'users' => true,
@@ -61,4 +117,45 @@ it('returns the requested dropdown values', function () {
         ->assertJsonFragment(['label' => $this->admin->name])
         ->assertJsonPath('mentionProjectUsers.0', $this->admin->name)
         ->assertJsonStructure(['users', 'clients', 'mentionProjectUsers']);
+});
+
+it('shows the ten newest assignments first on the dashboard', function () {
+    $this->task->update(['assigned_to_user_id' => $this->admin->id]);
+    $this->task->updateQuietly(['assigned_at' => now()->subDay()]);
+
+    foreach (range(2, 11) as $number) {
+        $task = $this->task->replicate();
+        $task->number = $number;
+        $task->name = "Task $number";
+        $task->save();
+        $task->updateQuietly(['assigned_at' => now()->subHours(12 - $number)]);
+    }
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('recentlyAssignedTasks', 10)
+            ->where('recentlyAssignedTasks.0.name', 'Task 11')
+            ->where('recentlyAssignedTasks.9.name', 'Task 2'));
+});
+
+it('sorts my open assignments by date within each priority and puts missing dates last', function () {
+    $high = TaskPriority::create(['label' => 'High', 'color' => '#ff0000', 'order' => 1]);
+    $low = TaskPriority::create(['label' => 'Low', 'color' => '#009900', 'order' => 2]);
+    $this->task->update(['assigned_to_user_id' => $this->admin->id, 'priority_id' => $high->id]);
+
+    foreach (['2027-05-11', '2027-05-08', '2027-05-01'] as $index => $date) {
+        $task = $this->task->replicate();
+        $task->number = $index + 2;
+        $task->due_on = $date;
+        $task->priority_id = $index === 2 ? $low->id : $high->id;
+        $task->save();
+    }
+
+    foreach (['' => [4, 3, 2, 1], 'asc' => [3, 2, 1, 4], 'desc' => [4, 3, 2, 1]] as $sort => $order) {
+        $this->get(route('my-work.tasks.index', $sort ? ['sort' => ['priority' => $sort]] : []))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('projects.0.tasks', fn ($tasks) => $tasks->pluck('number')->all() === $order));
+    }
 });

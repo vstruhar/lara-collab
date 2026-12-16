@@ -18,6 +18,21 @@ class DashboardController extends Controller
         $user = auth()->user();
         $projectIds = PermissionService::projectsThatUserCanAccess($user)->pluck('id');
 
+        $assignments = Task::whereIn('project_id', $projectIds)
+            ->visibleTo($user)
+            ->whereNull('completed_at')
+            ->where('assigned_to_user_id', $user->id)
+            ->withoutGlobalScope('ordered')
+            ->with(['project:id,name', 'taskGroup:id,name', 'priority:id,label,color'])
+            ->orderByRaw('due_on IS NULL')
+            ->orderBy('due_on')
+            ->latest('assigned_at')
+            ->latest('id')
+            ->get(['id', 'name', 'number', 'due_on', 'assigned_at', 'group_id', 'project_id', 'priority_id']);
+
+        $today = today();
+        [$overdue, $remaining] = $assignments->partition(fn (Task $task) => $task->due_on?->isBefore($today));
+
         return Inertia::render('Dashboard/Index', [
             'projects' => Project::whereIn('id', $projectIds)
                 ->with([
@@ -32,25 +47,12 @@ class DashboardController extends Controller
                 ->orderBy('favorite', 'desc')
                 ->orderBy('name', 'asc')
                 ->get(['id', 'name']),
-            'overdueTasks' => Task::whereIn('project_id', $projectIds)
-                ->visibleTo($user)
-                ->whereNull('completed_at')
-                ->whereDate('due_on', '<', now())
-                ->where('assigned_to_user_id', $user->id)
-                ->with('project:id,name')
-                ->with('taskGroup:id,name')
-                ->orderBy('due_on')
-                ->get(['id', 'name', 'due_on', 'group_id', 'project_id']),
-            'recentlyAssignedTasks' => Task::whereIn('project_id', $projectIds)
-                ->visibleTo($user)
-                ->whereNull('completed_at')
-                ->whereNotNull('assigned_at')
-                ->where('assigned_to_user_id', $user->id)
-                ->with('project:id,name')
-                ->with('taskGroup:id,name')
-                ->orderBy('assigned_at')
-                ->limit(10)
-                ->get(['id', 'name', 'assigned_at', 'group_id', 'project_id']),
+            'overdueTasks' => $overdue->values(),
+            'remainingTasks' => $remaining->values(),
+            'recentlyAssignedTasks' => $assignments->whereNotNull('assigned_at')
+                ->sortBy([['assigned_at', 'desc'], ['id', 'desc']])
+                ->take(10)
+                ->values(),
             'recentComments' => Comment::query()
                 ->whereHas('task', function ($query) use ($projectIds, $user) {
                     $query->whereIn('project_id', $projectIds)
@@ -60,7 +62,7 @@ class DashboardController extends Controller
                 ->with([
                     'task:id,name,project_id',
                     'task.project:id,name',
-                    'user:id,name',
+                    'user:id,name,avatar',
                 ])
                 ->latest()
                 ->get(),

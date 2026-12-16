@@ -1,29 +1,42 @@
-import useTaskFiltersStore from "@/hooks/store/useTaskFiltersStore";
-import { Drawer, Text, rem } from "@mantine/core";
-import Filters from "./Filters";
+import useTaskFilters from '@/hooks/useTaskFilters';
+import { reloadWithoutQueryParams } from '@/utils/route';
+import { Button, Drawer, Group } from '@mantine/core';
+import { IconFilter } from '@tabler/icons-react';
+import Filters from './Filters';
+import classes from './css/FiltersDrawer.module.css';
 
-export default function FiltersDrawer() {
-  const { openedDrawer, closeDrawer } = useTaskFiltersStore();
+export default function FiltersDrawer({ opened, onClose }) {
+  const { hasFilters, prioritySort } = useTaskFilters();
 
   return (
     <Drawer
-      opened={openedDrawer}
-      onClose={() => closeDrawer()}
+      opened={opened}
+      onClose={onClose}
       title={
-        <Text fz={rem(28)} fw={600} mt="sm">
+        <>
+          <IconFilter size={20} />
           Filters
-        </Text>
+        </>
       }
-      position="right"
-      size={300}
+      position='right'
+      size={340}
+      classNames={classes}
       overlayProps={{ backgroundOpacity: 0.4 }}
-      transitionProps={{
-        transition: "slide-left",
-        duration: 400,
-        timingFunction: "ease",
-      }}
     >
       <Filters />
+      <Group
+        className={classes.footer}
+        justify='space-between'
+      >
+        <Button
+          variant='subtle'
+          disabled={!hasFilters && !prioritySort}
+          onClick={() => reloadWithoutQueryParams({ keep: ['archived'] })}
+        >
+          Reset all
+        </Button>
+        <Button onClick={onClose}>Show results</Button>
+      </Group>
     </Drawer>
   );
 }

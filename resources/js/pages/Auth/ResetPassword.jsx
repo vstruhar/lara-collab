@@ -1,9 +1,7 @@
-import ContainerBox from '@/layouts/ContainerBox';
 import GuestLayout from '@/layouts/GuestLayout';
 import { Button, PasswordInput, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
-import classes from './css/ResetPassword.module.css';
 
 const ResetPassword = ({ token }) => {
   const form = useForm('post', route('auth.newPassword.save'), {
@@ -27,30 +25,21 @@ const ResetPassword = ({ token }) => {
 
   return (
     <>
-      <Title
-        className={classes.title}
-        ta='center'
-      >
-        Reset Password
-      </Title>
+      <Title>Reset password</Title>
       <Text
         c='dimmed'
-        fz='sm'
-        ta='center'
+        mt={8}
       >
         Enter your email and new password
       </Text>
 
-      <ContainerBox
-        shadow='md'
-        p={30}
-        mt='xl'
-        radius='md'
-      >
+      <div style={{ marginTop: 30 }}>
         <form onSubmit={submit}>
           <TextInput
             label='Email'
-            placeholder='Your email'
+            type='email'
+            autoComplete='email'
+            placeholder='you@company.com'
             required
             onChange={e => form.setData('email', e.target.value)}
             error={form.errors.email}
@@ -77,16 +66,16 @@ const ResetPassword = ({ token }) => {
             type='submit'
             fullWidth
             mt='xl'
-            disabled={form.processing}
+            loading={form.processing}
           >
             Reset password
           </Button>
         </form>
-      </ContainerBox>
+      </div>
     </>
   );
 };
 
-ResetPassword.layout = page => <GuestLayout title='Reset Password'>{page}</GuestLayout>;
+ResetPassword.layout = page => <GuestLayout title='Reset password'>{page}</GuestLayout>;
 
 export default ResetPassword;

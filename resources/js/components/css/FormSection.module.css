@@ -1,0 +1,27 @@
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: var(--section-pad, 22px);
+}
+.section + .section {
+  border-top: 1px solid var(--line);
+}
+.header,
+.header h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+}
+.header h2 svg {
+  color: var(--accent);
+}
+.header h2 svg > * {
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}

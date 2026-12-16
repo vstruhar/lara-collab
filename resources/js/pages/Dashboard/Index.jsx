@@ -1,41 +1,138 @@
-import Layout from "@/layouts/MainLayout";
-import { usePage } from "@inertiajs/react";
-import { Title } from "@mantine/core";
-import Masonry from "react-masonry-css";
-import OverdueTasks from "./Cards/OverdueTasks";
-import { ProjectCard } from "./Cards/ProjectCard";
-import RecentComments from "./Cards/RecentComments";
-import RecentlyAssignedTasks from "./Cards/RecentlyAssignedTasks";
-import classes from "./css/Index.module.css";
+import Card from '@/components/Card';
+import Layout from '@/layouts/MainLayout';
+import { Link, usePage, useRemember } from '@inertiajs/react';
+import { Title } from '@mantine/core';
+import { IconArrowRight, IconCalendar, IconFolders } from '@tabler/icons-react';
+import dayjs from 'dayjs';
+import { duePeriod } from '../MyWork/Tasks/assignments';
+import { ProjectCard } from './Cards/ProjectCard';
+import RecentComments from './Cards/RecentComments';
+import TaskList from './Cards/TaskList';
+import PreviewList from './Cards/PreviewList';
+import classes from './css/Index.module.css';
 
-const Dashboard = () => {
-  const { projects, overdueTasks, recentlyAssignedTasks, recentComments } = usePage().props;
+function Heading({ title, routeName, label }) {
+  return (
+    <div className={classes.heading}>
+      <Title order={2}>{title}</Title>
+      {routeName && (
+        <Link
+          className={classes.more}
+          href={route(routeName)}
+          aria-label={label}
+        >
+          View all{' '}
+          <IconArrowRight
+            size={16}
+            aria-hidden
+          />
+        </Link>
+      )}
+    </div>
+  );
+}
 
-  const breakpointColumns = {
-    default: 3,
-    1100: 2,
-    700: 1,
+function Welcome({ user, now, tasks }) {
+  const greeting = now.hour() < 12 ? 'morning' : now.hour() < 18 ? 'afternoon' : 'evening';
+  const projectCount = new Set(tasks.map(task => task.project_id)).size;
+  return (
+    <div className={classes.welcome}>
+      <time dateTime={now.format('YYYY-MM-DD')}>
+        <IconCalendar
+          size={17}
+          aria-hidden
+        />
+        {now.format('dddd, MMMM D, YYYY')}
+      </time>
+      <Title>
+        Good {greeting}, {user.name.trim().split(' ')[0]}
+      </Title>
+      <p>
+        {tasks.length ? (
+          <>
+            <strong>
+              {tasks.length} open {tasks.length === 1 ? 'task' : 'tasks'}
+            </strong>{' '}
+            across {projectCount} {projectCount === 1 ? 'project' : 'projects'}
+          </>
+        ) : (
+          'You have no open tasks.'
+        )}
+      </p>
+    </div>
+  );
+}
+
+export default function Dashboard() {
+  const { auth, projects, overdueTasks, remainingTasks, recentlyAssignedTasks, recentComments } =
+    usePage().props;
+  const [filter, setFilter] = useRemember('all', 'Dashboard.tasks');
+  const now = dayjs();
+  const today = now.format('YYYY-MM-DD');
+  const all = [...overdueTasks, ...remainingTasks];
+  const groups = {
+    all,
+    overdue: all.filter(task => duePeriod(task.due_on, today) === 'overdue'),
+    today: all.filter(task => duePeriod(task.due_on, today) === 'today'),
+    recent: recentlyAssignedTasks,
   };
 
   return (
-    <>
-      <Title mb="xl">Dashboard</Title>
-      <Masonry
-        breakpointCols={breakpointColumns}
-        className={classes.myMasonryGrid}
-        columnClassName={classes.myMasonryGridColumn}
-      >
-        {projects.map((project) => (
-          <ProjectCard key={project.id} project={project} />
-        ))}
-        <OverdueTasks tasks={overdueTasks} />
-        <RecentlyAssignedTasks tasks={recentlyAssignedTasks} />
-        <RecentComments comments={recentComments} />
-      </Masonry>
-    </>
+    <div className={classes.dashboard}>
+      <Welcome
+        user={auth.user}
+        now={now}
+        tasks={all}
+      />
+      <div className={classes.columns}>
+        <Card aria-label='My tasks'>
+          <Heading
+            title='My tasks'
+            routeName={can('view tasks') && 'my-work.tasks.index'}
+            label='View all my tasks'
+          />
+          <TaskList
+            groups={groups}
+            filter={filter}
+            onChange={setFilter}
+            today={today}
+          />
+        </Card>
+        <div className={classes.side}>
+          <Card aria-label='Project progress'>
+            <Heading
+              title='Project progress'
+              routeName={can('view projects') && 'projects.index'}
+              label='View all projects'
+            />
+            {projects.length ? (
+              <PreviewList
+                items={projects}
+                limit={3}
+                label='projects'
+              >
+                {project => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                  />
+                )}
+              </PreviewList>
+            ) : (
+              <div className={classes.empty}>
+                <IconFolders aria-hidden />
+                No projects yet
+              </div>
+            )}
+          </Card>
+          <Card aria-label='Recent comments'>
+            <Heading title='Recent comments' />
+            <RecentComments comments={recentComments} />
+          </Card>
+        </div>
+      </div>
+    </div>
   );
-};
+}
 
-Dashboard.layout = (page) => <Layout title="Dashboard">{page}</Layout>;
-
-export default Dashboard;
+Dashboard.layout = page => <Layout title='Dashboard'>{page}</Layout>;

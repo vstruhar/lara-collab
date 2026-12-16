@@ -126,6 +126,13 @@ it('hides a client-hidden task from the board and direct task routes', function 
         ->assertDontSee('HIDDEN-DESC internal pricing');
 
     $this->actingAs($this->client)
+        ->postJson(route('projects.tasks.more', [$this->project, $this->publicTask->group_id]), [
+            'loaded' => [$this->publicTask->id],
+        ])
+        ->assertOk()
+        ->assertExactJson(['tasks' => [], 'remaining' => 0]);
+
+    $this->actingAs($this->client)
         ->get(route('projects.tasks.open', [$this->project, $this->hiddenTask]))
         ->assertNotFound()
         ->assertDontSee('HIDDEN-DESC internal pricing');

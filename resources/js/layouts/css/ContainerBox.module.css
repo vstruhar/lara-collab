@@ -1,6 +1,8 @@
 .box {
-
-    @mixin light {
-        background-color: var(--mantine-color-white);
-    }
+  background-color: var(--surface);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-border);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
 }

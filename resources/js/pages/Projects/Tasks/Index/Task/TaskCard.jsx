@@ -1,83 +1,159 @@
-import { Label } from "@/components/Label";
-import useTaskDrawerStore from "@/hooks/store/useTaskDrawerStore";
-import { isOverdue } from "@/utils/task";
-import { getInitials } from "@/utils/user";
-import { Draggable } from "@hello-pangea/dnd";
-import { Link } from "@inertiajs/react";
-import { Avatar, Group, Text, Tooltip, rem, useComputedColorScheme } from "@mantine/core";
-import TaskActions from "../TaskActions";
-import classes from "./css/TaskCard.module.css";
+import FormLink from '@/components/FormLink';
+import { Label } from '@/components/Label';
+import useTaskDrawerStore from '@/hooks/store/useTaskDrawerStore';
+import { date } from '@/utils/datetime';
+import { isOverdue } from '@/utils/task';
+import { getInitials } from '@/utils/user';
+import { Draggable } from '@hello-pangea/dnd';
+import { Avatar, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { IconCalendar, IconCircleCheck, IconFlag } from '@tabler/icons-react';
+import TaskActions from '../TaskActions';
+import classes from './css/TaskCard.module.css';
 
 export default function TaskCard({ task, index }) {
   const { openEditTask } = useTaskDrawerStore();
-  const computedColorScheme = useComputedColorScheme();
+  const { assigned_to_user: user, priority, due_on: due } = task;
+  const done = task.completed_at !== null;
+  const overdue = due && !done && isOverdue(task);
 
   return (
-    <Draggable draggableId={"task-" + task.id} index={index}>
+    <Draggable
+      draggableId={'task-' + task.id}
+      index={index}
+      isDragDisabled={!can('reorder task')}
+    >
       {(provided, snapshot) => (
         <div
           {...provided.draggableProps}
           ref={provided.innerRef}
-          className={`${classes.task} ${snapshot.isDragging && classes.itemDragging} ${
-            task.completed_at !== null && classes.completed
-          }`}
+          className={classes.task}
+          data-done={done}
+          data-dragging={snapshot.isDragging}
         >
-          {task.priority && (
-            <Tooltip label={task.priority.label + " priority"} withArrow openDelay={300}>
-              <div
-                className={classes.priorityIndicator}
-                style={{ backgroundColor: task.priority.color }}
-              />
-            </Tooltip>
-          )}
-          <div {...(can("reorder task") && provided.dragHandleProps)}>
-            <Group wrap="nowrap" justify="start" align="start" gap="xs">
-              <Text
-                className={classes.name}
-                size="xs"
-                fw={500}
-                c={isOverdue(task) && task.completed_at === null ? "red.7" : ""}
-                onClick={() => openEditTask(task)}
-              >
-                #{task.number + ": " + task.name}
-              </Text>
+          <div
+            {...provided.dragHandleProps}
+            className={classes.handle}
+          >
+            <Group
+              gap={10}
+              wrap='nowrap'
+              className={classes.meta}
+            >
+              <span className={classes.number}>#{task.number}</span>
+              {done && (
+                <IconCircleCheck
+                  size={16}
+                  aria-label='Completed'
+                />
+              )}
+              {priority && (
+                <Group
+                  gap={5}
+                  wrap='nowrap'
+                  miw={0}
+                  title={priority.label + ' priority'}
+                >
+                  <IconFlag
+                    size={15}
+                    color={priority.color}
+                    aria-label='Priority'
+                  />
+                  <Text
+                    size='xs'
+                    fw={600}
+                    truncate
+                  >
+                    {priority.label}
+                  </Text>
+                </Group>
+              )}
+              {can('archive task') && (
+                <TaskActions
+                  task={task}
+                  className={classes.actions}
+                />
+              )}
             </Group>
 
-            <Group wrap="nowrap" justify="space-between">
-              <Group wrap="wrap" style={{ rowGap: rem(3), columnGap: rem(12) }} mt={5}>
-                {task.labels.map((label) => (
-                  <Label
+            <UnstyledButton
+              className={classes.name}
+              onClick={() => openEditTask(task)}
+            >
+              {task.name}
+            </UnstyledButton>
+
+            {task.labels.length > 0 && (
+              <Group
+                gap={6}
+                mt={10}
+              >
+                {task.labels.map(label => (
+                  <div
                     key={label.id}
-                    name={label.name}
-                    color={label.color}
-                    size={9}
-                    dot={false}
-                  />
+                    className={classes.label}
+                    style={{ '--label-color': label.color }}
+                  >
+                    <Label
+                      name={label.name}
+                      color={label.color}
+                      size={12}
+                    />
+                  </div>
                 ))}
               </Group>
+            )}
 
-              {task.assigned_to_user && (
-                <Tooltip label={task.assigned_to_user.name} openDelay={1000} withArrow>
-                  <Link
-                    href={route("users.edit", task.assigned_to_user.id)}
-                    style={{ textDecoration: "none" }}
+            {(user || due) && (
+              <Group
+                gap={8}
+                wrap='nowrap'
+                className={classes.footer}
+              >
+                {user && (
+                  <Tooltip
+                    label={user.name}
+                    openDelay={500}
+                    withArrow
                   >
-                    <Avatar
-                      src={task.assigned_to_user.avatar}
-                      radius="xl"
-                      size={20}
-                      color={computedColorScheme === "light" ? "white" : "blue"}
+                    <FormLink
+                      formRoute='users.edit'
+                      params={user.id}
+                      className={classes.assignee}
                     >
-                      {getInitials(task.assigned_to_user.name)}
-                    </Avatar>
-                  </Link>
-                </Tooltip>
-              )}
-
-              {(can("archive task") || can("restore task")) && (
-                <TaskActions task={task} className={classes.actions} />
-              )}
-            </Group>
+                      <Avatar
+                        src={user.avatar}
+                        radius='xl'
+                        size={25}
+                        color='blue'
+                      >
+                        {getInitials(user.name)}
+                      </Avatar>
+                      <Text
+                        size='xs'
+                        fw={500}
+                        truncate
+                      >
+                        {user.name}
+                      </Text>
+                    </FormLink>
+                  </Tooltip>
+                )}
+                {due && (
+                  <time
+                    dateTime={due}
+                    className={classes.date}
+                    data-overdue={overdue}
+                    aria-label={`${overdue ? 'Overdue' : 'Due'} ${date(due)}`}
+                  >
+                    <IconCalendar
+                      size={15}
+                      aria-hidden
+                    />
+                    {date(due)}
+                  </time>
+                )}
+              </Group>
+            )}
           </div>
         </div>
       )}

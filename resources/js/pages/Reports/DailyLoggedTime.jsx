@@ -1,181 +1,95 @@
-import EmptyWithIcon from '@/components/EmptyWithIcon';
-import useForm from '@/hooks/useForm';
-import ContainerBox from '@/layouts/ContainerBox';
+import Card from '@/components/Card';
 import Layout from '@/layouts/MainLayout';
-import { currentUrlParams } from '@/utils/route';
 import { usePage } from '@inertiajs/react';
-import {
-  Box,
-  Breadcrumbs,
-  Button,
-  Center,
-  Checkbox,
-  Group,
-  MultiSelect,
-  Table,
-  Title,
-} from '@mantine/core';
-import { DatePickerInput } from '@mantine/dates';
-import { IconClock } from '@tabler/icons-react';
+import { Table } from '@mantine/core';
+import { IconCalendar, IconClock, IconUsers } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { round } from 'lodash';
+import Report, { Summary } from './Report';
+import { dailyTotals, hours } from './totals';
+import classes from './Reports.module.css';
 
-const DailyLoggedTime = () => {
-  let { items, users, dropdowns } = usePage().props;
+const title = 'Daily logged time';
 
-  const params = currentUrlParams();
-
-  const [form, submit, updateValue] = useForm('get', route('reports.logged-time.daily'), {
-    projects: params.projects?.map(String) || [],
-    users: params.users?.map(String) || [],
-    dateRange:
-      params.dateRange && params.dateRange[0] && params.dateRange[1]
-        ? [String(params.dateRange[0]).slice(0, 10), String(params.dateRange[1]).slice(0, 10)]
-        : [dayjs().subtract(1, 'week').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')],
-    completed: params.completed !== undefined ? params.completed : true,
-    billable: params.billable !== undefined ? params.billable : true,
-  });
-
+export default function DailyLoggedTime() {
+  const { items, users } = usePage().props;
+  const { days, totals, minutes } = dailyTotals(items, users);
+  const peak = Math.max(1, ...days.map(day => day.minutes));
   return (
-    <>
-      <Breadcrumbs
-        fz={14}
-        mb={30}
-      >
-        <div>Reports</div>
-        <div>Daily logged time</div>
-      </Breadcrumbs>
-
-      <Title
-        order={1}
-        mb={20}
-      >
-        Daily logged time
-      </Title>
-
-      <ContainerBox
-        px={35}
-        py={25}
-      >
-        <form onSubmit={submit}>
-          <Group justify='space-between'>
-            <Group gap='xl'>
-              <MultiSelect
-                placeholder={form.data.projects.length ? null : 'Select projects'}
-                required
-                w={220}
-                value={form.data.projects}
-                onChange={values => updateValue('projects', values)}
-                data={dropdowns.projects}
-                error={form.errors.projects}
-              />
-
-              <MultiSelect
-                placeholder={form.data.users.length ? null : 'Select users'}
-                required
-                w={220}
-                value={form.data.users}
-                onChange={values => updateValue('users', values)}
-                data={dropdowns.users}
-                error={form.errors.users}
-              />
-
-              <DatePickerInput
-                type='range'
-                valueFormat='MMM D'
-                placeholder='Pick dates range'
-                clearable
-                allowSingleDateInRange
-                miw={200}
-                value={form.data.dateRange}
-                onChange={dates => updateValue('dateRange', dates)}
-              />
-
-              <Checkbox
-                label='Billable'
-                checked={form.data.billable}
-                onChange={event => updateValue('billable', event.currentTarget.checked)}
-              />
-
-              <Checkbox
-                label='Completed'
-                checked={form.data.completed}
-                onChange={event => updateValue('completed', event.currentTarget.checked)}
-              />
-            </Group>
-
-            <Button
-              type='submit'
-              disabled={form.processing}
-            >
-              Submit
-            </Button>
-          </Group>
-        </form>
-      </ContainerBox>
-
-      <Box mt='xl'>
-        {Object.keys(items).length ? (
-          <ContainerBox
-            px={35}
-            py={15}
+    <Report
+      title={title}
+      icon={IconCalendar}
+      empty={!days.length && 'No logged time found'}
+    >
+      <Card>
+        <Summary
+          metrics={[
+            [IconClock, 'Logged time', hours(minutes)],
+            [IconUsers, 'Users', users.length],
+            [IconCalendar, 'Days with logs', days.length],
+          ]}
+        />
+        <div className={classes.matrix}>
+          <Table
+            className={classes.table}
+            aria-label='Logged hours by date and user'
           >
-            <Table
-              horizontalSpacing='xl'
-              verticalSpacing='md'
-              striped
-              highlightOnHover
-            >
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Date</Table.Th>
-                  {Object.keys(users).map(key => (
-                    <Table.Th key={users[key].user_id}>{users[key].user_name}</Table.Th>
-                  ))}
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {Object.keys(items).map(date => (
-                  <Table.Tr key={date}>
-                    <Table.Td>{date}</Table.Td>
-                    {Object.keys(users).map(userId => (
-                      <Table.Td key={`${date}-${userId}`}>
-                        {round(items[date][userId]?.total_hours || 0, 2).toFixed(2)} h
-                      </Table.Td>
-                    ))}
-                  </Table.Tr>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Date</Table.Th>
+                {users.map(user => (
+                  <Table.Th key={user.user_id}>{user.user_name}</Table.Th>
                 ))}
-                <Table.Tr fw={800}>
-                  <Table.Td align='right'>SUM</Table.Td>
-                  {Object.keys(users).map(userId => (
-                    <Table.Td key={userId}>
-                      {Object.keys(items)
-                        .reduce(
-                          (acc, date) => acc + Number(items[date][userId]?.total_hours || 0),
-                          0
-                        )
-                        .toFixed(2)}{' '}
-                      h
-                    </Table.Td>
-                  ))}
+                <Table.Th>Daily total</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {days.map(day => (
+                <Table.Tr key={day.date}>
+                  <Table.Th scope='row'>
+                    <time dateTime={day.date}>{dayjs(day.date).format('ddd, MMM D, YYYY')}</time>
+                  </Table.Th>
+                  {users.map(user => {
+                    const value = Number(day.entries[user.user_id] ?? 0);
+                    return (
+                      <Table.Td
+                        key={user.user_id}
+                        data-label={user.user_name}
+                        data-empty={!value}
+                      >
+                        {value ? hours(value) : '—'}
+                      </Table.Td>
+                    );
+                  })}
+                  <Table.Td data-label='Daily total'>
+                    <div className={classes.meter}>
+                      <span
+                        aria-hidden
+                        style={{ '--share': (day.minutes / peak) * 100 + '%' }}
+                      />
+                      {hours(day.minutes)}
+                    </div>
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Tbody>
-            </Table>
-          </ContainerBox>
-        ) : (
-          <Center mih={300}>
-            <EmptyWithIcon
-              title='No logged time found'
-              subtitle='Try changing selected filters'
-              icon={IconClock}
-            />
-          </Center>
-        )}
-      </Box>
-    </>
+              ))}
+            </Table.Tbody>
+            <Table.Tfoot>
+              <Table.Tr>
+                <Table.Th scope='row'>Total</Table.Th>
+                {users.map((user, index) => (
+                  <Table.Td
+                    key={user.user_id}
+                    data-label={user.user_name}
+                  >
+                    {hours(totals[index])}
+                  </Table.Td>
+                ))}
+                <Table.Td data-label='Total hours'>{hours(minutes)}</Table.Td>
+              </Table.Tr>
+            </Table.Tfoot>
+          </Table>
+        </div>
+      </Card>
+    </Report>
   );
-};
-
-DailyLoggedTime.layout = page => <Layout title='Logged time sum'>{page}</Layout>;
-
-export default DailyLoggedTime;
+}
+DailyLoggedTime.layout = page => <Layout title={title}>{page}</Layout>;

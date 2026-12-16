@@ -27,7 +27,55 @@ it('lists client users and opens the forms', function () {
 
     $this->get(route('clients.users.create'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Clients/Users/Create'));
+        ->assertInertia(fn (Assert $page) => $page->component('Clients/Users/Form'));
+});
+
+it('counts matching clients across statuses and filters by company membership', function () {
+    $member = User::factory()->create(['name' => 'Ada North']);
+    $archived = User::factory()->create(['name' => 'Ada South']);
+    $independent = User::factory()->create(['name' => 'Ada West']);
+    $other = User::factory()->create(['name' => 'John Smith', 'email' => 'john@example.test', 'job_title' => null]);
+    foreach ([$member, $archived, $independent, $other] as $client) {
+        $client->assignRole('client');
+    }
+    $this->company->clients()->attach([$member->id, $archived->id, $other->id, $this->admin->id]);
+    $archived->archive();
+    ClientCompany::create(['name' => 'Unrelated']);
+
+    $filters = ['search' => 'Ada', 'company' => $this->company->id];
+    $this->get(route('clients.users.index', $filters))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('counts.active', 1)
+            ->where('counts.archived', 1)
+            ->has('companies', 1)
+            ->where('companies.0.value', (string) $this->company->id)
+            ->where('items.data.0.id', $member->id)
+            ->where('items.data.0.companies.0.name', $this->company->name));
+
+    $this->get(route('clients.users.index', $filters + ['archived' => 1]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('items.meta.total', 1)
+            ->where('items.data.0.id', $archived->id));
+
+    $this->get(route('clients.users.index', ['company' => 'none']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('items.meta.total', 1)
+            ->where('items.data.0.id', $independent->id));
+});
+
+it('keeps directory totals and sorting consistent on the last available page', function () {
+    foreach (range(1, 13) as $number) {
+        User::factory()->create(['email' => sprintf('client%02d@example.test', $number)])->assignRole('client');
+    }
+
+    $this->get(route('clients.users.index', ['sort' => ['email' => 'desc'], 'page' => 3]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('counts.active', 13)
+            ->where('counts.archived', 0)
+            ->where('items.meta.current_page', 2)
+            ->where('items.meta.total', 13)
+            ->has('items.data', 1)
+            ->where('items.data.0.email', 'client01@example.test'));
 });
 
 it('creates a client user with an avatar', function () {
@@ -74,7 +122,7 @@ it('updates a client user', function () {
 
     $this->get(route('clients.users.edit', $client))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Clients/Users/Edit'));
+        ->assertInertia(fn (Assert $page) => $page->component('Clients/Users/Form'));
 
     $this->put(route('clients.users.update', $client), [
         'name' => 'Ada Updated',
@@ -87,6 +135,40 @@ it('updates a client user', function () {
 
     expect($client->fresh()->name)->toBe('Ada Updated')
         ->and($client->fresh()->phone)->toBe('555-0199');
+});
+
+it('saves client edits when the unchanged email has no mail domain', function () {
+    $client = User::factory()->create(['email' => 'ada@example.test', 'avatar' => '/storage/avatars/ada.jpg']);
+    $client->assignRole('client');
+
+    $this->put(route('clients.users.update', $client), [
+        'name' => 'Ada Updated',
+        'phone' => null,
+        'email' => $client->email,
+        'avatar' => null,
+        'companies' => [$this->company->id],
+    ])->assertSessionHasNoErrors();
+
+    expect($client->fresh()->name)->toBe('Ada Updated');
+});
+
+it('rejects a client email without a mail domain on creation and change', function () {
+    $data = [
+        'name' => 'Ada Client',
+        'phone' => null,
+        'email' => 'new@example.test',
+        'avatar' => null,
+        'companies' => [$this->company->id],
+    ];
+
+    $this->post(route('clients.users.store'), $data + [
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertOnlyInvalid('email');
+
+    $client = User::factory()->create(['email' => 'ada@example.test']);
+    $client->assignRole('client');
+    $this->put(route('clients.users.update', $client), $data)->assertOnlyInvalid('email');
 });
 
 it('archives and restores a client user', function () {
@@ -119,4 +201,26 @@ it('restricts client account actions to client-only users', function () {
     $this->putJson(route('clients.users.update', $this->admin))->assertNotFound();
     $this->delete(route('clients.users.destroy', $this->admin))->assertNotFound();
     $this->post(route('clients.users.restore', $this->admin))->assertNotFound();
+});
+
+it('offers the company form with the new client selected without leaving the list', function () {
+    Notification::fake();
+    Storage::fake();
+    $url = route('clients.users.index');
+
+    $response = $this->from($url)->withHeader('X-Modal-Form', 'true')
+        ->post(route('clients.users.store'), [
+            'name' => 'Ada Client',
+            'phone' => '555-0100',
+            'email' => 'ada.client@gmail.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'avatar' => UploadedFile::fake()->image('avatar.jpg'),
+        ])->assertRedirect($url);
+
+    $client = User::where('email', 'ada.client@gmail.com')->firstOrFail();
+    $response->assertInertiaFlash('newClientId', $client->id);
+
+    $this->get(route('clients.companies.create', ['client_id' => $client->id]))
+        ->assertInertia(fn (Assert $page) => $page->where('clientId', (string) $client->id));
 });

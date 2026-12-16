@@ -57,6 +57,7 @@ export default function TaskGroupActions({ group, ...props }) {
         >
           <Menu.Target>
             <ActionIcon
+              aria-label='Group actions'
               variant='subtle'
               color='gray'
             >

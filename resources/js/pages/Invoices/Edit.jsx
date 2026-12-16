@@ -147,10 +147,10 @@ const InvoiceEdit = () => {
       <Flex
         gap='xl'
         align='flex-start'
-        direction='row'
+        direction={{ base: 'column', lg: 'row' }}
         wrap='nowrap'
       >
-        <ContainerBox miw='440'>
+        <ContainerBox w={{base:'100%', lg:440}} style={{flexShrink:0}}>
           <form onSubmit={submit}>
             <TextInput
               label='Invoice number'
@@ -247,7 +247,7 @@ const InvoiceEdit = () => {
             </Group>
           </form>
         </ContainerBox>
-        <ContainerBox style={{ flexGrow: 1 }}>
+        <ContainerBox w='100%' style={{ flexGrow: 1 }}>
           {projectTasks.length > 0 ? (
             <>
               {projectTasks.map(project => (

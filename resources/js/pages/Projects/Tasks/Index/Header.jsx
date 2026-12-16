@@ -1,110 +1,101 @@
-import ArchivedFilterButton from "@/components/ArchivedFilterButton";
-import ClearFiltersButton from "@/components/ClearFiltersButton";
-import SearchInput from "@/components/SearchInput";
-import useTaskDrawerStore from "@/hooks/store/useTaskDrawerStore";
-import useTaskFiltersStore from "@/hooks/store/useTaskFiltersStore";
-import usePreferences from "@/hooks/usePreferences";
-import { redirectTo, reloadWithQuery } from "@/utils/route";
-import { usePage } from "@inertiajs/react";
-import { ActionIcon, Button, Grid, Group, Text, Title, Tooltip } from "@mantine/core";
-import {
-  IconFilter,
-  IconFilterCog,
-  IconLayoutKanban,
-  IconLayoutList,
-  IconNote,
-  IconPlus,
-} from "@tabler/icons-react";
+import ArchivedFilterButton from '@/components/ArchivedFilterButton';
+import ClearFiltersButton from '@/components/ClearFiltersButton';
+import SearchInput from '@/components/SearchInput';
+import useTaskDrawerStore from '@/hooks/store/useTaskDrawerStore';
+import useTaskFilters from '@/hooks/useTaskFilters';
+import usePreferences from '@/hooks/usePreferences';
+import { reloadWithQuery } from '@/utils/route';
+import { Link, usePage } from '@inertiajs/react';
+import { Button, Text, Title, UnstyledButton } from '@mantine/core';
+import { IconFilter, IconLayoutKanban, IconList, IconNote, IconPlus } from '@tabler/icons-react';
+import classes from './css/Header.module.css';
 
-export default function Header() {
+export default function Header({ openDrawer }) {
   const { project } = usePage().props;
-
   const { tasksView, setTasksView } = usePreferences();
-  const { openDrawer } = useTaskFiltersStore();
-  const search = (search) => reloadWithQuery({ search });
-
+  const { hasFilters, filters, prioritySort } = useTaskFilters();
   const { openCreateTask } = useTaskDrawerStore();
-  const { hasUrlParams } = useTaskFiltersStore();
-  const usingFilters = hasUrlParams(["archived"]);
+  const count =
+    filters.groups.length +
+    filters.assignees.length +
+    filters.labels.length +
+    [filters.not_set, filters.overdue, filters.status, prioritySort].filter(Boolean).length;
 
   return (
-    <Grid justify="space-between" align="end">
-      <Grid.Col span="content">
-        <Group mb="lg">
-          <Title order={1}>
-            {project.name}
-            {project.archived_at && <Text size="2rem" fw={500} c="red.8" ml="md" span>(archived)</Text>}
-          </Title>
-        </Group>
-        <Group>
-          <SearchInput placeholder="Search tasks" search={search} mr="md" />
-
-          <ActionIcon.Group>
-            {tasksView === "kanban" && (
-              <Tooltip label="Filters" openDelay={500} withArrow>
-                <ActionIcon variant="filled" size="lg" onClick={() => openDrawer()}>
-                  {usingFilters ? (
-                    <IconFilterCog style={{ width: "60%", height: "60%" }} stroke={1.5} />
-                  ) : (
-                    <IconFilter style={{ width: "60%", height: "60%" }} stroke={1.5} />
-                  )}
-                </ActionIcon>
-              </Tooltip>
-            )}
-            {usingFilters && <ClearFiltersButton />}
-          </ActionIcon.Group>
-
-          {can("view notes") && (
-            <Tooltip label="Notes" openDelay={500} withArrow>
-              <ActionIcon
-                variant="default"
-                size="lg"
-                onClick={() => redirectTo("projects.notes", project.id)}
-              >
-                <IconNote style={{ width: "60%", height: "60%" }} stroke={1.5} />
-              </ActionIcon>
-            </Tooltip>
-          )}
-
-          <ArchivedFilterButton />
-        </Group>
-      </Grid.Col>
-      <Grid.Col span="content">
-        <Group>
-          <Group mr="sm" gap={10}>
-            <ActionIcon.Group>
-              <ActionIcon
-                size="lg"
-                variant={tasksView === "list" ? "filled" : "default"}
-                onClick={() => setTasksView("list")}
-              >
-                <Tooltip label="List view" openDelay={250} withArrow>
-                  <IconLayoutList style={{ width: "40%", height: "40%" }} />
-                </Tooltip>
-              </ActionIcon>
-              <ActionIcon
-                size="lg"
-                variant={tasksView === "kanban" ? "filled" : "default"}
-                onClick={() => setTasksView("kanban")}
-              >
-                <Tooltip label="Kanban view" openDelay={250} withArrow>
-                  <IconLayoutKanban style={{ width: "45%", height: "45%" }} />
-                </Tooltip>
-              </ActionIcon>
-            </ActionIcon.Group>
-          </Group>
-
-          {can("create task") && (
-            <Button
-              leftSection={<IconPlus size={14} />}
-              radius="xl"
-              onClick={() => openCreateTask()}
+    <div className={classes.header}>
+      <div className={classes.heading}>
+        <Title>
+          {project.name}
+          {project.archived_at && (
+            <Text
+              ml='sm'
+              span
+              c='var(--danger)'
             >
-              Add task
-            </Button>
+              (archived)
+            </Text>
           )}
-        </Group>
-      </Grid.Col>
-    </Grid>
+        </Title>
+        {can('view notes') && (
+          <Button
+            aria-label='Notes'
+            variant='default'
+            component={Link}
+            href={route('projects.notes', project.id)}
+            className={classes.notes}
+          >
+            <IconNote size={17} />
+            <span className={classes.notesLabel}>Notes</span>
+          </Button>
+        )}
+        {can('create task') && (
+          <Button
+            leftSection={<IconPlus size={16} />}
+            onClick={() => openCreateTask()}
+          >
+            Add task
+          </Button>
+        )}
+      </div>
+      <div className={classes.toolbar}>
+        <SearchInput
+          placeholder='Search tasks'
+          search={search => reloadWithQuery({ search }, true)}
+          className={classes.search}
+        />
+        <Button
+          aria-label='Filters'
+          variant={count ? 'light' : 'default'}
+          onClick={openDrawer}
+          leftSection={<IconFilter size={17} />}
+          rightSection={count ? <span className={classes.count}>{count}</span> : null}
+        >
+          Filters
+        </Button>
+        {(hasFilters || prioritySort) && <ClearFiltersButton />}
+        <ArchivedFilterButton />
+        <div
+          className={classes.views}
+          role='group'
+          aria-label='Task view'
+        >
+          {[
+            ['list', 'List', IconList],
+            ['kanban', 'Kanban', IconLayoutKanban],
+          ].map(([value, label, Icon]) => (
+            <UnstyledButton
+              key={value}
+              aria-label={label + ' view'}
+              aria-pressed={tasksView === value}
+              title={label + ' view'}
+              onClick={() => setTasksView(value)}
+            >
+              <Icon size={17} />
+              <span>{label}</span>
+            </UnstyledButton>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

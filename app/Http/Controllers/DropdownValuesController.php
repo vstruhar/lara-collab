@@ -15,6 +15,15 @@ class DropdownValuesController extends Controller
     {
         $dropdowns = collect();
 
+        if ($request->has('projects')) {
+            $this->authorize('viewAny', Project::class);
+            $this->authorize('view tasks');
+
+            $dropdowns->put('projects', Project::visibleTo($request->user())
+                ->orderBy('name')
+                ->get(['id', 'name']));
+        }
+
         $dropdowns->when($request->has('users'), function (Collection $collection) {
             return $collection->put('users', User::userDropdownValues());
         });

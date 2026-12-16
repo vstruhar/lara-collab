@@ -1,16 +1,96 @@
-:global(.kanban-view) {
-    .viewport {
-        display: flex;
-        gap: rem(15px);
+.viewport {
+  min-width: 0;
+}
 
-        padding-left: 4rem;
-        padding-right: 4rem;
+main:has(:global(.kanban-view) .viewport) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--header-height));
+  max-width: none;
+  padding-bottom: 0;
+}
 
-        height: calc(100dvh - 147px);
-    }
+:global(.kanban-view):has(.viewport) {
+  display: flex;
+  flex: 1;
+  min-height: 160px;
+  margin-inline: calc(-1 * var(--gutter));
+}
 
-    overflow-x: auto;
-    margin-left: -4rem;
-    margin-right: -4rem;
-    margin-bottom: -4rem;
+:global(.kanban-view) :global(.mantine-Grid-inner):has(.viewport),
+:global(.kanban-view) :global(.mantine-Grid-col):has(.viewport) {
+  display: contents;
+}
+
+:global(.kanban-view) .viewport {
+  flex: 1;
+  container-type: inline-size;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 4px;
+  scroll-padding: 56px 14px 0;
+}
+
+:global(.kanban-view) .viewport:not(:has([data-dragging='true'])) {
+  scroll-snap-type: x mandatory;
+}
+
+:global(.kanban-view) .columns {
+  --visible: 1;
+  --column-width: calc((100% + 14px) / var(--visible) - 14px);
+  display: flex;
+  margin-inline: 14px;
+  min-height: 100%;
+}
+
+:global(.kanban-view) .columns::after {
+  content: '';
+  flex: 0 0 14px;
+}
+
+:global(.kanban-view) .viewport::-webkit-scrollbar {
+  height: 12px;
+  width: 12px;
+}
+
+:global(.kanban-view) .viewport::-webkit-scrollbar-thumb {
+  background: var(--mantine-color-dimmed);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 12px;
+}
+
+@container (min-width: 578px) {
+  :global(.kanban-view) .columns { --visible: 2; }
+}
+
+@container (min-width: 858px) {
+  :global(.kanban-view) .columns { --visible: 3; }
+}
+
+@container (min-width: 1138px) {
+  :global(.kanban-view) .columns { --visible: 4; }
+}
+
+@container (min-width: 1418px) {
+  :global(.kanban-view) .columns { --visible: 5; }
+}
+
+@container (min-width: 1698px) {
+  :global(.kanban-view) .columns { --visible: 6; }
+}
+
+:global(.kanban-view) .addGroup {
+  background: var(--subtle);
+  color: var(--secondary);
+  height: 52px;
+  width: var(--column-width);
+  scroll-snap-align: start;
+}
+
+@media (hover: hover) {
+  :global(.kanban-view) .addGroup:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
 }
