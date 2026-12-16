@@ -1,26 +1,30 @@
 import Dropzone from '@/components/Dropzone';
 import RichTextEditor from '@/components/RichTextEditor';
 import { date } from '@/utils/datetime';
-import { hasRoles } from '@/utils/user';
 import { usePage } from '@inertiajs/react';
-import { Button, Checkbox, Drawer, Group, Text, Textarea, UnstyledButton } from '@mantine/core';
+import { Button, Checkbox, Drawer, Group, Text, TextInput } from '@mantine/core';
 import { useWindowEvent } from '@mantine/hooks';
-import {
-  IconAlignLeft,
-  IconCircleCheck,
-  IconCirclePlus,
-  IconEye,
-  IconEyeOff,
-  IconHistory,
-  IconPlus,
-  IconReceipt,
-  IconReceiptOff,
-} from '@tabler/icons-react';
+import { IconHistory } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import Comments from './Comments';
 import TaskHistoryModal from './TaskHistoryModal';
-import TaskProperties from './TaskProperties';
+import TaskProperties, { TaskSubscribers } from './TaskProperties';
 import classes from './css/TaskDrawer.module.css';
+
+const drawerTransition = {
+  duration: 360,
+  exitDuration: 220,
+  transition: {
+    transitionProperty: 'transform',
+    in: {
+      transitionTimingFunction: 'cubic-bezier(0.22, 0.72, 0.2, 1)',
+    },
+    out: {
+      transform: 'translateX(var(--drawer-travel))',
+      transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.7, 0.25)',
+    },
+  },
+};
 
 export default function TaskDrawer({
   opened,
@@ -38,16 +42,10 @@ export default function TaskDrawer({
   onAttach,
   onRemove,
 }) {
-  const {
-    project,
-    auth: { user },
-  } = usePage().props;
+  const { project } = usePage().props;
   const formRef = useRef(null);
   const [historyOpened, setHistoryOpened] = useState(false);
   const readOnly = !!task && !can('edit task');
-  const TaskIcon = task ? IconCircleCheck : IconCirclePlus;
-  const VisibilityIcon = data.hidden_from_clients ? IconEyeOff : IconEye;
-  const BillingIcon = data.billable ? IconReceipt : IconReceiptOff;
   const attachmentError = Object.entries(errors).find(
     ([key]) => key === 'attachments' || key.startsWith('attachments.')
   )?.[1];
@@ -82,117 +80,118 @@ export default function TaskDrawer({
       closeOnEscape={false}
       onClose={onClose}
       position='right'
-      size={1040}
+      size={1000}
+      transitionProps={drawerTransition}
+      overlayProps={{
+        backgroundOpacity: 0.36,
+        blur: 3,
+        transitionProps: { duration: 240, exitDuration: 220, timingFunction: 'ease-in-out' },
+      }}
       closeButtonProps={{ 'aria-label': 'Close task' }}
       classNames={{
+        overlay: classes.overlay,
         content: classes.drawer,
         header: classes.header,
-        title: classes.meta,
+        title: classes.title,
         body: classes.body,
       }}
       title={
-        <>
-          <span className={classes.identity}>
-            <TaskIcon size={16} />
-            {task ? `Task #${task.number}` : 'New task'}
-          </span>
-          <span
-            className={classes.project}
+        task ? (
+          <Group
+            wrap='nowrap'
+            gap='sm'
+          >
+            <Checkbox
+              size='md'
+              radius='xl'
+              color='green'
+              aria-label='Complete task'
+              disabled={!can('complete task')}
+              checked={!!task.completed_at}
+              onChange={event => onComplete(event.currentTarget.checked)}
+            />
+            <Text
+              span
+              inherit
+              lineClamp={2}
+              title={data.name}
+              td={task.completed_at ? 'line-through' : undefined}
+            >
+              #{task.number}: {data.name || task.name}
+            </Text>
+          </Group>
+        ) : (
+          'Add new task'
+        )
+      }
+    >
+      {task && (
+        <div className={classes.meta}>
+          <Text
+            size='xs'
+            c='dimmed'
+            truncate
             title={project.name}
           >
             {project.name}
-          </span>
-          {task && (
-            <span className={classes.author}>
-              Created by {task.created_by_user.name} on {date(task.created_at)}
-            </span>
-          )}
-        </>
-      }
-    >
+          </Text>
+          <Text
+            className={classes.author}
+            size='xs'
+            c='dimmed'
+          >
+            Created by {task.created_by_user.name} on {date(task.created_at)}
+          </Text>
+          <Button
+            variant='subtle'
+            size='compact-sm'
+            leftSection={<IconHistory size={15} />}
+            onClick={() => setHistoryOpened(true)}
+            aria-label='Task history'
+            ml='auto'
+          >
+            History
+          </Button>
+          <TaskHistoryModal
+            task={task}
+            opened={historyOpened}
+            onClose={() => setHistoryOpened(false)}
+          />
+        </div>
+      )}
       <form
         ref={formRef}
         className={classes.form}
+        data-editing={!!task}
         onSubmit={onSubmit ?? (event => event.preventDefault())}
       >
-        <div className={classes.heading}>
-          <div className={classes.name}>
-            {task && (
-              <Checkbox
-                size='md'
-                radius='xl'
-                color='green'
-                aria-label='Complete task'
-                disabled={!can('complete task')}
-                checked={!!task.completed_at}
-                onChange={event => onComplete(event.currentTarget.checked)}
-              />
-            )}
-            <Textarea
-              variant='unstyled'
-              autosize
-              maxRows={6}
+        <div className={classes.layout}>
+          <div className={classes.content}>
+            <TextInput
+              label='Name'
               aria-label='Task name'
               placeholder='Task name'
-              required
+              required={!task}
               data-autofocus={task ? undefined : true}
               value={data.name}
-              onChange={event =>
-                updateValue('name', event.currentTarget.value.replace(/[\r\n]+/g, ' '))
-              }
+              onChange={event => updateValue('name', event.currentTarget.value)}
               onKeyDown={event => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                if (task && event.key === 'Enter' && !event.nativeEvent.isComposing) {
                   event.preventDefault();
-                  if (task) event.currentTarget.blur();
-                  else event.currentTarget.form.requestSubmit();
+                  event.currentTarget.blur();
                 }
               }}
               {...fieldEvents('name')}
               error={errors.name || (!!task && !data.name.trim())}
               readOnly={readOnly}
-              data-completed={!!task?.completed_at}
-              className={classes.title}
             />
-          </div>
-          <Group gap={6}>
-            {!hasRoles(user, ['client']) && (
-              <UnstyledButton
-                className={classes.toggle}
-                disabled={readOnly}
-                aria-label='Hidden from clients'
-                aria-pressed={!!data.hidden_from_clients}
-                title={data.hidden_from_clients ? 'Hidden from clients' : 'Visible to clients'}
-                onClick={() => updateValue('hidden_from_clients', !data.hidden_from_clients)}
-              >
-                <VisibilityIcon size={16} />
-                {data.hidden_from_clients ? 'Hidden' : 'Visible'}
-              </UnstyledButton>
-            )}
-            <UnstyledButton
-              className={classes.toggle}
-              disabled={readOnly}
-              aria-label='Billable'
-              aria-pressed={!!data.billable}
-              onClick={() => updateValue('billable', !data.billable)}
-            >
-              <BillingIcon size={16} />
-              {data.billable ? 'Billable' : 'Non-billable'}
-            </UnstyledButton>
-          </Group>
-        </div>
-
-        <div className={classes.layout}>
-          <section className={classes.content}>
-            <h3 className={classes.sectionTitle}>
-              <IconAlignLeft size={18} />
-              Description
-            </h3>
             <RichTextEditor
               ref={editorRef}
               className={classes.editor}
-              placeholder='Add a description…'
+              mt='lg'
+              placeholder='Task description'
               content={task?.description || ''}
-              height={task ? 148 : 256}
+              height={260}
               onChange={content => updateValue('description', content)}
               {...fieldEvents('description')}
               readOnly={readOnly}
@@ -208,7 +207,7 @@ export default function TaskDrawer({
             )}
             {!readOnly && (
               <Dropzone
-                mt='md'
+                mt='lg'
                 selected={task ? task.attachments : data.attachments}
                 onChange={onAttach}
                 remove={onRemove}
@@ -224,7 +223,14 @@ export default function TaskDrawer({
                 {attachmentError}
               </Text>
             )}
-          </section>
+            {!task && (
+              <TaskSubscribers
+                data={data}
+                updateValue={updateValue}
+                errors={errors}
+              />
+            )}
+          </div>
           <TaskProperties
             task={task}
             data={data}
@@ -233,31 +239,13 @@ export default function TaskDrawer({
             readOnly={readOnly}
             fixedPriceEvents={fieldEvents('fixed_price')}
           />
-          {task && (
-            <section className={classes.activity}>
-              <Button
-                variant='subtle'
-                size='compact-sm'
-                leftSection={<IconHistory size={16} />}
-                onClick={() => setHistoryOpened(true)}
-                aria-label='Task history'
-                className={classes.history}
-              >
-                History
-              </Button>
-              {can('view comments') && <Comments task={task} />}
-              <TaskHistoryModal
-                task={task}
-                opened={historyOpened}
-                onClose={() => setHistoryOpened(false)}
-              />
-            </section>
-          )}
+          {task && can('view comments') && <Comments task={task} />}
         </div>
         {!task && (
           <footer className={classes.buttons}>
             <Button
-              variant='default'
+              variant='transparent'
+              w={100}
               disabled={processing}
               onClick={onClose}
             >
@@ -265,7 +253,7 @@ export default function TaskDrawer({
             </Button>
             <Button
               type='submit'
-              leftSection={<IconPlus size={16} />}
+              w={120}
               loading={processing}
             >
               Add task

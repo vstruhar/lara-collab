@@ -39,7 +39,8 @@ export function CreateTaskDrawer() {
   );
 
   useEffect(() => {
-    updateValue({ ...initial });
+    // Keep the submitted or discarded values visible while the drawer slides out.
+    if (create.opened) updateValue({ ...initial });
   }, [create.opened]);
 
   const closeDrawer = (force = false) => {

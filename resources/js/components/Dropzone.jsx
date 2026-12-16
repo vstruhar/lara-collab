@@ -1,7 +1,7 @@
 import { ACCEPTED_ATTACHMENT_TYPES, ATTACHMENT_MAX_BYTES, isImage } from '@/utils/file';
 import { Group, SimpleGrid, Text } from '@mantine/core';
 import { Dropzone as MantineDropzone } from '@mantine/dropzone';
-import { IconPaperclip, IconUpload, IconX } from '@tabler/icons-react';
+import { IconFiles, IconUpload, IconX } from '@tabler/icons-react';
 import JsFileDownloader from 'js-file-downloader';
 import { useState } from 'react';
 import { openConfirmModal } from './ConfirmModal';
@@ -57,39 +57,55 @@ export default function Dropzone({ selected, onChange, remove, ...props }) {
         onReject={() =>
           setError('Choose an image, document, ZIP, audio or video file up to 20 MB.')
         }
-        p='sm'
-        radius='md'
+        p='md'
         {...props}
         accept={ACCEPTED_ATTACHMENT_TYPES}
         maxSize={ATTACHMENT_MAX_BYTES}
       >
         <Group
           justify='center'
-          gap={8}
+          gap='md'
+          wrap='nowrap'
+          mih={50}
+          c='dimmed'
           style={{ pointerEvents: 'none' }}
         >
           <MantineDropzone.Accept>
-            <IconUpload size={18} />
+            <IconUpload
+              size={36}
+              stroke={1.5}
+              style={{ flexShrink: 0 }}
+            />
           </MantineDropzone.Accept>
           <MantineDropzone.Reject>
-            <IconX size={18} />
+            <IconX
+              size={36}
+              stroke={1.5}
+              style={{ flexShrink: 0 }}
+            />
           </MantineDropzone.Reject>
           <MantineDropzone.Idle>
-            <IconPaperclip size={18} />
+            <IconFiles
+              size={36}
+              stroke={1.5}
+              style={{ flexShrink: 0 }}
+            />
           </MantineDropzone.Idle>
-          <Text
-            size='sm'
-            fw={600}
-            c='var(--accent)'
-          >
-            Attach files
-          </Text>
-          <Text
-            size='sm'
-            c='dimmed'
-          >
-            or drop here · 20 MB max
-          </Text>
+          <div>
+            <Text
+              size='md'
+              c='var(--mantine-color-text)'
+              fw={500}
+            >
+              Drag files here or click to select
+            </Text>
+            <Text
+              size='xs'
+              mt={4}
+            >
+              Images, PDF, Office documents, text, ZIP, audio and video. 20 MB max.
+            </Text>
+          </div>
         </Group>
       </MantineDropzone>
       {error && (
