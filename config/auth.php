@@ -44,6 +44,7 @@ return [
     */
 
     'guards' => [
+        'mcp' => ['driver' => 'mcp'],
         'web' => [
             'driver' => 'session',
             'provider' => 'users',

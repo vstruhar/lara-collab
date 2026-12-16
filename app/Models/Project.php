@@ -24,6 +24,8 @@ class Project extends Model implements AuditableContract
         'name',
         'description',
         'default_pricing_type',
+        'mcp_work_group_id',
+        'mcp_review_group_id',
         'rate',
         'client_company_id',
     ];

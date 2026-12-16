@@ -33,6 +33,7 @@ return [
     'user' => [
         'morph_prefix' => 'user',
         'guards' => [
+            'mcp',
             'web',
             'api',
         ],

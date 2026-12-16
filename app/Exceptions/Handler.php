@@ -38,6 +38,20 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $e)
     {
+        if ($request->is('mcp', 'mcp/*') || ($request->is('account/mcp', 'account/mcp/*') && $request->expectsJson())) {
+            $request->headers->set('Accept', 'application/json');
+            $response = parent::render($request, $e);
+            if ($e instanceof ValidationException) {
+                return $response;
+            }
+
+            $status = $response->getStatusCode();
+
+            $headers = $response->headers->has('Retry-After') ? ['Retry-After' => $response->headers->get('Retry-After')] : [];
+
+            return response()->json(['message' => Response::$statusTexts[$status] ?? 'Request failed'], $status, $headers);
+        }
+
         /** @var Response */
         $response = parent::render($request, $e);
 

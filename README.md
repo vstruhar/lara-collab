@@ -6,7 +6,7 @@ LaraCollab is a self-hosted project management app for software teams that bill 
 
 Built with Laravel 13, React 19, Inertia.js 3 and Mantine 9.
 
-[Product tour](#product-tour) · [Local setup](#local-setup) · [Configuration](#configuration) · [Testing](#testing) · [Deployment](#deployment)
+[Product tour](#product-tour) · [Local setup](#local-setup) · [Configuration](#configuration) · [Connect an AI agent](docs/mcp.md) · [Testing](#testing) · [Deployment](#deployment)
 
 ## Product tour
 

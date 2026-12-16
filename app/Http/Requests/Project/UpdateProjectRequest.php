@@ -24,7 +24,12 @@ class UpdateProjectRequest extends FormRequest
      */
     public function rules(): array
     {
+        $group = ['nullable', 'integer', Rule::exists('task_groups', 'id')
+            ->where('project_id', $this->route('project')->id)->whereNull('archived_at')];
+
         return [
+            'mcp_work_group_id' => $group,
+            'mcp_review_group_id' => $group,
             'name' => ['required', 'string', Rule::unique('projects', 'name')->ignore($this->route('project')->id)],
             'description' => 'string|nullable',
             'default_pricing_type' => ['required', 'string', Rule::enum(PricingType::class)],

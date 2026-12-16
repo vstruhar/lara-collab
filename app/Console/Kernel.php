@@ -11,6 +11,7 @@ use Illuminate\Foundation\Bootstrap\RegisterFacades;
 use Illuminate\Foundation\Bootstrap\RegisterProviders;
 use Illuminate\Foundation\Bootstrap\SetRequestForConsole;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
+use Illuminate\Support\Facades\DB;
 
 class Kernel extends ConsoleKernel
 {
@@ -35,6 +36,8 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         $schedule->command('auth:clear-resets')->everyFifteenMinutes();
+        $schedule->call(fn () => DB::table('mcp_write_receipts')
+            ->where('expires_at', '<=', now())->delete())->daily();
 
         $schedule->command('project:prune-activities')->dailyAt('03:00');
         $schedule->command('user:prune-notifications')->dailyAt('03:05');

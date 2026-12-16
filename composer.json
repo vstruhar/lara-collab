@@ -17,6 +17,7 @@
         "joelbutcher/laravel-archivable": "^1.13",
         "lacodix/laravel-model-filter": "^4.11",
         "laravel/framework": "^13.23",
+        "laravel/mcp": "^1.4",
         "laravel/sanctum": "^4.3",
         "laravel/socialite": "^5.31",
         "laravel/tinker": "^3.0",

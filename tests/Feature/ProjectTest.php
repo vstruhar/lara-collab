@@ -96,6 +96,8 @@ it('creates a project with the default task groups', function () {
 
     expect($project)->not->toBeNull()
         ->and($project->rate)->toBe(5000)
+        ->and($project->taskGroups()->findOrFail($project->mcp_work_group_id)->name)->toBe('In progress')
+        ->and($project->taskGroups()->findOrFail($project->mcp_review_group_id)->name)->toBe('QA')
         ->and($project->taskGroups()->pluck('name')->all())->toEqualCanonicalizing([
             'Backlog',
             'Todo',

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Account\McpConnectionController;
 use App\Http\Controllers\Account\NotificationController;
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Client\ClientCompanyController;
@@ -148,6 +149,12 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 
     // Account
     Route::group(['prefix' => 'account', 'as' => 'account.'], function () {
+        Route::middleware('auth:web')->group(function () {
+            Route::get('mcp', [McpConnectionController::class, 'index'])->name('mcp.index');
+            Route::get('mcp/adapter', [McpConnectionController::class, 'adapter'])->name('mcp.adapter');
+            Route::post('mcp', [McpConnectionController::class, 'store'])->middleware('throttle:10,1')->name('mcp.store');
+            Route::delete('mcp/{connection}', [McpConnectionController::class, 'destroy'])->whereNumber('connection')->name('mcp.destroy');
+        });
         Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
     });

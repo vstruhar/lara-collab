@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Task;
 
-use App\Events\Task\CommentCreated;
+use App\Actions\Task\CreateComment;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Comment\StoreCommentRequest;
 use App\Models\Comment;
@@ -24,11 +24,7 @@ class CommentController extends Controller
     {
         $this->authorize('create', [Comment::class, $project]);
 
-        $comment = $task->comments()->create(
-            $request->validated() + ['user_id' => auth()->id()]
-        );
-
-        CommentCreated::dispatch($comment);
+        $comment = (new CreateComment)->create($task, $request->validated('content'));
 
         return response()->json(['comment' => $comment->load(['user:id,name,avatar,job_title'])]);
     }

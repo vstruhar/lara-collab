@@ -1,15 +1,29 @@
 import RecordForm from '@/components/RecordForm';
 import useForm from '@/hooks/useForm';
 import Layout from '@/layouts/MainLayout';
-import { MultiSelect, NumberInput, Select, TextInput, Textarea, SimpleGrid } from '@mantine/core';
+import {
+  MultiSelect,
+  NumberInput,
+  Select,
+  TextInput,
+  Textarea,
+  SimpleGrid,
+  Text,
+} from '@mantine/core';
 import { PricingType } from '@/utils/enums';
 
-const ProjectForm = ({ item, dropdowns: { companies, users, currencies } }) => {
+const ProjectForm = ({ item, dropdowns: { companies, users, currencies, groups = [] } }) => {
+  const columns = groups.map(group => ({ value: String(group.id), label: group.name }));
+  const mappedColumn = id => columns.find(column => column.value === String(id))?.value ?? null;
   const [form, submit, updateValue] = useForm(
     'post',
     item ? route('projects.update', item.id) : route('projects.store'),
     {
-      ...(item && { _method: 'put' }),
+      ...(item && {
+        _method: 'put',
+        mcp_work_group_id: mappedColumn(item.mcp_work_group_id),
+        mcp_review_group_id: mappedColumn(item.mcp_review_group_id),
+      }),
       name: item?.name ?? '',
       description: item?.description || '',
       default_pricing_type: item?.default_pricing_type || PricingType.HOURLY,
@@ -109,10 +123,52 @@ const ProjectForm = ({ item, dropdowns: { companies, users, currencies } }) => {
           error={form.errors.rate}
         />
       </SimpleGrid>
+      {item && (
+        <>
+          <Text
+            mt='lg'
+            fw={600}
+          >
+            MCP workflow
+          </Text>
+          <Text
+            size='sm'
+            c='dimmed'
+          >
+            Choose where agents move tasks. A person still marks work complete.
+          </Text>
+          <SimpleGrid
+            cols={{ base: 1, xs: 2 }}
+            mt='sm'
+          >
+            {['mcp_work_group_id', 'mcp_review_group_id'].map((field, index) => (
+              <Select
+                key={field}
+                label={index === 0 ? 'Work in progress' : 'Ready for review'}
+                data={columns}
+                clearable
+                value={form.data[field]}
+                onChange={value => updateValue(field, value)}
+                placeholder='Skip move'
+                error={form.errors[field]}
+              />
+            ))}
+          </SimpleGrid>
+          {(!form.data.mcp_work_group_id || !form.data.mcp_review_group_id) && (
+            <Text
+              mt='xs'
+              size='sm'
+              c='orange.8'
+            >
+              Agents skip moves for unavailable columns and continue posting updates.
+            </Text>
+          )}
+        </>
+      )}
     </RecordForm>
   );
 };
 ProjectForm.layout = page => (
-  <Layout title={page.props.item ? 'Edit project' : 'Create project'}>{page}</Layout>
+  <Layout title={route().current('projects.edit') ? 'Edit project' : 'Create project'}>{page}</Layout>
 );
 export default ProjectForm;

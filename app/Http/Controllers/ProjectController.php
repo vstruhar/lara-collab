@@ -66,13 +66,17 @@ class ProjectController extends Controller
 
         $project->users()->attach($data['users']);
 
-        $project->taskGroups()->createMany([
+        $groups = $project->taskGroups()->createMany([
             ['name' => 'Backlog'],
             ['name' => 'Todo'],
             ['name' => 'In progress'],
             ['name' => 'QA'],
             ['name' => 'Done'],
             ['name' => 'Deployed'],
+        ]);
+        $project->update([
+            'mcp_work_group_id' => $groups->firstWhere('name', 'In progress')->id,
+            'mcp_review_group_id' => $groups->firstWhere('name', 'QA')->id,
         ]);
 
         return $this->afterForm('projects.index')->success('Project created', 'A new project was successfully created.');
@@ -83,6 +87,7 @@ class ProjectController extends Controller
         return Inertia::render('Projects/Form', [
             'item' => $project->loadMissing('users:id'),
             'dropdowns' => [
+                'groups' => $project->taskGroups()->get(['id', 'name']),
                 'companies' => ClientCompany::dropdownValues(),
                 'users' => User::userDropdownValues(),
                 'currencies' => Currency::dropdownValues(['with' => ['clientCompanies:id,currency_id']]),

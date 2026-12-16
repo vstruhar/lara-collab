@@ -1,7 +1,7 @@
 import { getInitials } from '@/utils/user';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Avatar, Menu, Text, UnstyledButton } from '@mantine/core';
-import { IconBell, IconSelector, IconLogout, IconUser } from '@tabler/icons-react';
+import { IconBell, IconSelector, IconLogout, IconPlugConnected, IconUser } from '@tabler/icons-react';
 import classes from './css/UserButton.module.css';
 
 export default function UserButton({ onClose, collapsed }) {
@@ -63,6 +63,14 @@ export default function UserButton({ onClose, collapsed }) {
           leftSection={<IconUser size={17} />}
         >
           My profile
+        </Menu.Item>
+        <Menu.Item
+          component={Link}
+          href={route('account.mcp.index')}
+          onClick={onClose}
+          leftSection={<IconPlugConnected size={17} />}
+        >
+          MCP connections
         </Menu.Item>
         <Menu.Item
           component={Link}
