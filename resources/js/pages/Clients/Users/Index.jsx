@@ -1,70 +1,32 @@
-import { reloadWithQuery } from '@/utils/route';
-import IndexToolbar from '@/components/IndexToolbar';
-import Pagination from '@/components/Pagination';
-import TableHead from '@/components/TableHead';
-import TableRowEmpty from '@/components/TableRowEmpty';
+import Directory from '@/components/Directory';
 import Layout from '@/layouts/MainLayout';
-import { actionColumnVisibility, prepareColumns } from '@/utils/table';
 import { usePage } from '@inertiajs/react';
-import { Table } from '@mantine/core';
+import { IconBuilding, IconUsers } from '@tabler/icons-react';
 import TableRow from './TableRow';
 
-const ClientsIndex = () => {
-  const { items } = usePage().props;
-
-  const columns = prepareColumns([
-    { label: 'User', column: 'name' },
-    { label: 'Email', column: 'email' },
-    { label: 'Companies', sortable: false },
-    {
-      label: 'Actions',
-      sortable: false,
-      visible: actionColumnVisibility('client user'),
-    },
-  ]);
-
-  const rows = items.data.length ? (
-    items.data.map(item => (
-      <TableRow
-        item={item}
-        key={item.id}
-      />
-    ))
-  ) : (
-    <TableRowEmpty colSpan={columns.length} />
-  );
-
-  const sort = sort => reloadWithQuery(sort);
-
+export default function ClientsIndex() {
+  const { companies } = usePage().props;
   return (
-    <>
-      <IndexToolbar
-        placeholder='Search clients'
-        createLabel='Create client'
-        createRoute={can('create client user') && 'clients.users.create'}
-      />
-
-      <Table.ScrollContainer
-        minWidth={800}
-        my='lg'
-      >
-        <Table verticalSpacing='sm'>
-          <TableHead
-            columns={columns}
-            sort={sort}
-          />
-          <Table.Tbody>{rows}</Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <Pagination
-        current={items.meta.current_page}
-        pages={items.meta.last_page}
-      />
-    </>
+    <Directory
+      title='Client directory'
+      resource='clients.users'
+      singular='client'
+      plural='clients'
+      permission='client user'
+      icon={IconUsers}
+      row={TableRow}
+      select={{
+        key: 'company',
+        icon: IconBuilding,
+        all: 'All companies',
+        options: [{ value: 'none', label: 'No company' }, ...companies],
+      }}
+      columns={[
+        { label: 'Client', field: 'name', width: '27%' },
+        { label: 'Email', field: 'email', width: '32%' },
+        { label: 'Companies' },
+      ]}
+    />
   );
-};
-
+}
 ClientsIndex.layout = page => <Layout title='Clients'>{page}</Layout>;
-
-export default ClientsIndex;

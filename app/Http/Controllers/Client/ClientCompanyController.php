@@ -25,20 +25,27 @@ class ClientCompanyController extends Controller
 
     public function index(Request $request): Response
     {
+        $companies = ClientCompany::searchByQueryString()->sortByQueryString()->with(['clients:id,name', 'currency']);
+        if ($request->query('client') === 'none') {
+            $companies->doesntHave('clients');
+        } elseif ($request->filled('client')) {
+            $companies->whereHas('clients', fn ($query) => $query->whereKey($request->integer('client')));
+        }
+
         return Inertia::render('Clients/Companies/Index', [
-            'items' => ClientCompanyResource::collection(
-                ClientCompany::searchByQueryString()
-                    ->sortByQueryString()
-                    ->with(['clients', 'currency'])
-                    ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
-                    ->paginate(12)
-            ),
+            ...$this->directory($request, $companies, ClientCompanyResource::class),
+            'clients' => User::role('client')
+                ->whereHas('clientCompanies', fn ($query) => $query->withArchived())
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn ($client) => ['value' => (string) $client->id, 'label' => $client->name]),
         ]);
     }
 
     public function create()
     {
-        return Inertia::render('Clients/Companies/Create', [
+        return Inertia::render('Clients/Companies/Form', [
+            'clientId' => request()->query('client_id'),
             'dropdowns' => [
                 'clients' => User::clientDropdownValues(),
                 'countries' => Country::dropdownValues(),
@@ -51,12 +58,12 @@ class ClientCompanyController extends Controller
     {
         (new CreateClientCompany)->create($request->validated());
 
-        return redirect()->route('clients.companies.index')->success('Company created', 'A new company was successfully created.');
+        return $this->afterForm('clients.companies.index')->success('Company created', 'A new company was successfully created.');
     }
 
     public function edit(ClientCompany $company)
     {
-        return Inertia::render('Clients/Companies/Edit', [
+        return Inertia::render('Clients/Companies/Form', [
             'item' => new ClientCompanyResource($company),
             'dropdowns' => [
                 'clients' => User::clientDropdownValues(),
@@ -70,7 +77,7 @@ class ClientCompanyController extends Controller
     {
         (new UpdateClientCompany)->update($company, $request->validated());
 
-        return redirect()->route('clients.companies.index')->success('Company updated', 'The company was successfully updated.');
+        return $this->afterForm('clients.companies.index')->success('Company updated', 'The company was successfully updated.');
     }
 
     public function destroy(ClientCompany $company)

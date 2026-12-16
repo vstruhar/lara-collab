@@ -27,10 +27,16 @@ class UpdateClientRequest extends FormRequest
      */
     public function rules(): array
     {
+        $client = $this->route('user');
+
         return [
             'name' => 'required|string',
             'phone' => 'string|nullable',
-            'email' => ['required', 'email:rfc,dns', Rule::unique('users')->ignore($this->route('user')->id)],
+            'email' => [
+                'required',
+                $this->input('email') === $client->email ? 'email:rfc' : 'email:rfc,dns',
+                Rule::unique('users')->ignore($client),
+            ],
             'password' => 'nullable|min:8|confirmed',
             'avatar' => [File::image(), 'nullable'],
             'companies' => 'required|array|min:1',

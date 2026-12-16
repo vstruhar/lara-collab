@@ -26,7 +26,28 @@ it('lists companies and opens the forms', function () {
 
     $this->get(route('clients.companies.create'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Clients/Companies/Create'));
+        ->assertInertia(fn (Assert $page) => $page->component('Clients/Companies/Form'));
+});
+
+it('filters the company directory by client and counts archived matches', function () {
+    $this->client->assignRole('client');
+    $active = ClientCompany::create(['name' => 'Studio']);
+    $archived = ClientCompany::create(['name' => 'Former studio']);
+    ClientCompany::create(['name' => 'Independent']);
+    $this->client->clientCompanies()->attach([$active->id, $archived->id]);
+    $archived->archive();
+
+    $this->get(route('clients.companies.index', ['client' => $this->client->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('counts.active', 1)
+            ->where('counts.archived', 1)
+            ->where('clients.0.value', (string) $this->client->id)
+            ->where('items.data.0.name', 'Studio'));
+
+    $this->get(route('clients.companies.index', ['client' => 'none']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('items.meta.total', 1)
+            ->where('items.data.0.name', 'Independent'));
 });
 
 it('creates a company and attaches clients', function () {
@@ -47,7 +68,7 @@ it('updates a company', function () {
 
     $this->get(route('clients.companies.edit', $company))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Clients/Companies/Edit'));
+        ->assertInertia(fn (Assert $page) => $page->component('Clients/Companies/Form'));
 
     $this->put(route('clients.companies.update', $company), [
         'name' => 'Globex International',

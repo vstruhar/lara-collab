@@ -1,41 +1,32 @@
-import TableRowActions from '@/components/TableRowActions';
-import { ColorSwatch, Table, Text } from '@mantine/core';
+import { ColorValue } from '@/components/DirectoryCells';
+import { Table } from '@mantine/core';
+import { IconFlag } from '@tabler/icons-react';
+import classes from '@/components/css/Directory.module.css';
 
 export default function TableRow({ item }) {
   return (
-    <Table.Tr key={item.id}>
-      <Table.Td w={80}>
-        <ColorSwatch color={item.color} />
+    <>
+      <Table.Td className={classes.primary}>
+        <div className={classes.identity}>
+          <span
+            className={classes.marker}
+            style={{ '--tint': item.color }}
+          >
+            <IconFlag
+              size={19}
+              aria-hidden
+            />
+          </span>
+          {item.label}
+        </div>
       </Table.Td>
+      <ColorValue color={item.color} />
       <Table.Td>
-        <Text fz='sm'>{item.label}</Text>
+        <span className={classes.order}>
+          <span>Order </span>
+          {item.order}
+        </span>
       </Table.Td>
-      <Table.Td w={100}>
-        <Text fz='sm'>{item.order}</Text>
-      </Table.Td>
-      {(can('edit task priority') || can('delete task priority') || can('restore task priority')) && (
-        <Table.Td w={100}>
-          <TableRowActions
-            item={item}
-            editRoute='settings.task-priorities.edit'
-            editPermission='edit task priority'
-            archivePermission='delete task priority'
-            restorePermission='restore task priority'
-            archive={{
-              route: 'settings.task-priorities.destroy',
-              title: 'Archive priority',
-              content: 'Are you sure you want to archive this priority?',
-              confirmLabel: 'Archive',
-            }}
-            restore={{
-              route: 'settings.task-priorities.restore',
-              title: 'Restore priority',
-              content: 'Are you sure you want to restore this priority?',
-              confirmLabel: 'Restore',
-            }}
-          />
-        </Table.Td>
-      )}
-    </Table.Tr>
+    </>
   );
 }

@@ -26,7 +26,21 @@ it('lists users and opens the forms', function () {
 
     $this->get(route('users.create'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Users/Create'));
+        ->assertInertia(fn (Assert $page) => $page->component('Users/Form'));
+});
+
+it('filters team members by role without including client accounts', function () {
+    $role = $this->admin->roles()->firstOrFail();
+    User::factory()->create()->assignRole($role, 'client');
+    $former = User::factory()->create()->assignRole($role);
+    $former->archive();
+    User::factory()->create();
+
+    $this->get(route('users.index', ['role' => $role->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('counts.active', 1)
+            ->where('counts.archived', 1)
+            ->where('items.data.0.id', $this->admin->id));
 });
 
 it('creates a user with an avatar', function () {
@@ -77,7 +91,7 @@ it('updates a user', function () {
 
     $this->get(route('users.edit', $user))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Users/Edit'));
+        ->assertInertia(fn (Assert $page) => $page->component('Users/Form'));
 
     $this->put(route('users.update', $user), [
         'job_title' => 'Lead Designer',

@@ -1,45 +1,32 @@
-import TableRowActions from "@/components/TableRowActions";
-import { Table, Text } from "@mantine/core";
+import { Table } from '@mantine/core';
+import { IconShield, IconShieldLock } from '@tabler/icons-react';
+import classes from '@/components/css/Directory.module.css';
 
 export default function TableRow({ item }) {
-  const isLocked = (role) => {
-    return ["admin", "client"].includes(role);
-  };
-
+  const system = ['admin', 'client'].includes(item.name);
+  const Icon = system ? IconShieldLock : IconShield;
   return (
-    <Table.Tr key={item.id}>
-      <Table.Td>
-        <Text fz="sm" tt="capitalize" c={isLocked(item.name) ? "blue" : ""}>
-          {item.name}
-        </Text>
-      </Table.Td>
-      <Table.Td w={165}>
-        <Text fz="sm">{item.permissions_count}</Text>
-      </Table.Td>
-      {(can("edit role") || can("archive role") || can("restore role")) &&
-        item.name !== "admin" && (
-          <Table.Td w={100}>
-            <TableRowActions
-              item={item}
-              editRoute="settings.roles.edit"
-              editPermission="edit role"
-              archivePermission="archive role"
-              restorePermission="restore role"
-              archive={{
-                route: "settings.roles.destroy",
-                title: "Archive role",
-                content: "Are you sure you want to archive this role?",
-                confirmLabel: "Archive",
-              }}
-              restore={{
-                route: "settings.roles.restore",
-                title: "Restore role",
-                content: "Are you sure you want to restore this role?",
-                confirmLabel: "Restore",
-              }}
+    <>
+      <Table.Td className={classes.primary}>
+        <div className={classes.identity}>
+          <span
+            className={classes.marker}
+            data-system={system}
+          >
+            <Icon
+              size={19}
+              aria-hidden
             />
-          </Table.Td>
-        )}
-    </Table.Tr>
+          </span>
+          <span className={classes.role}>{item.name}</span>
+          {system && <span className={classes.system}>System</span>}
+        </div>
+      </Table.Td>
+      <Table.Td>
+        <span className={classes.detailCount}>
+          {item.permissions_count} {item.permissions_count === 1 ? 'permission' : 'permissions'}
+        </span>
+      </Table.Td>
+    </>
   );
 }

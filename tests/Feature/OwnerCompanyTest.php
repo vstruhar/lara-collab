@@ -23,12 +23,12 @@ it('shows and updates the owner company', function () {
     $this->from(route('settings.company.edit'))
         ->put(route('settings.company.update'), [
             'name' => 'Northwind',
-            'tax' => 10,
+            'tax' => '8.25',
         ])->assertRedirect(route('settings.company.edit'))
         ->assertSessionHas('flash.title', 'Company updated');
 
     $company = OwnerCompany::first();
 
     expect($company->name)->toBe('Northwind')
-        ->and($company->tax)->toBe(1000);
+        ->and($company->tax)->toBe(825);
 });

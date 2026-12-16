@@ -24,7 +24,25 @@ it('lists priorities and opens the forms', function () {
 
     $this->get(route('settings.task-priorities.create'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Settings/Priorities/Create'));
+        ->assertInertia(fn (Assert $page) => $page->component('Settings/Priorities/Form'));
+});
+
+it('searches priority labels and preserves the display order across archive filters', function () {
+    foreach (['High', 'Low', 'Very high', 'Highest'] as $index => $label) {
+        $priority = TaskPriority::create(['label' => $label, 'color' => '#ff0000', 'order' => 4 - $index]);
+    }
+    $priority->archive();
+
+    $this->get(route('settings.task-priorities.index', ['search' => 'high']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('counts.active', 2)
+            ->where('counts.archived', 1)
+            ->where('items.data.0.label', 'Very high')
+            ->where('items.data.1.label', 'High'));
+
+    $this->get(route('settings.task-priorities.index', ['search' => 'high', 'archived' => 1]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('items.data.0.label', 'Highest'));
 });
 
 it('creates and updates a priority', function () {
@@ -41,7 +59,7 @@ it('creates and updates a priority', function () {
 
     $this->get(route('settings.task-priorities.edit', $priority))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Settings/Priorities/Edit'));
+        ->assertInertia(fn (Assert $page) => $page->component('Settings/Priorities/Form'));
 
     $this->put(route('settings.task-priorities.update', $priority), [
         'label' => 'Critical',

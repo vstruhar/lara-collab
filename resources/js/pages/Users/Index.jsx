@@ -1,71 +1,39 @@
-import { reloadWithQuery } from '@/utils/route';
-import IndexToolbar from '@/components/IndexToolbar';
-import Pagination from '@/components/Pagination';
-import TableHead from '@/components/TableHead';
-import TableRowEmpty from '@/components/TableRowEmpty';
+import Directory from '@/components/Directory';
 import Layout from '@/layouts/MainLayout';
-import { actionColumnVisibility, prepareColumns } from '@/utils/table';
 import { usePage } from '@inertiajs/react';
-import { Table } from '@mantine/core';
+import { IconShield, IconUsers } from '@tabler/icons-react';
+import upperFirst from 'lodash/upperFirst';
 import TableRow from './TableRow';
 
-const UsersIndex = () => {
-  const { items } = usePage().props;
-
-  const columns = prepareColumns([
-    { label: 'User', column: 'name' },
-    { label: 'Role', sortable: false },
-    { label: 'Email', column: 'email' },
-    { label: 'Rate', column: 'rate', visible: can('view user rate') },
-    {
-      label: 'Actions',
-      sortable: false,
-      visible: actionColumnVisibility('user'),
-    },
-  ]);
-
-  const rows = items.data.length ? (
-    items.data.map(item => (
-      <TableRow
-        item={item}
-        key={item.id}
-      />
-    ))
-  ) : (
-    <TableRowEmpty colSpan={columns.length} />
-  );
-
-  const sort = sort => reloadWithQuery(sort);
-
+export default function UsersIndex() {
+  const { shared, auth } = usePage().props;
+  const roles = shared.roles
+    .filter(role => role.name !== 'client')
+    .map(role => ({ value: String(role.id), label: upperFirst(role.name) }));
+  const columns = [
+    { label: 'User', field: 'name', width: '27%' },
+    { label: 'Email', field: 'email', width: '29%' },
+    { label: 'Roles' },
+  ];
+  if (can('view user rate')) columns.push({ label: 'Rate', field: 'rate', width: '112px' });
   return (
-    <>
-      <IndexToolbar
-        placeholder='Search users'
-        createLabel='Create user'
-        createRoute={can('create user') && 'users.create'}
-      />
-
-      <Table.ScrollContainer
-        minWidth={800}
-        my='lg'
-      >
-        <Table verticalSpacing='sm'>
-          <TableHead
-            columns={columns}
-            sort={sort}
-          />
-          <Table.Tbody>{rows}</Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <Pagination
-        current={items.meta.current_page}
-        pages={items.meta.last_page}
-      />
-    </>
+    <Directory
+      title='User directory'
+      resource='users'
+      singular='user'
+      plural='users'
+      variant='users'
+      icon={IconUsers}
+      row={TableRow}
+      columns={columns}
+      allowArchive={item => item.id !== auth.user.id}
+      select={{
+        key: 'role',
+        icon: IconShield,
+        all: 'All roles',
+        options: [{ value: 'none', label: 'No role' }, ...roles],
+      }}
+    />
   );
-};
-
+}
 UsersIndex.layout = page => <Layout title='Users'>{page}</Layout>;
-
-export default UsersIndex;

@@ -9,6 +9,7 @@ export default function ToggleFavorite({ item }) {
     <ActionIcon
       aria-label={`Favorite ${item.name}`}
       aria-pressed={Boolean(item.favorite)}
+      size={34}
       onClick={() => favorite.submit({ preserveScroll: true })}
       loading={favorite.processing}
       variant='subtle'

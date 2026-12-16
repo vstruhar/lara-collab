@@ -24,7 +24,7 @@ it('lists roles and opens the forms', function () {
 
     $this->get(route('settings.roles.create'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Settings/Roles/Create'));
+        ->assertInertia(fn (Assert $page) => $page->component('Settings/Roles/Form'));
 });
 
 it('creates and updates a role', function () {
@@ -41,7 +41,7 @@ it('creates and updates a role', function () {
 
     $this->get(route('settings.roles.edit', $role))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Settings/Roles/Edit'));
+        ->assertInertia(fn (Assert $page) => $page->component('Settings/Roles/Form'));
 
     $this->put(route('settings.roles.update', $role), [
         'name' => 'freelancer',

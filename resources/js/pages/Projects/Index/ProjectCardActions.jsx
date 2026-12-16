@@ -1,13 +1,17 @@
 import { openConfirmModal } from '@/components/ConfirmModal';
 import useForm from '@/hooks/useForm';
-import { router } from '@inertiajs/react';
+import FormLink from '@/components/FormLink';
 import { ActionIcon, Menu, rem } from '@mantine/core';
 import { IconArchive, IconArchiveOff, IconDots, IconPencil, IconUsers } from '@tabler/icons-react';
 import UserAccessModal from './Modals/UserAccessModal.jsx';
+import classes from './css/ProjectCard.module.css';
 
 export default function ProjectCardActions({ item }) {
   const [archiveForm] = useForm('delete', route('projects.destroy', item.id));
   const [restoreForm] = useForm('post', route('projects.restore', item.id));
+  const archived = route().params.archived !== undefined;
+  const canArchive = !archived && can('archive project');
+  const canRestore = archived && can('restore project');
 
   const openArchiveModal = () =>
     openConfirmModal({
@@ -33,10 +37,7 @@ export default function ProjectCardActions({ item }) {
 
   return (
     <>
-      {(can('edit project user access') ||
-        can('edit project') ||
-        can('restore project') ||
-        can('archive project')) && (
+      {(can('edit project user access') || can('edit project') || canRestore || canArchive) && (
         <Menu
           withArrow
           position='bottom-end'
@@ -46,7 +47,8 @@ export default function ProjectCardActions({ item }) {
         >
           <Menu.Target>
             <ActionIcon
-              aria-label='Project actions'
+              aria-label={`Project actions for ${item.name}`}
+              size={34}
               variant='subtle'
               color='gray'
             >
@@ -56,7 +58,7 @@ export default function ProjectCardActions({ item }) {
               />
             </ActionIcon>
           </Menu.Target>
-          <Menu.Dropdown>
+          <Menu.Dropdown className={classes.menu}>
             {can('edit project user access') && (
               <Menu.Item
                 leftSection={
@@ -78,12 +80,14 @@ export default function ProjectCardActions({ item }) {
                     stroke={1.5}
                   />
                 }
-                onClick={() => router.visit(route('projects.edit', item.id))}
+                component={FormLink}
+                formRoute='projects.edit'
+                params={item.id}
               >
                 Edit
               </Menu.Item>
             )}
-            {can('restore project') && route().params.archived && (
+            {canRestore && (
               <Menu.Item
                 leftSection={
                   <IconArchiveOff
@@ -97,7 +101,7 @@ export default function ProjectCardActions({ item }) {
                 Restore
               </Menu.Item>
             )}
-            {can('archive project') && !route().params.archived && (
+            {canArchive && (
               <Menu.Item
                 leftSection={
                   <IconArchive

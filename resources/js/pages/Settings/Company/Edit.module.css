@@ -1,0 +1,108 @@
+.page {
+  container: company / inline-size;
+}
+.layout {
+  --section-pad: clamp(16px, 2cqi, 24px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+.actions,
+.actions p,
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.actions {
+  grid-area: 1 / 2;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.pair,
+.location {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.location {
+  grid-template-columns: minmax(0, 1.6fr) minmax(110px, 1fr);
+}
+.logo {
+  gap: 18px;
+}
+.preview {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: min(42%, 240px);
+  aspect-ratio: 15 / 4;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--subtle);
+  color: var(--mantine-color-dimmed);
+  overflow: hidden;
+}
+.preview img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.preview svg > *,
+.actions p svg > * {
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+@container company (width >= 840px) {
+  .layout > section {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    align-self: stretch;
+  }
+  .layout > section > section {
+    align-content: start;
+  }
+  .logo {
+    min-height: 66px;
+  }
+}
+@container company (width < 840px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .actions {
+    grid-area: auto;
+    position: sticky;
+    bottom: 0;
+    padding-block: 12px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    z-index: 2;
+  }
+  .layout :global(.mantine-Input-input) {
+    scroll-margin-bottom: 110px;
+  }
+}
+@container company (width < 480px) {
+  .pair,
+  .location {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .logo {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .preview {
+    width: min(100%, 240px);
+  }
+  .actions button {
+    flex: 1 1 auto;
+  }
+}

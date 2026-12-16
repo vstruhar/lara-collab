@@ -1,23 +1,48 @@
 .card {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   position: relative;
-  padding: 22px;
+  align-items: center;
   overflow-wrap: anywhere;
+  padding: 19px 19px 14px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto auto auto;
+  grid-template-areas:
+    'identity actions'
+    'description description'
+    'progress progress'
+    'line line'
+    'people status';
   background: var(--surface);
   border: 1px solid transparent;
   box-shadow: var(--shadow-border);
   border-radius: var(--mantine-radius-md);
 }
-
-.link {
-  color: inherit;
-  font-size: 18px;
-  font-weight: 700;
-  text-decoration: none;
+.identity,
+.actions,
+.summary,
+.status span {
+  display: flex;
+  align-items: center;
+}
+.identity {
+  grid-area: identity;
+  gap: 10px;
+}
+.folder {
+  margin-inline-start: -3px;
+}
+.identity h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
-
+.link {
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
 .link::after {
   content: '';
   position: absolute;
@@ -25,18 +50,197 @@
   border-radius: var(--mantine-radius-md);
   z-index: 1;
 }
-
-.people,
-.card button {
+.link:focus-visible {
+  outline: none;
+}
+.link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.client {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.8125rem;
+  margin-top: 2px;
+}
+.actions {
+  grid-area: actions;
+  justify-self: end;
+  margin-inline: 4px -6px;
+}
+.actions button,
+.people {
   position: relative;
   z-index: 2;
 }
-
+.actions button:not([aria-pressed='true']) {
+  color: var(--mantine-color-dimmed);
+}
+.actions button[data-expanded] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.actions svg > *,
+.menu svg > * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+}
+.status svg > * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2px;
+}
+.description {
+  grid-area: description;
+  align-self: start;
+  color: var(--secondary);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  margin-top: 15px;
+}
+.description button {
+  z-index: 2;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.progress {
+  grid-area: progress;
+  margin-block: 20px 18px;
+}
+.summary {
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.8125rem;
+  color: var(--secondary);
+}
+.summary strong {
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--mantine-color-text);
+}
+.track {
+  background: var(--line);
+}
+.card::before {
+  content: '';
+  grid-area: line;
+  border-top: 1px solid var(--line);
+  margin-bottom: 13px;
+}
+.people {
+  grid-area: people;
+  justify-self: start;
+  margin-inline-start: -2px;
+  flex-wrap: wrap;
+}
+.people :global(.mantine-Avatar-root) {
+  border-color: var(--surface);
+  font-size: 0.6875rem;
+}
+.people :global(.mantine-Avatar-placeholder) {
+  color: light-dark(color-mix(in srgb, var(--avatar-color) 65%, black), var(--avatar-color));
+}
+.status {
+  grid-area: status;
+  justify-self: end;
+  color: var(--mantine-color-dimmed);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.status span {
+  gap: 5px;
+}
+.overdue,
+.complete {
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  border-radius: 7px;
+  font-weight: 600;
+}
+.overdue {
+  color: var(--danger);
+  background: light-dark(#ffedf0, #482938);
+}
+.complete {
+  color: light-dark(#08755b, #79e3c7);
+  background: light-dark(#e1f8f0, #143e39);
+}
+.card[data-list='true'] {
+  grid-template-areas: 'identity people progress status actions';
+  grid-template-columns: var(--columns);
+  grid-template-rows: auto;
+  gap: var(--gap);
+  padding: 16px var(--inset);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.card[data-list='true']::before {
+  content: none;
+}
+.card[data-list='true'] .link::after {
+  border-radius: 0;
+  outline-offset: -2px;
+}
+.card[data-list='true'] h2 {
+  font-size: 0.9375rem;
+}
+.card[data-list='true'] .progress {
+  margin: 0;
+}
+.card[data-list='true'] .status {
+  justify-self: start;
+}
 @media (hover: hover) {
-  .card:hover {
+  .card[data-list='false']:hover {
     box-shadow: var(--shadow-border-hover);
+  }
+  .card[data-list='true']:hover {
+    background: color-mix(in srgb, var(--subtle) 60%, var(--surface));
   }
   .link:hover {
     color: var(--accent);
+  }
+}
+.card:has(.link:active) {
+  background: var(--accent-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition:
+      box-shadow 160ms,
+      background-color 120ms;
+  }
+}
+@container projects (width < 820px) {
+  .card[data-list='true'] {
+    grid-template-areas: 'identity identity actions' 'progress people status';
+    grid-template-columns: minmax(0, 1fr) auto 110px;
+  }
+  .card[data-list='true']:first-of-type {
+    border-top: 0;
+  }
+  .card[data-list='true'] .status {
+    justify-self: end;
+  }
+}
+@container projects (width < 530px) {
+  .card[data-list='true'] {
+    grid-template-areas: 'identity actions' 'progress status';
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .card[data-list='true'] .people {
+    display: none;
+  }
+}
+@container projects (width < 350px) {
+  .card {
+    padding: 14px;
+  }
+  .identity .folder {
+    display: none;
+  }
+  .card[data-list='true'] .summary {
+    font-size: 0.75rem;
   }
 }

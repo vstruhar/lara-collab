@@ -24,7 +24,7 @@ it('lists labels and opens the forms', function () {
 
     $this->get(route('settings.labels.create'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Settings/Labels/Create'));
+        ->assertInertia(fn (Assert $page) => $page->component('Settings/Labels/Form'));
 });
 
 it('creates and updates a label', function () {
@@ -40,7 +40,7 @@ it('creates and updates a label', function () {
 
     $this->get(route('settings.labels.edit', $label))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Settings/Labels/Edit'));
+        ->assertInertia(fn (Assert $page) => $page->component('Settings/Labels/Form'));
 
     $this->put(route('settings.labels.update', $label), [
         'name' => 'Defect',
@@ -68,4 +68,13 @@ it('archives and restores a label', function () {
         ->assertSessionHas('flash.title', 'Label restored');
 
     expect(Label::find($label->id))->not->toBeNull();
+});
+
+it('returns to the filtered list after a modal submission', function () {
+    $url = route('settings.labels.index', ['search' => 'Bug', 'page' => 2]);
+
+    $this->from($url)->withHeader('X-Modal-Form', 'true')
+        ->post(route('settings.labels.store'), ['name' => 'Bug', 'color' => '#ff0000'])
+        ->assertRedirect($url)
+        ->assertSessionHas('flash.title', 'Label created');
 });
