@@ -19,6 +19,21 @@ test('each person contributes their own cost and profit, including negative marg
   assert.equal(project.profit, 2500);
 });
 
+test('non-billable work contributes costs without hourly revenue', () => {
+  const project = projectTotals([{ total_minutes: 45, project_rate: 8000, user_rate: 3000 }], false);
+  assert.equal(project.expense, 2250);
+  assert.equal(project.profit, -2250);
+});
+
+test('profit and expense summaries reconcile with individual rounded charges', () => {
+  const row = { total_minutes: 1, project_rate: 5000, user_rate: 1000 };
+  const project = projectTotals([row, row]);
+  assert.equal(project.people[0].expense, 17);
+  assert.equal(project.people[0].profit, 66);
+  assert.equal(project.expense, 34);
+  assert.equal(project.profit, 132);
+});
+
 test('daily reports count sparse entries once and round after adding minutes', () => {
   const rows = {
     '2026-01-31': { 1: '25', 2: 15 },

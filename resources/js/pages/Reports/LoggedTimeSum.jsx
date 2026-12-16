@@ -10,7 +10,7 @@ import classes from './Reports.module.css';
 
 const title = 'Logged time sum';
 
-function Project({ project }) {
+function Project({ project, billable }) {
   const format = value => amount(value, project.currency);
   return (
     <section className={classes.project}>
@@ -50,7 +50,9 @@ function Project({ project }) {
                 <Person name={row.user_name} />
               </Table.Th>
               <Table.Td data-label='Logged time'>{hours(row.total_minutes)}</Table.Td>
-              <Table.Td data-label='Project rate'>{format(row.project_rate)}</Table.Td>
+              <Table.Td data-label='Project rate'>
+                {billable ? format(row.project_rate) : '—'}
+              </Table.Td>
               <Table.Td data-label='User rate'>{format(row.user_rate)}</Table.Td>
               <Table.Td data-label='Expense'>{format(row.expense)}</Table.Td>
               <Table.Td
@@ -69,8 +71,11 @@ function Project({ project }) {
 }
 
 export default function LoggedTimeSum() {
-  const { projects } = usePage().props;
-  const groups = groupBy(projects.map(projectTotals), 'currency');
+  const { projects, filters } = usePage().props;
+  const groups = groupBy(
+    projects.map(rows => projectTotals(rows, filters.billable)),
+    'currency'
+  );
   return (
     <Report
       title={title}
@@ -107,6 +112,7 @@ export default function LoggedTimeSum() {
               <Project
                 key={project.project_id}
                 project={project}
+                billable={filters.billable}
               />
             ))}
           </Card>

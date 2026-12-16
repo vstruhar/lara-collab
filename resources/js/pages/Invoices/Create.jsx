@@ -22,7 +22,7 @@ import { IconArrowLeft, IconCheck, IconFileInvoice, IconReceipt } from '@tabler/
 import axios from 'axios';
 import { useEffect, useRef, useState } from 'react';
 import BillableTasks from './BillableTasks';
-import { initialSelection, invoiceTotals } from './invoiceDraft';
+import { initialSelection, invoiceFormData, invoiceTotals } from './invoiceDraft';
 import classes from './css/Create.module.css';
 
 const billingOptions = [
@@ -30,23 +30,19 @@ const billingOptions = [
   { label: 'Fixed amount', value: 'fixed_amount' },
 ];
 
-function InvoiceCreate() {
-  const { projects, clientCompanies, nextNumber, taxBasisPoints, dueDate } = usePage().props;
-  const [projectTasks, setProjectTasks] = useState([]);
-  const [status, setStatus] = useState('idle');
+export function InvoiceForm() {
+  const { props } = usePage();
+  const { projects, clientCompanies, invoice, taxBasisPoints, dueDate } = props;
+  const [projectTasks, setProjectTasks] = useState(props.projectTasks ?? []);
+  const [status, setStatus] = useState(projectTasks.length ? 'ready' : 'idle');
   const request = useRef(null);
   useEffect(() => () => request.current?.abort(), []);
 
-  const [form, submit, updateValue] = useForm('post', route('invoices.store'), {
-    number: nextNumber,
-    client_company_id: '',
-    projects: [],
-    tasks: [],
-    type: 'default',
-    hourly_rate: '',
-    fixed_amount: '',
-    note: '',
-  });
+  const [form, submit, updateValue] = useForm(
+    invoice ? 'put' : 'post',
+    invoice ? route('invoices.update', invoice.id) : route('invoices.store'),
+    invoiceFormData(props)
+  );
   const { data, errors } = form;
   const client = clientCompanies.find(company => String(company.id) === data.client_company_id);
   const currency = client?.currency;
@@ -97,9 +93,12 @@ function InvoiceCreate() {
     request.current = controller;
     setStatus('loading');
     try {
-      const response = await axios.get(route('invoices.tasks', { projectIds: ids }), {
-        signal: controller.signal,
-      });
+      const response = await axios.get(
+        route('invoices.tasks', { projectIds: ids, invoiceId: invoice?.id }),
+        {
+          signal: controller.signal,
+        }
+      );
       if (controller.signal.aborted) return;
       const loaded = response.data.projectTasks;
       const tasks = initialSelection(loaded, retained, data.tasks);
@@ -121,7 +120,7 @@ function InvoiceCreate() {
         justify='space-between'
         mb={20}
       >
-        <Title>Create invoice</Title>
+        <Title>{invoice ? 'Edit invoice' : 'Create invoice'}</Title>
         <Button
           component={Link}
           href={route('invoices.index')}
@@ -246,7 +245,7 @@ function InvoiceCreate() {
               <dl className={classes.breakdown}>
                 <div>
                   <dt>Payment due</dt>
-                  <dd>{date(dueDate)}</dd>
+                  <dd>{dueDate ? date(dueDate) : '—'}</dd>
                 </div>
                 <div>
                   <dt>Selected tasks</dt>
@@ -265,6 +264,12 @@ function InvoiceCreate() {
                 className={classes.breakdown}
                 aria-live='polite'
               >
+                {totals.adjustment !== 0 && (
+                  <div>
+                    <dt>Hourly rounding adjustment</dt>
+                    <dd>{format(totals.adjustment)}</dd>
+                  </div>
+                )}
                 <div>
                   <dt>Subtotal</dt>
                   <dd>{format(totals.subtotal)}</dd>
@@ -294,7 +299,7 @@ function InvoiceCreate() {
                   c='dimmed'
                   role='status'
                 >
-                  Select at least one billable task to create the invoice.
+                  Select at least one billable task to save the invoice.
                 </Text>
               )}
               <Button
@@ -310,7 +315,7 @@ function InvoiceCreate() {
                   />
                 }
               >
-                Create invoice
+                {invoice ? 'Update invoice' : 'Create invoice'}
               </Button>
             </FormSection>
           </Card>
@@ -319,5 +324,5 @@ function InvoiceCreate() {
     </form>
   );
 }
-InvoiceCreate.layout = page => <Layout title='Create invoice'>{page}</Layout>;
-export default InvoiceCreate;
+InvoiceForm.layout = page => <Layout title='Create invoice'>{page}</Layout>;
+export default InvoiceForm;

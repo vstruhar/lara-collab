@@ -10,6 +10,7 @@ use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -139,6 +140,38 @@ it('creates a task', function () {
 
     expect(Task::where('name', 'Write copy')->first())->not->toBeNull();
     Event::assertDispatched(TaskCreated::class);
+});
+
+it('shows fixed prices in the same client currency as invoices and reports', function () {
+    $eur = DB::table('currencies')->insertGetId(['code' => 'EUR', 'name' => 'Euro', 'symbol' => '€', 'decimals' => 2]);
+    $this->project->clientCompany->update(['currency_id' => $eur]);
+    $this->get(route('projects.tasks', $this->project))
+        ->assertInertia(fn (Assert $page) => $page->where('currency.symbol', '€'));
+});
+
+it('preserves cents when creating a fixed price task', function () {
+    Event::fake([TaskCreated::class]);
+    $this->post(route('projects.tasks.store', $this->project), [
+        'name' => 'Copy',
+        'group_id' => $this->group->id,
+        'pricing_type' => 'fixed',
+        'fixed_price' => '19.99',
+        'hidden_from_clients' => false,
+        'billable' => true,
+        'description' => null,
+        'assigned_to_user_id' => null,
+        'due_on' => null,
+        'estimation' => null,
+    ])->assertRedirect(route('projects.tasks', $this->project));
+    expect(Task::where('name', 'Copy')->firstOrFail()->fixed_price)->toBe(1999);
+});
+
+it('includes the project rate when calculating the price of an hourly task on the board', function () {
+    $this->project->update(['rate' => 1001]);
+    $this->task->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 30]);
+
+    $this->get(route('projects.tasks', $this->project))
+        ->assertInertia(fn (Assert $page) => $page->where("groupedTasks.{$this->group->id}.0.price", 501));
 });
 
 it('strips unsafe html from a task description', function () {

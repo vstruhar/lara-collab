@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
@@ -24,6 +25,7 @@ beforeEach(function () {
     ] = createProjectWithTask();
 
     $this->company->update(['currency_id' => OwnerCompany::first()->currency_id]);
+    $this->task->update(['completed_at' => now()]);
     $this->task->timeLogs()->create([
         'user_id' => $this->admin->id,
         'minutes' => 60,
@@ -57,6 +59,24 @@ it('lists invoices and opens the create form', function () {
             ->where('taxBasisPoints', 825)
             ->where('dueDate', today()->addWeeks(2)->toDateString())
             ->where('nextNumber', today()->year.'0001'));
+});
+
+it('continues the yearly invoice sequence across archived invoices and custom numbers', function () {
+    $year = today()->year;
+    foreach ([$year.'0002', $year.'0008', 'INV-020'] as $number) {
+        $invoice = Invoice::create([
+            'client_company_id' => $this->company->id,
+            'created_by_user_id' => $this->admin->id,
+            'number' => $number,
+            'type' => 'fixed_amount',
+            'amount' => 10000,
+            'status' => 'sent',
+        ]);
+        if ($number === $year.'0008') {
+            $invoice->archive();
+        }
+    }
+    expect(Invoice::getNextNumber())->toBe($year.'0009');
 });
 
 it('filters invoices by status and sorts the matches by company name', function () {
@@ -97,6 +117,133 @@ it('creates an invoice and stores its pdf', function () {
         ->and($this->task->fresh()->invoice_id)->toBe($invoice->id);
 
     Storage::disk('invoices')->assertExists($invoice->filename);
+});
+
+it('matches combined hours, fixed charges and fractional tax on the invoice and PDF', function () {
+    Storage::fake('invoices');
+    OwnerCompany::first()->update(['tax' => 825]);
+    $this->task->timeLogs()->update(['minutes' => 20]);
+    $second = $this->task->replicate();
+    $second->fill(['name' => 'Contact', 'number' => 2])->save();
+    $second->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 20]);
+    $fixed = $this->task->replicate();
+    $fixed->fill(['name' => 'Design', 'number' => 3, 'pricing_type' => 'fixed', 'fixed_price' => 15000])->save();
+
+    View::composer('invoices::templates.default', function ($view) use (&$pdf) {
+        $pdf = $view->getData()['invoice'];
+    });
+    $payload = invoicePayload('20260001');
+    $payload['tasks'] = [$this->task->id, $second->id, $fixed->id];
+    $payload['hourly_rate'] = 9500;
+    $this->post(route('invoices.store'), $payload)->assertRedirect(route('invoices.index'));
+    $invoice = Invoice::sole();
+    expect($invoice->amount)->toBe(21365)
+        ->and($invoice->amount_with_tax)->toBe(23128)
+        ->and(round($pdf->items->sum('sub_total_price'), 2))->toBe(213.65)
+        ->and(round($pdf->total_taxes, 2))->toBe(17.63)
+        ->and($pdf->total_amount)->toBe(231.28);
+
+    $this->get(route('invoices.edit', $invoice))->assertInertia(fn (Assert $page) => $page
+        ->where('taxBasisPoints', 825)
+        ->has('projectTasks.0.tasks', 3)
+        ->where('dueDate', today()->addWeeks(2)->toDateString())->has('invoice.tasks', 3));
+
+    $this->travel(2)->days();
+    $payload['tasks'] = [$this->task->id, $second->id];
+    $payload['hourly_rate'] = 1001;
+    $this->put(route('invoices.update', $invoice), $payload)->assertRedirect(route('invoices.index'));
+    expect($invoice->refresh()->amount)->toBe(671)
+        ->and($invoice->amount_with_tax)->toBe(726)
+        ->and($pdf->total_amount)->toBe(7.26)
+        ->and($invoice->due_date)->toBe(today()->addDays(12)->toDateString())
+        ->and($fixed->fresh()->invoice_id)->toBeNull();
+});
+
+it('rounds invoice charges to whole cents on create and update', function () {
+    Storage::fake('invoices');
+    $payload = invoicePayload('20260001');
+    $this->task->timeLogs()->update(['minutes' => 11]);
+    $payload['hourly_rate'] = 9500;
+    $this->post(route('invoices.store'), $payload)->assertRedirect(route('invoices.index'));
+    $invoice = Invoice::sole();
+    expect($invoice->amount)->toBe(1710);
+
+    $this->task->timeLogs()->update(['minutes' => 30]);
+    $payload['hourly_rate'] = 1001;
+    $this->put(route('invoices.update', $invoice), $payload)->assertRedirect(route('invoices.index'));
+    expect($invoice->refresh()->amount)->toBe(501);
+});
+
+it('accepts a fixed invoice without optional fields and preserves a custom invoice number', function () {
+    Storage::fake('invoices');
+    $payload = invoicePayload('INV-001');
+    unset($payload['hourly_rate'], $payload['note']);
+    $payload['type'] = 'fixed_amount';
+    $payload['fixed_amount'] = 2599;
+    View::composer('invoices::templates.default', function ($view) use (&$pdf) {
+        $pdf = $view->getData()['invoice'];
+    });
+    $this->post(route('invoices.store'), $payload)->assertRedirect(route('invoices.index'));
+    expect(Invoice::sole()->amount)->toBe(2599)
+        ->and($pdf->getSerialNumber())->toBe('INV-001')
+        ->and($pdf->total_amount)->toBe(25.99);
+});
+
+it('prevents billing the same task twice or billing it to a different client', function () {
+    Storage::fake('invoices');
+    $other = createProjectWithTask();
+    $other['company']->update(['currency_id' => $this->company->currency_id]);
+    $payload = invoicePayload('20260001');
+    $this->postJson(route('invoices.store'), ['client_company_id' => $other['company']->id] + $payload)
+        ->assertUnprocessable()->assertJsonValidationErrors('projects');
+    $this->post(route('invoices.store'), $payload)->assertRedirect(route('invoices.index'));
+    $invoice = Invoice::sole();
+    $this->postJson(route('invoices.store'), invoicePayload('20260002'))
+        ->assertUnprocessable()->assertJsonValidationErrors('tasks');
+    expect($this->task->fresh()->invoice_id)->toBe($invoice->id);
+});
+
+it('excludes unfinished and non-billable work from invoice writes', function (array $changes) {
+    Storage::fake('invoices');
+    $this->task->update($changes);
+    $this->postJson(route('invoices.store'), invoicePayload('20260001'))
+        ->assertUnprocessable()->assertJsonValidationErrors('tasks');
+    expect(Invoice::count())->toBe(0);
+})->with([['changes' => ['billable' => false]], ['changes' => ['completed_at' => null]]]);
+
+it('does not store an invoice or claim its tasks if the taxed total exceeds the column limit', function () {
+    Storage::fake('invoices');
+    OwnerCompany::first()->update(['tax' => 825]);
+    $this->postJson(route('invoices.store'), [
+        'type' => 'fixed_amount',
+        'fixed_amount' => 4_000_000_000,
+    ] + invoicePayload('20260001'))->assertUnprocessable()->assertJsonValidationErrors('fixed_amount');
+    expect($this->task->fresh()->invoice_id)->toBeNull()
+        ->and(Invoice::count())->toBe(0);
+});
+
+it('moves an invoice to the selected client and rejects tasks from other invoices on edit', function () {
+    Storage::fake('invoices');
+    $this->post(route('invoices.store'), invoicePayload('20260001'))->assertRedirect(route('invoices.index'));
+    $first = Invoice::sole();
+    $other = createProjectWithTask();
+    $other['company']->update(['currency_id' => $this->company->currency_id]);
+    $other['task']->update(['completed_at' => now(), 'pricing_type' => 'fixed', 'fixed_price' => 2900]);
+    $payload = [
+        'client_company_id' => $other['company']->id,
+        'projects' => [$other['project']->id],
+        'tasks' => [$other['task']->id],
+    ] + invoicePayload('20260001');
+    $this->put(route('invoices.update', $first), $payload)->assertRedirect(route('invoices.index'));
+    expect($first->refresh()->client_company_id)->toBe($other['company']->id)
+        ->and($first->amount)->toBe(2900)
+        ->and($this->task->fresh()->invoice_id)->toBeNull();
+
+    $this->post(route('invoices.store'), invoicePayload('20260002'))->assertRedirect(route('invoices.index'));
+    $this->putJson(route('invoices.update', $first), invoicePayload('20260001'))
+        ->assertUnprocessable()->assertJsonValidationErrors('tasks');
+    expect($other['task']->fresh()->invoice_id)->toBe($first->id)
+        ->and($this->task->fresh()->invoice_id)->not->toBe($first->id);
 });
 
 it('updates an invoice, changes its status, and serves the pdf', function () {

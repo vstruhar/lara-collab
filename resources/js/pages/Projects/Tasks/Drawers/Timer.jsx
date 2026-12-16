@@ -2,8 +2,9 @@ import FormLink from '@/components/FormLink';
 import useTasksStore from '@/hooks/store/useTasksStore';
 import useTimer from '@/hooks/useTimer';
 import { dateTime } from '@/utils/datetime';
-import { humanReadableTime, isTimeValueValid } from '@/utils/timer';
+import { humanReadableTime, isTimerRunning, isTimeValueValid } from '@/utils/timer';
 import { usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import {
   ActionIcon,
   Box,
@@ -29,8 +30,18 @@ export default function Timer({ task, ...props }) {
     auth: { user },
   } = usePage().props;
   const totalMinutes = task.time_logs.reduce((sum, log) => sum + log.minutes, 0);
-  const { timerValue, setTimerValue, isTimerRunning, runningTimer } = useTimer(task);
+  const { timerValue, setTimerValue, runningTimer } = useTimer(task, user.id);
   const { saveTimeLog, deleteTimerLog, startTimer, stopTimer } = useTasksStore();
+  const [saving, setSaving] = useState(false);
+
+  async function logTime() {
+    setSaving(true);
+    try {
+      if (await saveTimeLog(task, timerValue)) setTimerValue('');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <Box
@@ -68,6 +79,7 @@ export default function Timer({ task, ...props }) {
             ) : (
               <ActionIcon
                 aria-label='Start timer'
+                disabled={saving}
                 size={30}
                 radius='xl'
                 variant='filled'
@@ -87,7 +99,7 @@ export default function Timer({ task, ...props }) {
                 aria-label='Time to log'
                 size='sm'
                 placeholder='0:00'
-                readOnly={runningTimer !== undefined}
+                readOnly={saving || !!runningTimer}
                 className={`
                   ${classes.input}
                   ${runningTimer ? classes.blink : null}
@@ -107,8 +119,9 @@ export default function Timer({ task, ...props }) {
               radius='xl'
               variant='light'
               aria-label='Log time'
-              onClick={() => saveTimeLog(task, timerValue)}
-              disabled={!isTimeValueValid(timerValue) || runningTimer}
+              onClick={logTime}
+              loading={saving}
+              disabled={!isTimeValueValid(timerValue) || !!runningTimer}
             >
               <IconPlus
                 style={{ width: rem(16), height: rem(16) }}

@@ -38,11 +38,7 @@ class DashboardController extends Controller
                 ->with([
                     'clientCompany:id,name',
                 ])
-                ->withCount([
-                    'tasks AS all_tasks_count' => fn ($query) => $query->visibleTo($user),
-                    'tasks AS completed_tasks_count' => fn ($query) => $query->visibleTo($user)->whereNotNull('completed_at'),
-                    'tasks AS overdue_tasks_count' => fn ($query) => $query->visibleTo($user)->whereNull('completed_at')->whereDate('due_on', '<', now()),
-                ])
+                ->withTaskCountsFor($user)
                 ->withExists('favoritedByAuthUser AS favorite')
                 ->orderBy('favorite', 'desc')
                 ->orderBy('name', 'asc')

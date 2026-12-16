@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createServer } from 'vite';
 import axios from 'axios';
+import { convertToMinutes, isTimeValueValid, runningTimerFor } from '../../resources/js/utils/timer.js';
 
 const server = await createServer({
   configFile: false,
@@ -14,6 +15,46 @@ const { default: store } = await server.ssrLoadModule('/resources/js/hooks/store
 const tasks = store.getState();
 globalThis.route = () => '/tasks/1';
 globalThis.alert = assert.fail;
+
+test('manual time inputs produce positive, whole minutes', () => {
+  for (const [value, minutes] of [['1.33', 80], ['0,01', 1], ['2.5', 150], ['1:20', 80], ['3', 180]]) {
+    assert.equal(isTimeValueValid(value), true);
+    assert.equal(convertToMinutes(value), minutes);
+  }
+  for (const invalid of ['0:00', '0.00', '1:60', '1.', '1.234']) {
+    assert.equal(isTimeValueValid(invalid), false);
+  }
+});
+
+test('timer controls only operate on the current user’s timer', () => {
+  const other = { user_id: 1, timer_start: 100, minutes: null };
+  const mine = { user_id: 2, timer_start: 200, minutes: null };
+  assert.equal(runningTimerFor([other, mine], 2), mine);
+  assert.equal(runningTimerFor([other, { ...mine, minutes: 0 }], 2), undefined);
+});
+
+test('a stopped timer replaces the running log once on other boards', () => {
+  const log = { id: 5, task_id: 1, timer_start: 100, minutes: null };
+  tasks.setTasks({ 2: [{ id: 1, group_id: 2, time_logs: [log] }] });
+  const stopped = { ...log, timer_stop: 400, minutes: 5 };
+  tasks.addTimeLogLocally(stopped);
+  tasks.addTimeLogLocally(stopped);
+  assert.deepEqual(tasks.findTask(1).time_logs, [stopped]);
+});
+
+test('a time entry follows a moved task even when a live update arrives before the response', async t => {
+  const task = { id: 1, group_id: 2, time_logs: [] };
+  const next = { id: 2, group_id: 2, time_logs: [] };
+  const timeLog = { id: 3, task_id: 1, minutes: 30 };
+  tasks.setTasks({ 2: [task, next], 3: [] });
+  t.mock.method(axios, 'post', async () => ({ data: { timeLog } }));
+  const saving = tasks.saveTimeLog(task, '0.5');
+  tasks.moveTaskLocally(2, 3, [1], 1);
+  tasks.addTimeLogLocally(timeLog);
+  await saving;
+  assert.deepEqual(tasks.findTask(1).time_logs, [timeLog]);
+  assert.deepEqual(tasks.findTask(2).time_logs, []);
+});
 
 test('an emoji comment clears its draft only after a successful save', async t => {
   const task = { id: 1, project_id: 2 };

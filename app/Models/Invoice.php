@@ -6,7 +6,6 @@ use App\Enums\Invoice as InvoiceEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Str;
 use Lacodix\LaravelModelFilter\Traits\IsSearchable;
 use Lacodix\LaravelModelFilter\Traits\IsSortable;
 use LaravelArchivable\Archivable;
@@ -14,6 +13,8 @@ use LaravelArchivable\Archivable;
 class Invoice extends Model
 {
     use Archivable, IsSearchable, IsSortable;
+
+    public const MAX_AMOUNT = 4_294_967_295; // Unsigned integer cents.
 
     const UPDATED_AT = null;
 
@@ -71,15 +72,13 @@ class Invoice extends Model
 
     public static function getNextNumber(): string
     {
-        $number = 0;
-        $last = self::latest()->first();
+        $year = today()->year;
+        $last = self::withArchived()
+            ->where('number', 'like', $year.'____%')
+            ->pluck('number')
+            ->filter(fn (string $number) => ctype_digit($number))
+            ->max(fn (string $number) => (int) substr($number, 4));
 
-        if ($last?->created_at->isCurrentYear()) {
-            $number = (int) Str::substr($last->number, 4);
-        }
-
-        return (string) Str::of(++$number)
-            ->padLeft(4, '0')
-            ->prepend(today()->year);
+        return $year.str_pad((string) ($last + 1), 4, '0', STR_PAD_LEFT);
     }
 }

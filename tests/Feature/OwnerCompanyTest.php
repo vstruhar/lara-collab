@@ -14,6 +14,16 @@ beforeEach(function () {
     $this->actingAs($this->admin);
 });
 
+it('keeps the current tax rate if omitted and rejects invalid tax values', function () {
+    $this->company->update(['tax' => 825]);
+    $this->put(route('settings.company.update'), ['name' => 'Northwind'])->assertRedirect();
+    expect($this->company->fresh()->tax)->toBe(825);
+    foreach (['abc', '-1', '500'] as $tax) {
+        $this->putJson(route('settings.company.update'), ['name' => 'Northwind', 'tax' => $tax])
+            ->assertUnprocessable()->assertJsonValidationErrors('tax');
+    }
+});
+
 it('shows and updates the owner company', function () {
     $this->get(route('settings.company.edit'))
         ->assertOk()

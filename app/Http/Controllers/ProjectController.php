@@ -32,11 +32,7 @@ class ProjectController extends Controller
                         'clientCompany.clients:id,name,avatar',
                         'users:id,name,avatar',
                     ])
-                    ->withCount([
-                        'tasks AS all_tasks_count',
-                        'tasks AS completed_tasks_count' => fn ($query) => $query->whereNotNull('completed_at'),
-                        'tasks AS overdue_tasks_count' => fn ($query) => $query->whereNull('completed_at')->whereDate('due_on', '<', now()),
-                    ])
+                    ->withTaskCountsFor($request->user())
                     ->withExists('favoritedByAuthUser AS favorite')
                     ->orderBy('favorite', 'desc')
                     ->orderBy('name', 'asc')
@@ -60,7 +56,7 @@ class ProjectController extends Controller
     {
         $data = $request->validated();
 
-        $data['rate'] *= 100;
+        $data['rate'] = (int) round(($data['rate'] ?? 0) * 100);
 
         $project = Project::create($data);
 
@@ -99,7 +95,9 @@ class ProjectController extends Controller
     {
         $data = $request->validated();
 
-        $data['rate'] *= 100;
+        if (array_key_exists('rate', $data)) {
+            $data['rate'] = (int) round($data['rate'] * 100);
+        }
 
         $project->update($data);
 

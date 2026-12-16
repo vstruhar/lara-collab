@@ -23,7 +23,7 @@ class StoreTimeLogRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'minutes' => ['required', 'integer'],
+            'minutes' => ['required', 'integer', 'between:1,65535'],
         ];
     }
 }

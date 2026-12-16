@@ -386,12 +386,12 @@
                     </td>
                 </tr>
             @endif
-            @if ($invoice->tax_rate)
+            @if ($invoice->getCustomData()['tax_rate'])
                 <tr>
                     <td colspan="{{ $invoice->table_columns - 2 }}" class="border-0"></td>
                     <td class="text-right pl-0">Tax rate</td>
                     <td class="text-right pr-0">
-                        {{ $invoice->tax_rate }}%
+                        {{ $invoice->getCustomData()['tax_rate'] }}%
                     </td>
                 </tr>
             @endif

@@ -170,11 +170,12 @@ const createTaskWebSocketUpdatesSlice = (set, get) => ({
 
       const existing = groupTasks[index].time_logs ?? [];
 
-      if (existing.some((item) => sameId(item.id, timeLog.id))) {
-        return;
+      const logIndex = existing.findIndex((item) => sameId(item.id, timeLog.id));
+      if (logIndex === -1) {
+        groupTasks[index].time_logs = [...existing, timeLog];
+      } else if (existing[logIndex].minutes == null && timeLog.minutes != null) {
+        existing[logIndex] = timeLog;
       }
-
-      groupTasks[index].time_logs = [...existing, timeLog];
     }));
   },
   removeTimeLogLocally: (taskId, timeLogId) => {

@@ -1,43 +1,21 @@
-import { humanReadableTime } from "@/utils/timer";
-import { useInterval } from "@mantine/hooks";
-import dayjs from "dayjs";
-import { useEffect, useState } from "react";
+import { humanReadableTime, runningTimerFor } from '@/utils/timer';
+import dayjs from 'dayjs';
+import { useEffect, useState } from 'react';
 
-export default function useTimer(task) {
-  const [timerValue, setTimerValue] = useState("");
-
-  const isTimerRunning = (timeLog) => {
-    return timeLog.minutes === null && timeLog.timer_start !== null;
-  };
-
-  const [runningTimer, setRunningTimer] = useState(task.time_logs.find((timeLog) => isTimerRunning(timeLog)));
-
-  const timerTick = () => {
-    if(runningTimer) {
-      const minutes = Math.round(
-        (dayjs().unix() - runningTimer.timer_start) / 60,
-      );
-      setTimerValue(humanReadableTime(minutes));
-    }
-  };
-
-  const timerInterval = useInterval(timerTick, 1000);
+export default function useTimer(task, userId) {
+  const [draft, setTimerValue] = useState('');
+  const [now, setNow] = useState(() => dayjs().unix());
+  const runningTimer = runningTimerFor(task.time_logs, userId);
+  const start = runningTimer?.timer_start;
 
   useEffect(() => {
-    const timer = task.time_logs.find((timeLog) =>
-      isTimerRunning(timeLog),
-    );
-    setRunningTimer(timer);
+    if (start == null) return;
+    const interval = setInterval(() => setNow(dayjs().unix()), 1000);
+    return () => clearInterval(interval);
+  }, [start]);
 
-    if (timer) {
-      timerTick();
-      timerInterval.start();
-    } else {
-      setTimerValue("");
-      timerInterval.stop();
-    }
-    return timerInterval.stop;
-  }, [task.time_logs, runningTimer]);
-
-  return { timerValue, setTimerValue, isTimerRunning, runningTimer };
+  const timerValue = runningTimer
+    ? humanReadableTime(Math.max(0, Math.round((now - start) / 60)))
+    : draft;
+  return { timerValue, setTimerValue, runningTimer };
 }

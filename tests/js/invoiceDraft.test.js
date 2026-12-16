@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initialSelection, invoiceTotals } from '../../resources/js/pages/Invoices/invoiceDraft.js';
+import {
+  initialSelection,
+  invoiceFormData,
+  invoiceTotals,
+} from '../../resources/js/pages/Invoices/invoiceDraft.js';
 
 const hourly = { id: 1, pricing_type: 'hourly', total_minutes: '20' };
 const fixed = { id: 2, pricing_type: 'fixed', price: 15000 };
@@ -19,6 +23,7 @@ test('by-task pricing rounds combined hours and uses fractional company tax', ()
   const data = { type: 'default', hourly_rate: 9500 };
   assert.deepEqual(invoiceTotals(data, [hourly, hourly, fixed, unlogged], 825), {
     minutes: 40,
+    adjustment: 95,
     subtotal: 21365,
     tax: 1763,
     total: 23128,
@@ -29,8 +34,43 @@ test('fixed invoices charge the amount once regardless of tasks', () => {
   const data = { type: 'fixed_amount', fixed_amount: 9999, hourly_rate: 9500 };
   assert.deepEqual(invoiceTotals(data, [hourly, fixed], 0), {
     minutes: 20,
+    adjustment: 0,
     subtotal: 9999,
     tax: 0,
     total: 9999,
   });
+});
+
+test('editing retains the billed tasks and rate without selecting newly available work', () => {
+  const original = { tasks: [hourly, fixed] };
+  const data = invoiceFormData({
+    invoice: { client_company_id: 3, type: 'default', tasks: [hourly], hourly_rate: 9500 },
+    selectedProjects: [2],
+  });
+  assert.deepEqual(data.projects, ['2']);
+  assert.equal(data.client_company_id, '3');
+  assert.equal(data.hourly_rate, 9500);
+  assert.deepEqual(initialSelection([original], [original], data.tasks), [hourly.id]);
+});
+
+test('a negative adjustment reconciles individual charges with combined time', () => {
+  const minute = { ...hourly, total_minutes: 1 };
+  const totals = invoiceTotals({ type: 'default', hourly_rate: 9500 }, [minute, minute], 0);
+  assert.equal(totals.adjustment, -95);
+  assert.equal(totals.subtotal, 285);
+});
+
+test('hourly work rounds to the nearest cent without losing whole cents', () => {
+  for (const [minutes, rate, expected] of [
+    [11, 9500, 1710],
+    [30, 1001, 501],
+    [1, 9999, 200],
+  ]) {
+    const totals = invoiceTotals(
+      { type: 'default', hourly_rate: rate },
+      [{ ...hourly, total_minutes: minutes }],
+      0
+    );
+    assert.equal(totals.subtotal, expected);
+  }
 });
