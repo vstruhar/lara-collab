@@ -136,7 +136,6 @@ Add this cron entry with the actual project path so Laravel can clear expired pa
 ## Roadmap
 
 - Allow permission overrides for individual users.
-- Add emoji support to the rich text editor.
 - Migrate the frontend to TypeScript.
 
 ## Contributing

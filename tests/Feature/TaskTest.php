@@ -152,6 +152,17 @@ it('strips unsafe html from a task description', function () {
         ->and($description)->not->toContain('<img');
 });
 
+it('preserves emoji in a formatted task description when reopened', function () {
+    $description = '<p><strong>Ready 🚀</strong> 👩🏽‍💻</p>';
+
+    $this->putJson(route('projects.tasks.update', [$this->project, $this->task]), [
+        'description' => $description,
+    ])->assertOk()->assertJsonPath('value', $description);
+
+    $this->get(route('projects.tasks.open', [$this->project, $this->task]))
+        ->assertInertia(fn (Assert $page) => $page->where('openedTask.description', $description));
+});
+
 it('updates a task', function () {
     Event::fake([TaskUpdated::class]);
 

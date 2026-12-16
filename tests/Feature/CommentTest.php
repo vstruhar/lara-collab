@@ -76,6 +76,18 @@ it('strips unsafe html from a comment and keeps editor formatting', function () 
         ->and($formatted)->toContain('@Ada');
 });
 
+it('stores and lists a comment containing only one emoji', function () {
+    $content = '<p>👍</p>';
+
+    $this->postJson(route('projects.tasks.comments.store', [$this->project, $this->task]), [
+        'content' => $content,
+    ])->assertOk()->assertJsonPath('comment.content', $content);
+
+    $this->getJson(route('projects.tasks.comments', [$this->project, $this->task]))
+        ->assertOk()
+        ->assertJsonFragment(['content' => $content]);
+});
+
 it('rejects a comment that is empty after html is removed', function () {
     $this->postJson(route('projects.tasks.comments.store', [$this->project, $this->task]), [
         'content' => 'Hi<img src=x onerror="alert(1)">',

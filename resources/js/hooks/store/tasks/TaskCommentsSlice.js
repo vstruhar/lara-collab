@@ -21,14 +21,14 @@ const createTaskCommentsSlice = set => ({
       alert('Failed to load comments');
     }
   },
-  saveComment: async (task, comment, onFinish) => {
+  saveComment: async (task, comment, onSuccess) => {
     try {
       const { data } = await axios.post(
         route('projects.tasks.comments.store', [task.project_id, task.id]),
         { content: comment },
         { progress: true }
       );
-      onFinish();
+      onSuccess();
 
       return set(
         produce(state => {
@@ -36,7 +36,6 @@ const createTaskCommentsSlice = set => ({
         })
       );
     } catch (e) {
-      onFinish();
       console.error(e);
       alert('Failed to save comment');
     }

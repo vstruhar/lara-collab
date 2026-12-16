@@ -59,7 +59,12 @@ export default function Comments({ task }) {
           variant='filled'
           mt='md'
           disabled={comment.length <= 7}
-          onClick={() => saveComment(task, comment, () => editorRef.current.setContent(''))}
+          onClick={() =>
+            saveComment(task, comment, () => {
+              setComment('');
+              editorRef.current?.setContent('');
+            })
+          }
         >
           Add comment
         </Button>

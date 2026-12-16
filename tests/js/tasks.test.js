@@ -15,6 +15,25 @@ const tasks = store.getState();
 globalThis.route = () => '/tasks/1';
 globalThis.alert = assert.fail;
 
+test('an emoji comment clears its draft only after a successful save', async t => {
+  const task = { id: 1, project_id: 2 };
+  const content = '<p>👍</p>';
+  const clearDraft = t.mock.fn();
+  const post = t.mock.method(axios, 'post', async () => ({ data: { comment: { content } } }));
+  post.mock.mockImplementationOnce(async () => {
+    throw new Error('Offline');
+  });
+  t.mock.method(console, 'error', () => {});
+  t.mock.method(globalThis, 'alert', () => {});
+
+  await tasks.saveComment(task, content, clearDraft);
+  assert.equal(clearDraft.mock.callCount(), 0);
+
+  await tasks.saveComment(task, content, clearDraft);
+  assert.equal(clearDraft.mock.callCount(), 1);
+  assert.equal(store.getState().comments[0].content, content);
+});
+
 test('clearing priority removes the indicator from the list', async t => {
   const task = { id: 1, group_id: 2, priority_id: 3, priority: { id: 3 } };
   tasks.setTasks({ 2: [task] });

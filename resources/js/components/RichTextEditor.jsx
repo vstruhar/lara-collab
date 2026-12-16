@@ -6,6 +6,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { forwardRef, useImperativeHandle, useRef } from 'react';
+import EmojiControl from './RichTextEditor/EmojiControl';
 import suggestion from './RichTextEditor/Mention/suggestion.js';
 import classes from './css/RichTextEditor.module.css';
 
@@ -23,16 +24,15 @@ const RichTextEditor = forwardRef(function RichTextEditor(
   },
   ref
 ) {
-  const onFocusRef = useRef(onFocus);
-  const onBlurRef = useRef(onBlur);
-  onFocusRef.current = onFocus;
-  onBlurRef.current = onBlur;
+  const pickerRef = useRef(null);
+
+  // The picker lives in a portal. Moving focus to its search field should not save the draft.
+  const isInternalFocusChange = ({ currentTarget, relatedTarget }) =>
+    currentTarget.contains(relatedTarget) || pickerRef.current?.contains(relatedTarget);
 
   const editor = useEditor({
     editable: !readOnly,
     shouldRerenderOnTransaction: true,
-    onFocus: () => onFocusRef.current?.(),
-    onBlur: () => onBlurRef.current?.(),
     extensions: [
       StarterKit.configure({ link: false }),
       Link,
@@ -63,6 +63,12 @@ const RichTextEditor = forwardRef(function RichTextEditor(
     <Editor
       editor={editor}
       {...props}
+      onFocus={event => {
+        if (!readOnly && !isInternalFocusChange(event)) onFocus?.();
+      }}
+      onBlur={event => {
+        if (!readOnly && !isInternalFocusChange(event)) onBlur?.();
+      }}
       className={fill ? classes.fill : props.className}
     >
       <Editor.Toolbar
@@ -85,6 +91,7 @@ const RichTextEditor = forwardRef(function RichTextEditor(
         <Editor.ControlsGroup>
           <Editor.Link />
           <Editor.Unlink />
+          {!readOnly && <EmojiControl pickerRef={pickerRef} />}
         </Editor.ControlsGroup>
 
         <Editor.ControlsGroup>

@@ -1,3 +1,20 @@
+.emojiDropdown {
+    height: min(380px, calc(100dvh - 24px));
+    overflow: hidden;
+}
+
+.emojiDropdown [data-epr-part='root'] {
+    --epr-bg-color: var(--surface);
+    --epr-category-label-bg-color: var(--surface);
+    --epr-search-input-bg-color: var(--subtle);
+    --epr-search-input-bg-color-active: var(--surface);
+    --epr-picker-border-color: transparent;
+    --epr-text-color: var(--secondary);
+    --epr-highlight-color: var(--accent);
+    --epr-hover-bg-color: var(--subtle);
+    --epr-focus-bg-color: var(--accent-soft);
+}
+
 .content div {
     min-height: var(--rich-text-editor-height);
     font-size: rem(14);
