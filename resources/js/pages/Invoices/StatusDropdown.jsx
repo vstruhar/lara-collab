@@ -1,56 +1,73 @@
-import { router } from "@inertiajs/react";
-import { Menu, Pill, rem } from "@mantine/core";
-import { IconCheck, IconMail, IconPlus } from "@tabler/icons-react";
+import { router } from '@inertiajs/react';
+import { Menu, UnstyledButton } from '@mantine/core';
+import { IconCheck, IconChevronDown } from '@tabler/icons-react';
+import classes from './css/Index.module.css';
 
-export default function StatusDropdown({ invoiceId, status }) {
-  const setStatus = (id, status) => {
-    router.put(route("invoices.status", id), { status });
-  };
+export const statuses = [
+  { value: 'new', label: 'New' },
+  { value: 'sent', label: 'Sent' },
+  { value: 'paid', label: 'Paid' },
+];
 
-  const color = (status) => {
-    if (status === "new") return "blue";
-    if (status === "sent") return "yellow";
-    if (status === "paid") return "green";
-  };
+export default function StatusDropdown({ item, archived }) {
+  const label = statuses.find(s => s.value === item.status)?.label ?? item.status;
+  if (archived || !can('change invoice status'))
+    return (
+      <span
+        className={classes.status}
+        data-status={item.status}
+      >
+        {label}
+      </span>
+    );
 
   return (
-    <Menu withArrow shadow="md" width={120} disabled={!can("change invoice status")}>
+    <Menu
+      position='bottom-start'
+      width={150}
+    >
       <Menu.Target>
-        <Pill
-          size="sm"
-          fw={600}
-          variant="default"
-          bg={color(status)}
-          c="white"
-          styles={{
-            label: { cursor: can("change invoice status") ? "pointer" : "default" },
-            root: { cursor: "pointer" },
-          }}
+        <UnstyledButton
+          className={classes.status}
+          data-status={item.status}
+          aria-label={'Invoice ' + item.number + ' status, ' + label}
         >
-          {status}
-        </Pill>
+          {label}
+          <IconChevronDown
+            size={14}
+            aria-hidden
+          />
+        </UnstyledButton>
       </Menu.Target>
-
-      <Menu.Dropdown>
-        <Menu.Item
-          leftSection={<IconPlus style={{ width: rem(14), height: rem(14) }} />}
-          onClick={() => setStatus(invoiceId, "new")}
-        >
-          New
-        </Menu.Item>
-        <Menu.Item
-          my={5}
-          leftSection={<IconMail style={{ width: rem(14), height: rem(14) }} />}
-          onClick={() => setStatus(invoiceId, "sent")}
-        >
-          Sent
-        </Menu.Item>
-        <Menu.Item
-          leftSection={<IconCheck style={{ width: rem(14), height: rem(14) }} />}
-          onClick={() => setStatus(invoiceId, "paid")}
-        >
-          Paid
-        </Menu.Item>
+      <Menu.Dropdown className={classes.menu}>
+        {statuses.map(({ value, label }) => (
+          <Menu.Item
+            key={value}
+            rightSection={
+              item.status === value && (
+                <IconCheck
+                  size={16}
+                  aria-label='Selected'
+                />
+              )
+            }
+            onClick={() => {
+              if (item.status !== value)
+                router.put(
+                  route('invoices.status', item.id),
+                  { status: value },
+                  { preserveScroll: true }
+                );
+            }}
+          >
+            <span
+              className={classes.status}
+              data-status={value}
+            >
+              {label}
+            </span>
+          </Menu.Item>
+        ))}
       </Menu.Dropdown>
     </Menu>
   );

@@ -1,43 +1,41 @@
-import ActionButton from '@/components/ActionButton';
-import BackButton from '@/components/BackButton';
+import Card from '@/components/Card';
+import FormSection from '@/components/FormSection';
 import useForm from '@/hooks/useForm';
-import ContainerBox from '@/layouts/ContainerBox';
 import Layout from '@/layouts/MainLayout';
 import { money } from '@/utils/currency';
-import { redirectTo } from '@/utils/route';
-import { usePage } from '@inertiajs/react';
+import { date } from '@/utils/datetime';
+import { Link, usePage } from '@inertiajs/react';
 import {
-  Anchor,
-  Box,
-  Breadcrumbs,
-  Center,
-  Flex,
-  Grid,
+  Button,
   Group,
+  Input,
   MultiSelect,
   NumberInput,
-  Checkbox,
+  SegmentedControl,
   Select,
-  Stack,
   Text,
-  TextInput,
   Textarea,
+  TextInput,
   Title,
-  rem,
 } from '@mantine/core';
-import { useDidUpdate } from '@mantine/hooks';
-import { IconSearch } from '@tabler/icons-react';
+import { IconArrowLeft, IconCheck, IconFileInvoice, IconReceipt } from '@tabler/icons-react';
 import axios from 'axios';
-import { useState } from 'react';
-import Task from './Task';
-import { PricingType } from '@/utils/enums';
+import { useEffect, useRef, useState } from 'react';
+import BillableTasks from './BillableTasks';
+import { initialSelection, invoiceTotals } from './invoiceDraft';
+import classes from './css/Create.module.css';
 
-const InvoiceCreate = () => {
-  const { projects, clientCompanies, nextNumber } = usePage().props;
-  const [filteredProjects, setFilteredProjects] = useState([]);
-  const [currency, setCurrency] = useState('');
+const billingOptions = [
+  { label: 'By task', value: 'default' },
+  { label: 'Fixed amount', value: 'fixed_amount' },
+];
+
+function InvoiceCreate() {
+  const { projects, clientCompanies, nextNumber, taxBasisPoints, dueDate } = usePage().props;
   const [projectTasks, setProjectTasks] = useState([]);
-  const [total, setTotal] = useState(0);
+  const [status, setStatus] = useState('idle');
+  const request = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
 
   const [form, submit, updateValue] = useForm('post', route('invoices.store'), {
     number: nextNumber,
@@ -45,304 +43,281 @@ const InvoiceCreate = () => {
     projects: [],
     tasks: [],
     type: 'default',
-    hourly_rate: 0,
-    fixed_amount: 0,
+    hourly_rate: '',
+    fixed_amount: '',
     note: '',
   });
+  const { data, errors } = form;
+  const client = clientCompanies.find(company => String(company.id) === data.client_company_id);
+  const currency = client?.currency;
+  const options = projects.filter(
+    project => String(project.client_company_id) === data.client_company_id
+  );
+  const fixed = data.type === 'fixed_amount';
+  const amountField = fixed ? 'fixed_amount' : 'hourly_rate';
+  const selectedIds = new Set(data.tasks);
+  const selected = projectTasks.flatMap(project =>
+    project.tasks.filter(task => selectedIds.has(task.id))
+  );
+  const totals = invoiceTotals(data, selected, taxBasisPoints);
+  const format = amount => (currency ? money(amount, currency.code) : '—');
 
-  useDidUpdate(() => {
-    setFilteredProjects(
-      projects
-        .filter(i => i.client_company_id == form.data.client_company_id)
-        .map(i => ({ value: i.id.toString(), label: i.name }))
-    );
+  function changeClient(value) {
+    if (value === data.client_company_id) return;
+    request.current?.abort();
+    setProjectTasks([]);
+    setStatus('idle');
+    updateValue({
+      ...data,
+      client_company_id: value,
+      projects: [],
+      tasks: [],
+      hourly_rate: '',
+      fixed_amount: '',
+    });
+  }
 
-    const company = clientCompanies.find(i => form.data.client_company_id === i.id.toString());
-    setCurrency(company.currency);
-
-    updateValue('projects', []);
-  }, [form.data.client_company_id]);
-
-  const selectedProjectIds = form.data.projects.join(',');
-
-  useDidUpdate(() => {
-    if (form.data.projects.length) {
-      axios
-        .get(route('invoices.tasks', { projectIds: form.data.projects }))
-        .then(({ data }) => {
-          setProjectTasks(data.projectTasks);
-          const taskIds = [];
-
-          data.projectTasks.forEach(project => {
-            project.tasks.forEach(task => {
-              if (
-                (task.pricing_type === PricingType.HOURLY && Number(task.total_minutes) > 0) ||
-                (task.pricing_type === PricingType.FIXED && task.price >= 0)
-              ) {
-                taskIds.push(task.id);
-              }
-            });
-          });
-          const project = projects.find(i => form.data.projects[0] === i.id.toString());
-
-          updateValue({
-            ...form.data,
-            tasks: [...taskIds],
-            hourly_rate: project ? project.rate : 0,
-          });
-        })
-        .catch(error => console.error('Failed to fetch tasks', error));
+  async function changeProjects(ids) {
+    request.current?.abort();
+    const first = options.find(project => String(project.id) === ids[0]);
+    const rate = first?.rate || '';
+    const retained = projectTasks.filter(project => ids.includes(String(project.id)));
+    setProjectTasks(retained);
+    updateValue({
+      ...data,
+      projects: ids,
+      tasks: initialSelection(retained, projectTasks, data.tasks),
+      hourly_rate: ids[0] === data.projects[0] ? data.hourly_rate : rate,
+    });
+    if (!ids.length) {
+      setStatus('idle');
+      return;
     }
-  }, [selectedProjectIds]);
-
-  useDidUpdate(() => {
-    let total = 0;
-
-    if (form.data.type === 'default') {
-      projectTasks.forEach(project => {
-        project.tasks.forEach(task => {
-          if (form.data.tasks.includes(task.id)) {
-            if (task.pricing_type === PricingType.HOURLY) {
-              total += (Number(task.total_minutes) / 60) * form.data.hourly_rate;
-            } else {
-              total += task.price;
-            }
-          }
-        });
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus('loading');
+    try {
+      const response = await axios.get(route('invoices.tasks', { projectIds: ids }), {
+        signal: controller.signal,
       });
-    } else {
-      total = form.data.fixed_amount;
+      if (controller.signal.aborted) return;
+      const loaded = response.data.projectTasks;
+      const tasks = initialSelection(loaded, retained, data.tasks);
+      setProjectTasks(loaded);
+      updateValue('tasks', tasks);
+      setStatus('ready');
+    } catch {
+      if (!controller.signal.aborted) setStatus('error');
     }
-    setTotal(total);
-  }, [form.data.tasks, form.data.type, form.data.hourly_rate, form.data.fixed_amount]);
+  }
 
-  const toggleTask = (taskId, checked) => {
-    updateValue(
-      'tasks',
-      checked ? [...form.data.tasks, taskId] : form.data.tasks.filter(id => id !== taskId)
-    );
-  };
-
+  const ready = status === 'ready' && selected.length > 0 && !!currency && !form.processing;
   return (
-    <>
-      <Breadcrumbs
-        fz={14}
-        mb={30}
+    <form
+      className={classes.page}
+      onSubmit={event => (ready ? submit(event) : event.preventDefault())}
+    >
+      <Group
+        justify='space-between'
+        mb={20}
       >
-        <Anchor
-          href='#'
-          onClick={() => redirectTo('invoices.index')}
-          fz={14}
+        <Title>Create invoice</Title>
+        <Button
+          component={Link}
+          href={route('invoices.index')}
+          variant='default'
+          className={classes.back}
+          leftSection={
+            <IconArrowLeft
+              size={17}
+              aria-hidden
+            />
+          }
         >
           Invoices
-        </Anchor>
-        <div>Create</div>
-      </Breadcrumbs>
-
-      <Grid
-        justify='space-between'
-        align='flex-end'
-        gap='xl'
-        mb='lg'
-      >
-        <Grid.Col span='auto'>
-          <Title order={1}>Create invoice</Title>
-        </Grid.Col>
-        <Grid.Col span='content'></Grid.Col>
-      </Grid>
-
-      <Flex
-        gap='xl'
-        align='flex-start'
-        direction={{ base: 'column', lg: 'row' }}
-        wrap='nowrap'
-      >
-        <ContainerBox w={{base:'100%', lg:440}} style={{flexShrink:0}}>
-          <form onSubmit={submit}>
-            <TextInput
-              label='Invoice number'
-              placeholder='Invoice number'
-              required
-              value={form.data.number}
-              onChange={e => updateValue('number', e.target.value)}
-              error={form.errors.number}
-            />
-
-            <Select
-              label='Client company'
-              placeholder='Select client company'
-              searchable={true}
-              allowDeselect={false}
-              mt='md'
-              required
-              value={form.data.client_company_id}
-              onChange={value => updateValue('client_company_id', value)}
-              data={clientCompanies.map(i => ({ value: i.id.toString(), label: i.name }))}
-              error={form.errors.client_company_id}
-            />
-
-            <MultiSelect
-              label='Projects'
-              placeholder={
-                filteredProjects.length ? 'Select projects' : 'Please select client company first'
-              }
-              disabled={filteredProjects.length === 0}
-              withAsterisk
-              mt='md'
-              value={form.data.projects}
-              onChange={values => updateValue('projects', values)}
-              data={filteredProjects}
-              error={form.errors.projects}
-            />
-
-            <Checkbox
-              label='Fixed amount for whole invoice'
-              mt='md'
-              checked={form.data.type === 'fixed_amount'}
-              onChange={event =>
-                updateValue('type', event.currentTarget.checked ? 'fixed_amount' : 'default')
-              }
-            />
-
-            {form.data.type === 'default' && (
-              <NumberInput
-                label='Hourly rate'
-                mt='md'
-                allowNegative={false}
-                clampBehavior='strict'
-                decimalScale={2}
-                fixedDecimalScale={true}
-                prefix={currency.symbol}
-                value={form.data.hourly_rate / 100}
-                onChange={value => updateValue('hourly_rate', value * 100)}
-                error={form.errors.hourly_rate}
-              />
-            )}
-
-            {form.data.type === 'fixed_amount' && (
-              <NumberInput
-                label='Fixed amount'
-                mt='md'
-                allowNegative={false}
-                clampBehavior='strict'
-                decimalScale={2}
-                fixedDecimalScale={true}
-                prefix={currency.symbol}
-                value={form.data.fixed_amount / 100}
-                onChange={value => updateValue('fixed_amount', value * 100)}
-                error={form.errors.fixed_amount}
-              />
-            )}
-
-            <Textarea
-              label='Note'
-              placeholder='Invoice note'
-              mt='md'
-              autosize
-              minRows={4}
-              maxRows={8}
-              value={form.data.note}
-              onChange={e => updateValue('note', e.target.value)}
-            />
-
-            <Group
-              justify='space-between'
-              mt={30}
+        </Button>
+      </Group>
+      <div className={classes.layout}>
+        <div className={classes.editor}>
+          <Card>
+            <FormSection
+              icon={IconFileInvoice}
+              title='Invoice details'
             >
-              <BackButton route='invoices.index' />
-              <ActionButton loading={form.processing}>Create</ActionButton>
-            </Group>
-          </form>
-        </ContainerBox>
-        <ContainerBox w='100%' style={{ flexGrow: 1 }}>
-          {projectTasks.length > 0 ? (
-            <>
-              {projectTasks.map(project => (
-                <Box
-                  key={project.id}
-                  mb='lg'
+              <div className={classes.pair}>
+                <Select
+                  label='Client company'
+                  placeholder='Select a client'
+                  searchable
+                  allowDeselect={false}
+                  required
+                  nothingFoundMessage='No matching clients with projects'
+                  value={data.client_company_id}
+                  onChange={changeClient}
+                  data={clientCompanies.map(company => ({
+                    value: String(company.id),
+                    label: company.name,
+                  }))}
+                  error={
+                    errors.client_company_id ||
+                    (client && !currency
+                      ? 'Set a currency for this client before invoicing.'
+                      : null)
+                  }
+                />
+                <TextInput
+                  label='Invoice number'
+                  required
+                  value={data.number}
+                  onChange={event => updateValue('number', event.currentTarget.value)}
+                  error={errors.number}
+                />
+              </div>
+              <MultiSelect
+                label='Projects'
+                searchable
+                withAsterisk
+                hidePickedOptions
+                placeholder={
+                  data.projects.length
+                    ? undefined
+                    : client
+                      ? 'Select projects'
+                      : 'Select a client first'
+                }
+                disabled={!options.length}
+                nothingFoundMessage='No more projects'
+                data={options.map(project => ({ value: String(project.id), label: project.name }))}
+                value={data.projects}
+                onChange={changeProjects}
+                error={errors.projects}
+              />
+              <div className={classes.pair}>
+                <Input.Wrapper
+                  label='Billing method'
+                  error={errors.type}
                 >
-                  <Title
-                    order={2}
-                    mb='md'
-                  >
-                    {project.name}
-                  </Title>
-                  {project.tasks.length ? (
-                    project.tasks.map(task => (
-                      <Task
-                        key={task.id}
-                        task={task}
-                        selectedTasks={form.data.tasks}
-                        toggleTask={toggleTask}
-                        currency={currency}
-                        type={form.data.type}
-                        hourlyRate={form.data.hourly_rate}
-                      />
-                    ))
-                  ) : (
-                    <Text
-                      size='sm'
-                      c='dimmed'
-                    >
-                      No tasks with logged time were found
-                    </Text>
-                  )}
-                </Box>
-              ))}
-              <Flex
-                justify='flex-end'
-                mt='xl'
-              >
-                <Stack gap={0}>
-                  <Text
-                    size='lg'
-                    lts={1}
-                    fw={600}
-                    mb={-5}
-                  >
-                    Total:
-                  </Text>
-                  <Text
-                    fw={700}
-                    fz={32}
-                  >
-                    {money(total, currency.code)}
-                  </Text>
-                </Stack>
-              </Flex>
-            </>
-          ) : (
-            <>
-              <Center mih={300}>
-                <Box align='center'>
-                  <IconSearch
-                    style={{ width: rem(55), height: rem(55) }}
-                    opacity={0.5}
+                  <SegmentedControl
+                    aria-label='Billing method'
+                    fullWidth
+                    data={billingOptions}
+                    value={data.type}
+                    onChange={value => updateValue('type', value)}
                   />
-                  <Text
-                    fz={24}
-                    fw={600}
-                    align='center'
-                  >
-                    No tasks found
-                  </Text>
-                  <Text
-                    fz={15}
-                    c='dimmed'
-                  >
-                    Select company and at least one project
-                  </Text>
-                </Box>
-              </Center>
-            </>
-          )}
-        </ContainerBox>
-      </Flex>
-    </>
+                </Input.Wrapper>
+                <NumberInput
+                  key={amountField}
+                  label={fixed ? 'Fixed amount' : 'Hourly rate'}
+                  required
+                  allowNegative={false}
+                  decimalScale={2}
+                  fixedDecimalScale
+                  hideControls
+                  placeholder='0.00'
+                  prefix={currency?.symbol}
+                  value={data[amountField] === '' ? '' : data[amountField] / 100}
+                  onChange={value =>
+                    updateValue(amountField, value === '' ? '' : Math.round(value * 100))
+                  }
+                  error={errors[amountField]}
+                />
+              </div>
+            </FormSection>
+          </Card>
+          <BillableTasks
+            key={data.projects.join(',')}
+            projects={projectTasks}
+            status={status}
+            retry={() => changeProjects(data.projects)}
+            selected={selectedIds}
+            onChange={ids => updateValue('tasks', ids)}
+            error={errors.tasks}
+            rate={data.hourly_rate}
+            fixed={fixed}
+            format={format}
+          />
+        </div>
+        <div className={classes.summary}>
+          <Card>
+            <FormSection
+              icon={IconReceipt}
+              title='Invoice summary'
+            >
+              <dl className={classes.breakdown}>
+                <div>
+                  <dt>Payment due</dt>
+                  <dd>{date(dueDate)}</dd>
+                </div>
+                <div>
+                  <dt>Selected tasks</dt>
+                  <dd>{selected.length}</dd>
+                </div>
+                {!fixed && (
+                  <div>
+                    <dt>Hourly work</dt>
+                    <dd>
+                      {Math.floor(totals.minutes / 60)}h {totals.minutes % 60}m
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <dl
+                className={classes.breakdown}
+                aria-live='polite'
+              >
+                <div>
+                  <dt>Subtotal</dt>
+                  <dd>{format(totals.subtotal)}</dd>
+                </div>
+                <div>
+                  <dt>Tax ({taxBasisPoints / 100}%)</dt>
+                  <dd>{format(totals.tax)}</dd>
+                </div>
+                <div className={classes.total}>
+                  <dt>Total {currency && <span>({currency.code})</span>}</dt>
+                  <dd>{format(totals.total)}</dd>
+                </div>
+              </dl>
+              <Textarea
+                label='Invoice note'
+                placeholder='Add an optional note for the client'
+                autosize
+                minRows={3}
+                maxRows={6}
+                value={data.note}
+                onChange={event => updateValue('note', event.currentTarget.value)}
+                error={errors.note}
+              />
+              {status === 'ready' && !selected.length && (
+                <Text
+                  size='sm'
+                  c='dimmed'
+                  role='status'
+                >
+                  Select at least one billable task to create the invoice.
+                </Text>
+              )}
+              <Button
+                type='submit'
+                size='md'
+                fullWidth
+                loading={form.processing}
+                disabled={!ready}
+                leftSection={
+                  <IconCheck
+                    size={18}
+                    aria-hidden
+                  />
+                }
+              >
+                Create invoice
+              </Button>
+            </FormSection>
+          </Card>
+        </div>
+      </div>
+    </form>
   );
-};
-
+}
 InvoiceCreate.layout = page => <Layout title='Create invoice'>{page}</Layout>;
-
 export default InvoiceCreate;

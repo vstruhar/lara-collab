@@ -1,128 +1,177 @@
-import TableRowActions from "@/components/TableRowActions";
-import { money } from "@/utils/currency";
-import { date, time } from "@/utils/datetime";
-import { download } from "@/utils/file";
-import { redirectTo } from "@/utils/route";
-import { ActionIcon, Anchor, HoverCard, Table, Text, Tooltip, rem } from "@mantine/core";
-import { IconFileDownload, IconNotes, IconNotesOff, IconPrinter } from "@tabler/icons-react";
-import axios from "axios";
-import dayjs from "dayjs";
-import printJS from "print-js";
-import { useState } from "react";
-import StatusDropdown from "./StatusDropdown";
+import FormLink from '@/components/FormLink';
+import { money } from '@/utils/currency';
+import { dateTime } from '@/utils/datetime';
+import { download } from '@/utils/file';
+import { Loader, Popover, Table, Tooltip, UnstyledButton } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { IconFileDownload, IconNotes, IconPrinter } from '@tabler/icons-react';
+import axios from 'axios';
+import dayjs from 'dayjs';
+import printJS from 'print-js';
+import { useState } from 'react';
+import StatusDropdown from './StatusDropdown';
+import classes from './css/Index.module.css';
+import directory from '@/components/css/Directory.module.css';
 
-export default function TableRow({ item }) {
-  const [printLoading, setPrintLoading] = useState(false);
-
-  const downloadPdf = () => {
-    axios.get(route("invoices.download", item.id), { responseType: "blob" }).then(({ data }) => {
-      download(data, item.filename.slice(5), "application/pdf");
+export function PdfActions({ item }) {
+  const [busy, setBusy] = useState(null);
+  function failed() {
+    setBusy(null);
+    notifications.show({
+      color: 'red',
+      message: 'Could not open the invoice PDF. Please try again.',
     });
-  };
-
-  const printPdf = () => {
-    printJS({
-      printable: route("invoices.pdf", item.id),
-      type: "pdf",
-      onLoadingStart: () => setPrintLoading(true),
-      onLoadingEnd: () => setTimeout(() => setPrintLoading(false), 500),
-    });
-  };
-
+  }
+  async function downloadPdf() {
+    setBusy('download');
+    try {
+      const { data } = await axios.get(route('invoices.download', item.id), {
+        responseType: 'blob',
+      });
+      download(data, item.filename?.split('/').pop() || item.number + '.pdf', 'application/pdf');
+      setBusy(null);
+    } catch {
+      failed();
+    }
+  }
+  function printPdf() {
+    setBusy('print');
+    try {
+      printJS({
+        printable: route('invoices.pdf', item.id),
+        type: 'pdf',
+        onLoadingEnd: () => setBusy(null),
+        onError: failed,
+      });
+    } catch {
+      failed();
+    }
+  }
   return (
-    <Table.Tr key={item.id}>
-      <Table.Td>
-        <Text fz="md" fw={700}>
-          {item.number}
-        </Text>
-      </Table.Td>
-      <Table.Td>
-        <Text fz="sm">
-          <StatusDropdown invoiceId={item.id} status={item.status} />
-        </Text>
-      </Table.Td>
-      <Table.Td>
-        <Anchor onClick={() => redirectTo("clients.companies.edit", item.client_company.id)}>
-          <Text fz="md" fw={600}>
-            {item.client_company.name}
-          </Text>
-        </Anchor>
-      </Table.Td>
-      <Table.Td>
-        {item.note ? (
-          <HoverCard width={280} shadow="md" withArrow>
-            <HoverCard.Target>
-              <IconNotes />
-            </HoverCard.Target>
-            <HoverCard.Dropdown>
-              <Text size="sm">{item.note}</Text>
-            </HoverCard.Dropdown>
-          </HoverCard>
-        ) : (
-          <IconNotesOff opacity={0.3} />
-        )}
-      </Table.Td>
-      <Table.Td>
-        <Text fz="sm">{money(item.amount, item.client_company.currency.code)}</Text>
-      </Table.Td>
-      <Table.Td>
-        <Text fz="sm">{money(item.amount_with_tax, item.client_company.currency.code)}</Text>
-      </Table.Td>
-      <Table.Td>
-        <Text
-          fz="sm"
-          c={dayjs().isAfter(item.due_date) && item.status !== "paid" ? "red" : "inherit"}
+    <>
+      {can('download invoice') && (
+        <Tooltip
+          label='Download PDF'
+          openDelay={350}
         >
-          {date(item.due_date)}
-        </Text>
-      </Table.Td>
-      <Table.Td>
-        <Tooltip label={time(item.created_at)} openDelay={500} withArrow>
-          <Text fz="sm" component="span" inline>
-            {date(item.created_at)}
-          </Text>
-        </Tooltip>
-      </Table.Td>
-      {(can("edit invoice") || can("archive invoice") || can("restore invoice")) && (
-        <Table.Td>
-          <TableRowActions
-            item={item}
-            editRoute="invoices.edit"
-            editPermission="edit invoice"
-            archivePermission="archive invoice"
-            restorePermission="restore invoice"
-            archive={{
-              route: "invoices.destroy",
-              title: "Archive invoice",
-              content: `Are you sure you want to archive this invoice?`,
-              confirmLabel: "Archive",
-            }}
-            restore={{
-              route: "invoices.restore",
-              title: "Restore invoice",
-              content: `Are you sure you want to restore this invoice?`,
-              confirmLabel: "Restore",
-            }}
+          <UnstyledButton
+            className={directory.action}
+            disabled={!!busy}
+            aria-label={'Download invoice ' + item.number}
+            onClick={downloadPdf}
           >
-            {can("download invoice") && (
-              <ActionIcon variant="subtle" color="blue" onClick={() => downloadPdf()}>
-                <IconFileDownload style={{ width: rem(16), height: rem(16) }} stroke={1.5} />
-              </ActionIcon>
+            {busy === 'download' ? (
+              <Loader size={16} />
+            ) : (
+              <IconFileDownload
+                size={17}
+                aria-hidden
+              />
             )}
-
-            {can("print invoice") && (
-              <ActionIcon
-                variant="subtle"
-                color="blue"
-                loading={printLoading}
-                onClick={() => printPdf()}
-              >
-                <IconPrinter style={{ width: rem(16), height: rem(16) }} stroke={1.5} />
-              </ActionIcon>
-            )}
-          </TableRowActions>
-        </Table.Td>
+          </UnstyledButton>
+        </Tooltip>
       )}
-    </Table.Tr>
+      {can('print invoice') && (
+        <Tooltip
+          label='Print PDF'
+          openDelay={350}
+        >
+          <UnstyledButton
+            className={directory.action}
+            disabled={!!busy}
+            aria-label={'Print invoice ' + item.number}
+            onClick={printPdf}
+          >
+            {busy === 'print' ? (
+              <Loader size={16} />
+            ) : (
+              <IconPrinter
+                size={17}
+                aria-hidden
+              />
+            )}
+          </UnstyledButton>
+        </Tooltip>
+      )}
+    </>
+  );
+}
+
+function Note({ item }) {
+  return (
+    <Popover
+      position='bottom-start'
+      width='min(320px, 85vw)'
+      shadow='md'
+    >
+      <Popover.Target>
+        <UnstyledButton
+          className={classes.note}
+          aria-label={'Read note for invoice ' + item.number}
+        >
+          <IconNotes
+            size={14}
+            aria-hidden
+          />
+          <span>{item.note}</span>
+        </UnstyledButton>
+      </Popover.Target>
+      <Popover.Dropdown className={classes.noteText}>{item.note}</Popover.Dropdown>
+    </Popover>
+  );
+}
+
+export default function TableRow({ item, archived }) {
+  const company = item.client_company;
+  const currency = company?.currency?.code;
+  const overdue =
+    item.due_date && item.status !== 'paid' && dayjs(item.due_date).isBefore(dayjs(), 'day');
+  return (
+    <>
+      <Table.Td className={classes.number}>
+        <strong>#{item.number}</strong>
+        <time
+          dateTime={item.created_at}
+          title={dateTime(item.created_at)}
+        >
+          {' '}
+          {dayjs(item.created_at).format('MMM D, YYYY')}
+        </time>
+      </Table.Td>
+      <Table.Td className={classes.company}>
+        {company && !company.archived_at && can('edit client company') ? (
+          <FormLink
+            formRoute='clients.companies.edit'
+            params={company.id}
+          >
+            {company.name}
+          </FormLink>
+        ) : (
+          (company?.name ?? 'No company')
+        )}
+        {item.note && <Note item={item} />}
+      </Table.Td>
+      <Table.Td className={classes.state}>
+        <StatusDropdown
+          item={item}
+          archived={archived}
+        />
+      </Table.Td>
+      <Table.Td
+        className={classes.due}
+        data-overdue={!!overdue}
+      >
+        {item.due_date ? (
+          <time dateTime={item.due_date}>{dayjs(item.due_date).format('MMM D, YYYY')}</time>
+        ) : (
+          'No due date'
+        )}
+        {overdue && <small>Overdue</small>}
+      </Table.Td>
+      <Table.Td className={classes.total}>
+        <strong>{money(item.amount_with_tax ?? item.amount, currency)}</strong>
+        <small>{money(item.amount, currency)} before tax</small>
+      </Table.Td>
+    </>
   );
 }

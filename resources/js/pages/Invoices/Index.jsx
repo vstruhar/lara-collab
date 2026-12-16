@@ -1,75 +1,97 @@
-import { reloadWithQuery } from '@/utils/route';
-import IndexToolbar from '@/components/IndexToolbar';
-import Pagination from '@/components/Pagination';
-import TableHead from '@/components/TableHead';
-import TableRowEmpty from '@/components/TableRowEmpty';
+import Directory from '@/components/Directory';
 import Layout from '@/layouts/MainLayout';
-import { actionColumnVisibility, prepareColumns } from '@/utils/table';
-import { usePage } from '@inertiajs/react';
-import { Table } from '@mantine/core';
-import TableRow from './TableRow';
+import { Button, Menu } from '@mantine/core';
+import {
+  IconArrowsSort,
+  IconArrowUp,
+  IconArrowDown,
+  IconFileInvoice,
+  IconCircleCheck,
+} from '@tabler/icons-react';
+import TableRow, { PdfActions } from './TableRow';
+import { statuses } from './StatusDropdown';
+import classes from './css/Index.module.css';
 
-const InvoicesIndex = () => {
-  const { items } = usePage().props;
-
-  const columns = prepareColumns([
-    { label: 'Number', column: 'number' },
-    { label: 'Status', column: 'status' },
-    { label: 'Company', column: 'name' },
-    { label: 'Note', column: 'note' },
-    { label: 'Total', column: 'amount' },
-    { label: 'Total with tax', column: 'amount_with_tax' },
-    { label: 'Payment due', column: 'due_date' },
-    { label: 'Created', column: 'created_at' },
-    {
-      label: 'Actions',
-      sortable: false,
-      visible: actionColumnVisibility('invoice'),
-    },
-  ]);
-
-  let rows = items.data.length ? (
-    items.data.map(item => (
-      <TableRow
-        key={item.id}
-        item={item}
-      />
-    ))
-  ) : (
-    <TableRowEmpty colSpan={columns.length} />
-  );
-
-  const sort = sort => reloadWithQuery(sort);
-
-  return (
-    <>
-      <IndexToolbar
-        placeholder='Search invoices'
-        createLabel='Create invoice'
-        createRoute={can('create invoice') && 'invoices.create'}
-      />
-
-      <Table.ScrollContainer
-        minWidth={1020}
-        my='lg'
-      >
-        <Table verticalSpacing='sm'>
-          <TableHead
-            columns={columns}
-            sort={sort}
-          />
-          <Table.Tbody>{rows}</Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <Pagination
-        current={items.meta.current_page}
-        pages={items.meta.last_page}
-      />
-    </>
-  );
+const fields = {
+  created_at: 'Created',
+  number: 'Invoice number',
+  name: 'Company',
+  status: 'Status',
+  due_date: 'Payment due',
+  amount: 'Before tax',
+  amount_with_tax: 'Total with tax',
+  note: 'Note',
 };
 
-InvoicesIndex.layout = page => <Layout title='Invoices'>{page}</Layout>;
+function InvoiceSort({ sort, onSort }) {
+  const current = Object.keys(sort)[0];
+  const Arrow = sort[current] === 'desc' ? IconArrowDown : IconArrowUp;
+  return (
+    <Menu
+      position='bottom-end'
+      width={210}
+    >
+      <Menu.Target>
+        <Button
+          className={classes.sort}
+          variant='subtle'
+          size='compact-sm'
+          aria-label={'Sort invoices by ' + fields[current]}
+          leftSection={<IconArrowsSort size={16} />}
+          rightSection={<Arrow size={15} />}
+        >
+          <span className={classes.sortField}>{fields[current]}</span>
+          <span className={classes.sortShort}>Sort</span>
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown className={classes.menu}>
+        <Menu.Label>Sort by</Menu.Label>
+        {Object.entries(fields).map(([field, label]) => (
+          <Menu.Item
+            key={field}
+            onClick={() => onSort(field)}
+            color={field === current ? 'blue' : undefined}
+            rightSection={
+              field === current && (
+                <Arrow
+                  size={16}
+                  aria-label={sort[current] === 'desc' ? 'Descending' : 'Ascending'}
+                />
+              )
+            }
+          >
+            {label}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
 
-export default InvoicesIndex;
+export default function InvoicesIndex() {
+  const pdf =
+    route().params.archived === undefined && (can('download invoice') || can('print invoice'));
+  return (
+    <Directory
+      title='Invoices'
+      singular='invoice'
+      plural='invoices'
+      resource='invoices'
+      icon={IconFileInvoice}
+      variant='invoices'
+      row={TableRow}
+      defaultSort={{ created_at: 'desc' }}
+      sortMenu={InvoiceSort}
+      extraActions={pdf ? PdfActions : null}
+      select={{ key: 'status', icon: IconCircleCheck, all: 'All statuses', options: statuses }}
+      columns={[
+        { field: 'number', label: 'Invoice', width: '16%' },
+        { field: 'name', label: 'Company' },
+        { field: 'status', label: 'Status', width: '126px' },
+        { field: 'due_date', label: 'Payment due', width: '155px' },
+        { field: 'amount_with_tax', label: 'Total with tax', width: '168px' },
+      ]}
+    />
+  );
+}
+InvoicesIndex.layout = page => <Layout title='Invoices'>{page}</Layout>;

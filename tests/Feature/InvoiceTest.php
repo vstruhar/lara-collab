@@ -44,6 +44,8 @@ function invoicePayload(string $number): array
 }
 
 it('lists invoices and opens the create form', function () {
+    OwnerCompany::first()->update(['tax' => 825]);
+
     $this->get(route('invoices.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('Invoices/Index'));
@@ -52,7 +54,32 @@ it('lists invoices and opens the create form', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Invoices/Create')
+            ->where('taxBasisPoints', 825)
+            ->where('dueDate', today()->addWeeks(2)->toDateString())
             ->where('nextNumber', today()->year.'0001'));
+});
+
+it('filters invoices by status and sorts the matches by company name', function () {
+    $this->company->update(['name' => 'Zebra']);
+    $other = $this->company->replicate();
+    $other->name = 'Alpha';
+    $other->save();
+    foreach ([$this->company, $other, $this->company] as $index => $company) {
+        Invoice::create([
+            'client_company_id' => $company->id,
+            'created_by_user_id' => $this->admin->id,
+            'number' => '2026000'.($index + 1),
+            'type' => 'fixed_amount',
+            'amount' => 10000,
+            'status' => $index === 2 ? 'new' : 'sent',
+        ]);
+    }
+
+    $this->get(route('invoices.index', ['status' => 'sent', 'sort' => ['name' => 'asc']]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('counts.active', 2)
+            ->where('items.data.0.client_company.name', 'Alpha')
+            ->where('items.data.1.client_company.name', 'Zebra'));
 });
 
 it('creates an invoice and stores its pdf', function () {
