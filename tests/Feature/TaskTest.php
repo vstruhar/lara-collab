@@ -45,11 +45,11 @@ it('shows the task board and an open task', function () {
             ->where('openedTask.id', $this->task->id));
 });
 
-it('loads 14 tasks per group including completed tasks and pages each group independently', function () {
+it('loads 10 tasks per group including completed tasks and pages each group independently', function () {
     $second = $this->project->taskGroups()->create(['name' => 'Review']);
     $this->task->update(['completed_at' => now()]);
 
-    foreach (range(2, 43) as $number) {
+    foreach (range(2, 39) as $number) {
         Task::create([
             'project_id' => $this->project->id,
             'group_id' => $number <= 29 ? $this->group->id : $second->id,
@@ -64,9 +64,9 @@ it('loads 14 tasks per group including completed tasks and pages each group inde
     $board = $this->get(route('projects.tasks', $this->project))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->has("groupedTasks.$id", 14)
-            ->where("remainingTasks.$id", 15)
-            ->has("groupedTasks.{$second->id}", 14)
+            ->has("groupedTasks.$id", 10)
+            ->where("remainingTasks.$id", 19)
+            ->has("groupedTasks.{$second->id}", 10)
             ->where("remainingTasks.{$second->id}", 0));
 
     $first = collect($board->inertiaProps("groupedTasks.$id"));
@@ -79,9 +79,10 @@ it('loads 14 tasks per group including completed tasks and pages each group inde
     $this->get(route('projects.tasks.open', [$this->project, $linked]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('openedTask.id', $linked->id)
-            ->where("remainingTasks.$id", 14));
+            ->has("groupedTasks.$id", 9)
+            ->where("remainingTasks.$id", 19));
 
-    foreach ([14, 1] as $size) {
+    foreach ([10, 9] as $size) {
         $page = $this->postJson($url, ['loaded' => $loaded->all()])
             ->assertOk()
             ->assertJsonCount($size, 'tasks')

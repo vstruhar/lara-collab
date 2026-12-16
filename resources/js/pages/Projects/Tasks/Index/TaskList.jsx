@@ -1,7 +1,9 @@
 import useTaskDrawerStore from '@/hooks/store/useTaskDrawerStore';
 import useTaskFilters from '@/hooks/useTaskFilters';
 import { Draggable, Droppable } from '@hello-pangea/dnd';
+import { usePage } from '@inertiajs/react';
 import { ActionIcon, Button, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { useLocalStorage } from '@mantine/hooks';
 import {
   IconArrowDown,
   IconArrowUp,
@@ -12,7 +14,6 @@ import {
   IconGripVertical,
   IconPlus,
 } from '@tabler/icons-react';
-import { useState } from 'react';
 import LoadMoreTasks from './LoadMoreTasks';
 import CreateTasksGroupModal from './Modals/CreateTasksGroupModal';
 import Task from './Task';
@@ -135,14 +136,20 @@ function ListGroup({ group, index, tasks, remaining, collapsed, toggle }) {
 }
 
 export default function TaskList({ groups, tasks, remaining }) {
-  const [collapsed, setCollapsed] = useState([]);
+  const { auth, project } = usePage().props;
+  const [collapsed, setCollapsed] = useLocalStorage({
+    key: `collapsed-task-groups:${auth.user.id}:${project.id}`,
+    defaultValue: [],
+    getInitialValueInEffect: false,
+  });
   const { prioritySort, sortHighToLow, sortLowToHigh, clearPrioritySort, filters } =
     useTaskFilters();
   const count = groups.reduce(
     (sum, group) => sum + (tasks[group.id]?.length ?? 0) + (remaining[group.id] ?? 0),
     0
   );
-  const allClosed = groups.every(group => collapsed.includes(group.id));
+  const visibleIds = groups.map(group => group.id);
+  const allClosed = visibleIds.every(id => collapsed.includes(id));
   const toggleLabel = allClosed ? 'Expand all groups' : 'Collapse all groups';
   const ToggleIcon = allClosed ? IconChevronsDown : IconChevronsUp;
   const {
@@ -153,6 +160,11 @@ export default function TaskList({ groups, tasks, remaining }) {
     asc: { icon: IconArrowDown, action: sortLowToHigh, label: 'Sort low to high' },
     desc: { icon: IconArrowUp, action: clearPrioritySort, label: 'Clear priority sort' },
   }[prioritySort] ?? { icon: IconArrowsSort, action: sortHighToLow, label: 'Sort high to low' };
+
+  function toggleAll() {
+    const hidden = collapsed.filter(id => !visibleIds.includes(id));
+    setCollapsed(allClosed ? hidden : [...hidden, ...visibleIds]);
+  }
 
   function toggle(id) {
     setCollapsed(ids => (ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]));
@@ -172,7 +184,7 @@ export default function TaskList({ groups, tasks, remaining }) {
                 color='gray'
                 c='var(--secondary)'
                 aria-label={toggleLabel}
-                onClick={() => setCollapsed(allClosed ? [] : groups.map(group => group.id))}
+                onClick={toggleAll}
               >
                 <ToggleIcon size={17} />
               </ActionIcon>

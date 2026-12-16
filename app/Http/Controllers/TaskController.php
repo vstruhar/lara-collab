@@ -28,7 +28,7 @@ use Inertia\Response;
 
 class TaskController extends Controller
 {
-    private const TASKS_PER_GROUP = 14;
+    private const TASKS_PER_GROUP = 10;
 
     public function index(Request $request, Project $project, ?Task $task = null): Response
     {
@@ -117,7 +117,11 @@ class TaskController extends Controller
         $remaining = 0;
 
         if ($tasks->count() === self::TASKS_PER_GROUP) {
-            // A direct link also loads the opened task, even if it falls outside this page.
+            // The client appends a directly opened task if it is outside this page.
+            if ($openedTask && $openedTask->group_id == $tasks->first()->group_id && ! $tasks->contains($openedTask)) {
+                $tasks->pop();
+            }
+
             $remaining = $query->whereIntegerNotInRaw('tasks.id', $tasks->modelKeys())
                 ->when($openedTask, fn ($query) => $query->whereKeyNot($openedTask->id))
                 ->count();
