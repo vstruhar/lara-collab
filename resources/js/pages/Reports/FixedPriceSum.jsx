@@ -1,84 +1,97 @@
-import EmptyWithIcon from '@/components/EmptyWithIcon';
-import ReportFilters from './ReportFilters';
-import ContainerBox from '@/layouts/ContainerBox';
+import Card from '@/components/Card';
 import Layout from '@/layouts/MainLayout';
-import { money } from '@/utils/currency';
 import { usePage } from '@inertiajs/react';
-import { Box, Center, Table, Title } from '@mantine/core';
-import { IconCurrencyDollar } from '@tabler/icons-react';
+import { Table } from '@mantine/core';
+import { IconChecklist, IconReceipt, IconUsers } from '@tabler/icons-react';
+import groupBy from 'lodash/groupBy';
+import Report, { Person, Summary } from './Report';
+import { amount, sum } from './totals';
+import classes from './Reports.module.css';
 
-const FixedPriceSum = () => {
-  let { users } = usePage().props;
+const title = 'Fixed price sum';
 
-  const getTotalFixedPrice = () => {
-    return users.reduce((total, user) => total + parseInt(user.total_fixed_price), 0);
-  };
-
-  const getTotalTasks = () => {
-    return users.reduce((total, user) => total + parseInt(user.total_tasks), 0);
-  };
-
+function PriceBreakdown({ users }) {
+  const currency = users[0].currency;
+  const total = sum(users, 'total_fixed_price');
+  const tasks = sum(users, 'total_tasks');
+  const format = value => amount(value, currency);
   return (
-    <>
-      <Title
-        order={1}
-        mb={20}
+    <Card>
+      <Summary
+        metrics={[
+          [IconReceipt, 'Fixed price · ' + (currency || 'No currency'), format(total)],
+          [IconChecklist, 'Tasks', tasks],
+          [IconUsers, 'Users', users.length],
+        ]}
+      />
+      <Table
+        className={classes.table}
+        aria-label={'Fixed prices by user' + (currency ? ' in ' + currency : '')}
       >
-        Fixed price sum
-      </Title>
-
-      <ReportFilters routeName='reports.fixed-price.sum' />
-
-      <Box mt='xl'>
-        {users.length ? (
-          <ContainerBox
-            px={{ base: 12, sm: 24 }}
-            py={15}
-            my={25}
-          >
-            <Table
-              horizontalSpacing='xl'
-              verticalSpacing='md'
-              striped
-              highlightOnHover
-            >
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>User</Table.Th>
-                  <Table.Th>Total Tasks</Table.Th>
-                  <Table.Th>Total Fixed Price</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {users.map(user => (
-                  <Table.Tr key={user.user_id}>
-                    <Table.Td>{user.user_name}</Table.Td>
-                    <Table.Td>{user.total_tasks}</Table.Td>
-                    <Table.Td>{money(user.total_fixed_price)}</Table.Td>
-                  </Table.Tr>
-                ))}
-                <Table.Tr style={{ fontWeight: 'bold', borderTop: '2px solid #e9ecef' }}>
-                  <Table.Td>Total</Table.Td>
-                  <Table.Td>{getTotalTasks()}</Table.Td>
-                  <Table.Td>{money(getTotalFixedPrice())}</Table.Td>
-                </Table.Tr>
-              </Table.Tbody>
-            </Table>
-          </ContainerBox>
-        ) : (
-          <Center mih={300}>
-            <EmptyWithIcon
-              title='No fixed price tasks found'
-              subtitle='Try changing selected filters'
-              icon={IconCurrencyDollar}
-            />
-          </Center>
-        )}
-      </Box>
-    </>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>User</Table.Th>
+            <Table.Th>Tasks</Table.Th>
+            <Table.Th>Average per task</Table.Th>
+            <Table.Th>Share of total</Table.Th>
+            <Table.Th>Fixed price</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {users.map(user => {
+            const share = total ? (user.total_fixed_price / total) * 100 : 0;
+            return (
+              <Table.Tr key={user.user_id}>
+                <Table.Th scope='row'>
+                  <Person name={user.user_name} />
+                </Table.Th>
+                <Table.Td data-label='Tasks'>{user.total_tasks}</Table.Td>
+                <Table.Td data-label='Average per task'>
+                  {format(user.total_fixed_price / user.total_tasks)}
+                </Table.Td>
+                <Table.Td data-label='Share of total'>
+                  <div className={classes.meter}>
+                    <span
+                      aria-hidden
+                      style={{ '--share': share + '%' }}
+                    />
+                    {share.toFixed(1)}%
+                  </div>
+                </Table.Td>
+                <Table.Td data-label='Fixed price'>{format(user.total_fixed_price)}</Table.Td>
+              </Table.Tr>
+            );
+          })}
+        </Table.Tbody>
+        <Table.Tfoot>
+          <Table.Tr>
+            <Table.Th scope='row'>Total</Table.Th>
+            <Table.Td data-label='Tasks'>{tasks}</Table.Td>
+            <Table.Td data-label='Average per task'>{format(total / tasks)}</Table.Td>
+            <Table.Td data-label='Share of total'>{total ? '100%' : '—'}</Table.Td>
+            <Table.Td data-label='Fixed price'>{format(total)}</Table.Td>
+          </Table.Tr>
+        </Table.Tfoot>
+      </Table>
+    </Card>
   );
-};
+}
 
-FixedPriceSum.layout = page => <Layout title='Fixed price sum'>{page}</Layout>;
-
-export default FixedPriceSum;
+export default function FixedPriceSum() {
+  const { users } = usePage().props;
+  return (
+    <Report
+      title={title}
+      icon={IconReceipt}
+      empty={!users.length && 'No fixed price tasks found'}
+    >
+      {Object.values(groupBy(users, 'currency')).map(group => (
+        <PriceBreakdown
+          key={group[0].currency}
+          users={group}
+        />
+      ))}
+    </Report>
+  );
+}
+FixedPriceSum.layout = page => <Layout title={title}>{page}</Layout>;
