@@ -3,14 +3,15 @@ import ThemeToggle from '@/components/ThemeToggle';
 import useNotificationsStore from '@/hooks/store/useNotificationsStore';
 import useAuthorization from '@/hooks/useAuthorization';
 import useWebSockets from '@/hooks/useWebSockets';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ActionIcon, Drawer, Group, Text } from '@mantine/core';
-import { useDisclosure, useMediaQuery } from '@mantine/hooks';
-import { IconLayoutSidebar, IconMenu2 } from '@tabler/icons-react';
+import { useDisclosure, useLocalStorage, useMediaQuery } from '@mantine/hooks';
+import { IconChevronRight, IconLayoutSidebar, IconMenu2 } from '@tabler/icons-react';
 import { useEffect } from 'react';
 import NavBarNested from './NavBarNested';
 import Notifications from './Notifications';
 import PageSearch from './PageSearch';
+import { FormProvider } from '@/components/FormLink';
 import navigation from './navigation';
 import classes from './css/MainLayout.module.css';
 
@@ -19,21 +20,36 @@ export default function MainLayout({ children, title }) {
   window.can = can;
   const { initUserWebSocket } = useWebSockets();
   const { auth, project } = usePage().props;
-  const setNotifications = useNotificationsStore(state => state.setNotifications);
+  const resetNotifications = useNotificationsStore(state => state.reset);
   const [opened, drawer] = useDisclosure();
-  const [collapsed, sidebar] = useDisclosure();
-  const mobile = useMediaQuery('(max-width: 61.99em)');
+  const [collapsed, setCollapsed] = useLocalStorage({
+    key: 'sidebar-collapsed',
+    defaultValue: false,
+    getInitialValueInEffect: false,
+  });
+  const mobile = useMediaQuery('(max-width: 61.99em)', undefined, {
+    getInitialValueInEffect: false,
+  });
+  const toggleLabel = mobile
+    ? 'Toggle navigation'
+    : collapsed
+      ? 'Expand sidebar'
+      : 'Collapse sidebar';
   const sections = navigation(can);
   const active = sections.flatMap(section => section.items).find(item => item.active);
+  const projectPage = project && active?.link && route().current('projects.*');
   const sectionTitle =
     active?.label === 'Reports'
       ? active.label
       : active?.links?.find(item => item.active)?.label || active?.label || title;
 
   useEffect(() => {
-    setNotifications(auth.notifications);
-    return initUserWebSocket();
-  }, []);
+    const unsubscribe = initUserWebSocket();
+    return () => {
+      unsubscribe();
+      resetNotifications();
+    };
+  }, [auth.user.id]);
 
   return (
     <div className={classes.shell}>
@@ -42,7 +58,7 @@ export default function MainLayout({ children, title }) {
       {mobile ? (
         <Drawer
           position='left'
-          size={278}
+          size='min(19rem, 88vw)'
           padding={0}
           withCloseButton={false}
           opened={opened}
@@ -55,19 +71,22 @@ export default function MainLayout({ children, title }) {
           />
         </Drawer>
       ) : (
-        !collapsed && (
-          <aside className={classes.sidebar}>
-            <NavBarNested
-              sections={sections}
-              key={sectionTitle}
-            />
-          </aside>
-        )
+        <aside
+          className={classes.sidebar}
+          data-collapsed={collapsed || undefined}
+          id='desktop-sidebar'
+        >
+          <NavBarNested
+            sections={sections}
+            key={sectionTitle}
+            collapsed={collapsed}
+          />
+        </aside>
       )}
       <div className={classes.workspace}>
         <header className={classes.header}>
           <Group
-            gap='sm'
+            gap={8}
             wrap='nowrap'
             miw={0}
           >
@@ -76,9 +95,11 @@ export default function MainLayout({ children, title }) {
               size='lg'
               color='gray'
               c='var(--secondary)'
-              aria-label='Toggle navigation'
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              aria-controls={mobile ? undefined : 'desktop-sidebar'}
               aria-expanded={mobile ? opened : !collapsed}
-              onClick={mobile ? drawer.toggle : sidebar.toggle}
+              onClick={mobile ? drawer.toggle : () => setCollapsed(!collapsed)}
             >
               {mobile ? (
                 <IconMenu2 size={20} />
@@ -89,16 +110,28 @@ export default function MainLayout({ children, title }) {
                 />
               )}
             </ActionIcon>
+            {projectPage && (
+              <Link
+                className={classes.parent}
+                href={active.link}
+              >
+                Projects
+                <IconChevronRight
+                  size={15}
+                  aria-hidden
+                />
+              </Link>
+            )}
             <Text
               fw={600}
-              fz={17}
+              className={classes.title}
               truncate
             >
-              {sectionTitle}
+              {projectPage ? title || 'Tasks' : sectionTitle}
             </Text>
           </Group>
           <Group
-            gap={6}
+            gap={4}
             wrap='nowrap'
           >
             <PageSearch sections={sections} />
@@ -106,7 +139,9 @@ export default function MainLayout({ children, title }) {
             <Notifications />
           </Group>
         </header>
-        <main className={classes.main}>{children}</main>
+        <main className={classes.main}>
+          <FormProvider>{children}</FormProvider>
+        </main>
       </div>
     </div>
   );

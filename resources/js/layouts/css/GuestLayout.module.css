@@ -28,14 +28,14 @@
 
 .form h1 {
   font-size: clamp(30px, 3.4vw, 38px);
-  letter-spacing: -0.045em;
+  letter-spacing: -0.034em;
   line-height: 1.2;
 }
 
 .form :global(.mantine-Input-input),
 .form :global(.mantine-Button-root) {
-  min-height: 46px;
-  font-size: 15px;
+  min-height: 3rem;
+  font-size: 1rem;
 }
 
 .form :global(.mantine-InputWrapper-label) {
@@ -45,6 +45,11 @@
 .scene {
   border-radius: 22px;
   background: #86aff7 url('../../../images/alpine.svg') center / cover;
+}
+
+:global([data-mantine-color-scheme='dark']) .scene {
+  background-color: #6278ad;
+  background-blend-mode: multiply;
 }
 
 @media (max-width: 47.99em) {
@@ -59,7 +64,7 @@
     position: absolute;
     top: 20px;
     inset-inline: 22px;
-    color: #102853;
+    color: light-dark(#102853, white);
   }
 
   .header button {
@@ -79,5 +84,11 @@
     grid-row: 1;
     border-radius: 0;
     background-position: center 26%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page {
+    transition: background-color 160ms, color 160ms;
   }
 }

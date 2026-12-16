@@ -1,6 +1,6 @@
 .navbar {
   height: 100dvh;
-  background: var(--surface);
+  background: var(--sidebar);
   display: flex;
   flex-direction: column;
 }
@@ -9,7 +9,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 76px;
+  min-height: var(--header-height, 4.25rem);
   padding-inline: 24px;
 }
 
@@ -18,28 +18,62 @@
   text-decoration: none;
 }
 
+.navbar[data-collapsed] .header {
+  padding-inline: 19px;
+}
+
 .links {
   flex: 1;
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: thin;
   overscroll-behavior: contain;
-  padding: 12px 14px;
+  padding: 16px 14px;
 }
 
 .links section + section {
+  position: relative;
   margin-top: 30px;
 }
 
+.navbar[data-collapsed] section + section::before {
+  content: '';
+  position: absolute;
+  inset: -15px 6px auto;
+  border-top: 1px solid var(--strong-line);
+}
+
 .links h2 {
+  overflow: hidden;
   color: var(--mantine-color-dimmed);
-  font-size: 11px;
-  line-height: 16px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   margin: 0 12px 10px;
+  height: 1rem;
+}
+
+.navbar[data-collapsed] h2 {
+  height: 0;
+  margin-bottom: 0;
+  opacity: 0;
 }
 
 .footer {
-  border-top: 1px solid var(--line);
-  padding: 12px;
+  padding: 12px 14px max(14px, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .navbar {
+    transition: background-color 160ms, color 160ms;
+  }
+
+  .header {
+    transition: padding 240ms var(--ease-out);
+  }
+
+  .links h2 {
+    transition: height 240ms var(--ease-out), margin-bottom 240ms var(--ease-out), opacity 100ms;
+  }
 }

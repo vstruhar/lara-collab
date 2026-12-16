@@ -2,7 +2,7 @@ import { ActionIcon, Tooltip, useComputedColorScheme, useMantineColorScheme } fr
 import { IconMoon, IconSun } from '@tabler/icons-react';
 
 export default function ThemeToggle() {
-  const { toggleColorScheme } = useMantineColorScheme();
+  const { toggleColorScheme } = useMantineColorScheme({ keepTransitions: true });
   const dark = useComputedColorScheme() === 'dark';
   const Icon = dark ? IconSun : IconMoon;
   const label = dark ? 'Switch to light mode' : 'Switch to dark mode';

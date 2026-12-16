@@ -1,0 +1,103 @@
+.content {
+  --form-inset: clamp(16px, 4vw, 24px);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-border), var(--mantine-shadow-xl);
+  scroll-padding-block: 88px;
+}
+
+.content .header {
+  padding: 16px var(--form-inset);
+  border-bottom: 1px solid var(--line);
+}
+
+.content .title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--mantine-h2-font-size);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.title > svg {
+  box-sizing: content-box;
+  padding: 8px;
+  flex-shrink: 0;
+  border-radius: var(--mantine-radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.title > svg > * {
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.content .close {
+  color: var(--secondary);
+  margin-inline-end: -6px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .content .close:hover {
+    color: var(--mantine-color-text);
+    background: var(--subtle);
+  }
+}
+
+.content .body {
+  padding: 20px var(--form-inset) 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .body > [role='status'] {
+    transition: opacity 200ms ease-in;
+  }
+
+  .body > form {
+    transition: opacity 130ms ease-out;
+  }
+
+  @starting-style {
+    .body > [role='status'] {
+      opacity: 0;
+    }
+
+    .body > form {
+      opacity: 0.5;
+    }
+  }
+}
+
+.content .footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 16px var(--form-inset);
+  margin: 24px calc(-1 * var(--form-inset)) 0;
+  background: var(--frost);
+  backdrop-filter: var(--blur);
+  border-top: 1px solid var(--line);
+}
+
+.content :global(.mantine-Fieldset-root) {
+  border-color: var(--line);
+  border-radius: var(--mantine-radius-md);
+  padding: 12px 16px 16px;
+  min-width: 0;
+}
+
+.content :global(.mantine-Fieldset-legend),
+.content :global(.mantine-Divider-label) {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--secondary);
+  font-weight: 600;
+}
+
+.content :global(.mantine-Chip-label) {
+  white-space: normal;
+  height: auto;
+  min-height: var(--chip-size);
+  padding-block: 6px;
+}

@@ -1,117 +1,124 @@
-import { redirectTo } from '@/utils/route';
-import { ActionIcon, Group, Menu, rem } from '@mantine/core';
-import { IconArchive, IconArchiveOff, IconDots, IconPencil } from '@tabler/icons-react';
+import { openConfirmModal } from '@/components/ConfirmModal';
+import FormLink from '@/components/FormLink';
 import { useForm } from '@inertiajs/react';
-import { openConfirmModal } from './ConfirmModal';
+import { Table, Tooltip, UnstyledButton } from '@mantine/core';
+import { IconArchive, IconArchiveOff, IconPencil } from '@tabler/icons-react';
+import classes from './css/Directory.module.css';
+
+export function EditableRow({ children }) {
+  const edit = event => {
+    const row = event.currentTarget;
+    if (
+      event.defaultPrevented ||
+      !row.contains(event.target) ||
+      event.target.closest(
+        'a, button, input, select, textarea, [role="button"], [aria-haspopup], [data-row-ignore]'
+      ) ||
+      !window.getSelection()?.isCollapsed
+    )
+      return;
+
+    row.querySelector('[data-row-edit]')?.click();
+  };
+
+  return <Table.Tr onClick={edit}>{children}</Table.Tr>;
+}
+
+function StatusAction({ item, resource, singular, name, restore, compact }) {
+  const label = restore ? 'Restore' : 'Archive';
+  const Icon = restore ? IconArchiveOff : IconArchive;
+  const form = useForm(
+    restore ? 'post' : 'delete',
+    route(resource + (restore ? '.restore' : '.destroy'), item.id),
+    {}
+  );
+
+  function confirm() {
+    const account = resource === 'clients.users' || resource === 'users';
+    const detail = restore
+      ? 'They will be able to sign in again.'
+      : 'They will lose sign-in access. Their previous work will stay in the workspace.';
+    openConfirmModal({
+      type: restore ? 'info' : 'danger',
+      title: label + ' ' + singular,
+      content: label + ' ' + name + '?' + (account ? ' ' + detail : ''),
+      confirmLabel: label,
+      onConfirm: () => form.submit({ preserveScroll: true }),
+    });
+  }
+
+  return (
+    <Tooltip
+      label={label + ' ' + singular}
+      openDelay={350}
+      disabled={!compact}
+    >
+      <UnstyledButton
+        className={classes.action}
+        data-archive={!restore || undefined}
+        aria-label={label + ' ' + name}
+        disabled={form.processing}
+        onClick={confirm}
+      >
+        <Icon
+          size={17}
+          aria-hidden
+        />
+        {!compact && <span>{label}</span>}
+      </UnstyledButton>
+    </Tooltip>
+  );
+}
 
 export default function TableRowActions({
+  resource,
+  singular,
   item,
-  editRoute,
-  editPermission,
-  archivePermission,
-  restorePermission,
+  edit,
   archive,
   restore,
   children,
 }) {
-  const archiveForm = useForm('delete', archive ? route(archive.route, item.id) : '', {});
-  const restoreForm = useForm('post', restore ? route(restore.route, item.id) : '', {});
-
-  const openArchiveModal = () =>
-    openConfirmModal({
-      type: 'danger',
-      title: archive.title,
-      content: archive.content,
-      confirmLabel: archive.confirmLabel,
-      confirmProps: { color: 'red' },
-      onConfirm: () => archiveForm.submit(),
-    });
-
-  const openRestoreModal = () =>
-    openConfirmModal({
-      type: 'info',
-      title: restore.title,
-      content: restore.content,
-      confirmLabel: restore.confirmLabel,
-      confirmProps: { color: 'blue' },
-      onConfirm: () => restoreForm.submit(),
-    });
-
+  const name = item.name ?? item.label ?? 'invoice ' + item.number;
   return (
-    <Group
-      gap={0}
-      justify='flex-end'
-      wrap='nowrap'
+    <Table.Td
+      className={classes.actions}
+      data-row-ignore
     >
-      {children}
-      {can(editPermission) && !route().params.archived && (
-        <ActionIcon
-          aria-label='Edit'
-          variant='subtle'
-          color='blue'
-          onClick={() => redirectTo(editRoute, item.id)}
+      {(edit || archive || restore || children) && (
+        <div
+          className={classes.controls}
+          role='group'
+          aria-label={'Actions for ' + name}
         >
-          <IconPencil
-            style={{ width: rem(16), height: rem(16) }}
-            stroke={1.5}
-          />
-        </ActionIcon>
+          {children}
+          {edit && (
+            <FormLink
+              data-row-edit
+              className={classes.action}
+              formRoute={resource + '.edit'}
+              params={item.id}
+              aria-label={'Edit ' + name}
+            >
+              <IconPencil
+                size={16}
+                aria-hidden
+              />
+              <span>Edit</span>
+            </FormLink>
+          )}
+          {(archive || restore) && (
+            <StatusAction
+              item={item}
+              name={name}
+              resource={resource}
+              singular={singular}
+              restore={restore}
+              compact={edit || !!children}
+            />
+          )}
+        </div>
       )}
-      {((can(archivePermission) && !route().params.archived) ||
-        (can(restorePermission) && route().params.archived)) &&
-        item.name !== 'client' && (
-          <Menu
-            withArrow
-            position='bottom-end'
-            withinPortal
-            shadow='md'
-            transitionProps={{ duration: 100, transition: 'pop-top-right' }}
-            offset={{ mainAxis: 3, alignmentAxis: 5 }}
-          >
-            <Menu.Target>
-              <ActionIcon
-                aria-label='More actions'
-                variant='subtle'
-                color='gray'
-              >
-                <IconDots
-                  style={{ width: rem(16), height: rem(16) }}
-                  stroke={1.5}
-                />
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {can(restorePermission) && route().params.archived && (
-                <Menu.Item
-                  leftSection={
-                    <IconArchiveOff
-                      style={{ width: rem(16), height: rem(16) }}
-                      stroke={1.5}
-                    />
-                  }
-                  color='blue'
-                  onClick={openRestoreModal}
-                >
-                  Restore
-                </Menu.Item>
-              )}
-              {can(archivePermission) && !route().params.archived && (
-                <Menu.Item
-                  leftSection={
-                    <IconArchive
-                      style={{ width: rem(16), height: rem(16) }}
-                      stroke={1.5}
-                    />
-                  }
-                  color='red'
-                  onClick={openArchiveModal}
-                >
-                  Archive
-                </Menu.Item>
-              )}
-            </Menu.Dropdown>
-          </Menu>
-        )}
-    </Group>
+    </Table.Td>
   );
 }

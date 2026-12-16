@@ -1,0 +1,125 @@
+.page {
+  container: profile / inline-size;
+}
+
+.layout {
+  --section-pad: clamp(18px, 2.25cqi, 26px);
+  display: grid;
+  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 2fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.actions {
+  grid-area: 1 / 2;
+}
+
+.identity,
+.photoControls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.layout > section:first-of-type {
+  display: grid;
+  align-self: stretch;
+  grid-template-rows: 1fr auto;
+}
+.avatar {
+  --avatar-size: 104px;
+}
+.identity {
+  justify-content: center;
+  padding: 30px var(--section-pad) 24px;
+  gap: 16px;
+}
+
+.caption {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.photoControls {
+  border-top: 1px solid var(--line);
+  padding: 22px var(--section-pad);
+  gap: 9px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 18px;
+}
+
+.fields :global(.mantine-PasswordInput-visibilityToggle) svg > * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+}
+
+@container profile (width < 800px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .layout > section:first-of-type {
+    grid-template-rows: auto;
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 40%);
+    align-items: center;
+  }
+  .identity {
+    padding: var(--section-pad);
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: start;
+  }
+  .caption :global(.mantine-Group-root) {
+    justify-content: flex-start;
+  }
+  .avatar {
+    --avatar-size: 76px;
+  }
+  .photoControls {
+    border: 0;
+    border-inline-start: 1px solid var(--line);
+    padding: 8px var(--section-pad);
+    margin-block: var(--section-pad);
+  }
+  .actions {
+    grid-area: auto;
+    position: sticky;
+    bottom: 0;
+    padding: 12px var(--gutter);
+    margin-inline: calc(-1 * var(--gutter));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    z-index: 2;
+  }
+  .fields input {
+    scroll-margin-bottom: 108px;
+  }
+}
+
+@container profile (width < 560px) {
+  .layout > section:first-of-type {
+    display: block;
+  }
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .photoControls {
+    border: 0;
+    padding: 0 var(--section-pad) var(--section-pad);
+    margin: 0;
+    align-items: flex-start;
+    text-align: start;
+  }
+  .actions button {
+    flex: 1 1 auto;
+  }
+  .actions button:not(:only-child) {
+    padding-inline: 10px;
+  }
+}

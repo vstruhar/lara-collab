@@ -3,16 +3,32 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 8px 4px;
-  border-radius: var(--mantine-radius-sm);
+  padding: 10px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  box-shadow: var(--shadow-border);
+  transition: background-color 120ms;
+  border-radius: var(--mantine-radius-md);
+}
+
+.user[data-collapsed] {
+  padding: 3px;
+  border-radius: var(--mantine-radius-xl);
+  background: transparent;
+  box-shadow: none;
 }
 
 .user[data-expanded] {
-  background: var(--subtle);
+  background: var(--surface);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .user {
+    transition: background-color 120ms, padding 240ms var(--ease-out);
+  }
 }
 
 @media (hover: hover) {
   .user:hover {
-    background: var(--subtle);
+    background: var(--surface);
   }
 }

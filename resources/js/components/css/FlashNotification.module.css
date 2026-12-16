@@ -1,7 +1,11 @@
 .container {
   position: fixed;
-  top: 15px;
+  top: max(15px, env(safe-area-inset-top));
   left: 50%;
+  translate: -50% 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-floating);
+  border-radius: var(--mantine-radius-md);
   z-index: 99999;
   width: min(440px, calc(100vw - 24px));
 }
@@ -9,20 +13,29 @@
 .icon {
   margin-top: 0;
   align-items: normal;
-  width: calc(2.5rem * var(--mantine-scale));
-  height: calc(2.5rem * var(--mantine-scale));
+  width: 1.625rem;
+  height: 1.625rem;
 }
 
-.title {
+.container .title {
   margin-bottom: 2px;
 }
 
 .label {
   font-size: var(--mantine-font-size-md);
+  color: var(--mantine-color-text);
   user-select: none;
 }
 
 .message {
-  font-size: var(--mantine-font-size-xs);
-  user-select: none;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+
+.container .close {
+  width: 2rem;
+  height: 2rem;
+  margin: -4px -4px 0 0;
+  color: var(--secondary);
 }

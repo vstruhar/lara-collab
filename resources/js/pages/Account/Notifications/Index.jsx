@@ -1,106 +1,169 @@
+import Card from '@/components/Card';
+import CountFilters from '@/components/CountFilters';
 import EmptyWithIcon from '@/components/EmptyWithIcon';
-import Notification from '@/components/Notification';
-import useNotificationsStore from '@/hooks/store/useNotificationsStore';
-import ContainerBox from '@/layouts/ContainerBox';
+import Notification, { MarkAllRead, notificationKind } from '@/components/Notification';
+import { useInbox } from '@/hooks/store/useNotificationsStore';
 import Layout from '@/layouts/MainLayout';
-import { day, diffForHumans } from '@/utils/datetime';
-import { redirectToUrl } from '@/utils/route';
-import { usePage } from '@inertiajs/react';
-import { Center, Grid, Group, Stack, Text, Title, UnstyledButton } from '@mantine/core';
-import { IconMessage } from '@tabler/icons-react';
+import { useRemember } from '@inertiajs/react';
+import { Button, CloseButton, TextInput, Title } from '@mantine/core';
+import { IconAt, IconBell, IconChecks, IconSearch } from '@tabler/icons-react';
+import dayjs from 'dayjs';
 import classes from './css/Index.module.css';
 
-const NotificationsIndex = () => {
-  const { groups } = usePage().props;
-  const { markAsRead } = useNotificationsStore();
-  const dates = Object.keys(groups);
+const filters = { all: 'All', unread: 'Unread', mentions: 'Mentions' };
 
-  const open = notification => {
-    if (notification.read_at === null) markAsRead(notification);
-    redirectToUrl(notification.link);
-  };
+function DateHeading({ date, count }) {
+  const day = dayjs(date);
+  const today = dayjs();
+  const heading = day.isSame(today, 'day')
+    ? 'Today'
+    : day.isSame(today.subtract(1, 'day'), 'day')
+      ? 'Yesterday'
+      : day.format('dddd');
 
   return (
-    <>
-      <Grid
-        justify='space-between'
-        align='flex-end'
-        gap='xl'
-        mb='lg'
-      >
-        <Grid.Col span='auto'>
-          <Title order={1}>Notifications</Title>
-        </Grid.Col>
-        <Grid.Col span='content'></Grid.Col>
-      </Grid>
-
-      <ContainerBox maw={550}>
-        {dates.length ? (
-          <Stack gap={20}>
-            {dates.map(date => (
-              <div key={date}>
-                <Group
-                  justify='space-between'
-                  align='center'
-                  mb={10}
-                >
-                  <Text
-                    fz={21}
-                    fw={600}
-                  >
-                    {date}
-                  </Text>
-                  <div>
-                    <Text
-                      fz={14}
-                      fw={500}
-                      align='right'
-                    >
-                      {day(groups[date][0].created_at)}
-                    </Text>
-                    <Text
-                      fz={11}
-                      c='dimmed'
-                      mt={-2}
-                    >
-                      {diffForHumans(groups[date][0].created_at)}
-                    </Text>
-                  </div>
-                </Group>
-                <Stack gap={14}>
-                  {groups[date].map(item => (
-                    <UnstyledButton
-                      key={item.id}
-                      onClick={() => open(item)}
-                      opacity={item.read_at ? 0.5 : 1}
-                      className={classes.notification}
-                    >
-                      <Notification
-                        title={item.title}
-                        subtitle={item.subtitle}
-                        datetime={item.created_at}
-                        read={item.read_at !== null}
-                      />
-                    </UnstyledButton>
-                  ))}
-                </Stack>
-              </div>
-            ))}
-          </Stack>
-        ) : (
-          <Center mih={160}>
-            <EmptyWithIcon
-              title='No notifications'
-              subtitle='You’re all caught up.'
-              icon={IconMessage}
-            />
-          </Center>
-        )}
-      </ContainerBox>
-    </>
+    <h2 className={classes.date}>
+      {heading}
+      <time dateTime={date}>
+        {day.format(day.isSame(today, 'year') ? 'MMMM D' : 'MMM D, YYYY')}
+      </time>
+      <span>
+        {count} {count === 1 ? 'notification' : 'notifications'}
+      </span>
+    </h2>
   );
-};
+}
+
+function NotificationsIndex() {
+  const inbox = useInbox();
+  const [search, setSearch] = useRemember('', 'Notifications.search');
+  const [filter, setFilter] = useRemember('all', 'Notifications.filter');
+  const query = search.trim().toLowerCase();
+  const results = inbox.items.filter(item =>
+    [item.title, item.subtitle].some(value => value?.toLowerCase().includes(query))
+  );
+  const lists = {
+    all: results,
+    unread: results.filter(item => item.unread),
+    mentions: results.filter(item => notificationKind(item.type) === 'mention'),
+  };
+  const days = new Map();
+  for (const item of lists[filter]) {
+    const date = dayjs(item.created_at).format('YYYY-MM-DD');
+    if (!days.has(date)) days.set(date, []);
+    days.get(date).push(item);
+  }
+
+  return (
+    <div className={classes.page}>
+      <div className={classes.heading}>
+        <Title>Notifications</Title>
+        <TextInput
+          className={classes.search}
+          placeholder='Search notifications'
+          aria-label='Search notifications'
+          value={search}
+          leftSection={
+            <IconSearch
+              size={17}
+              aria-hidden
+            />
+          }
+          onChange={event => setSearch(event.currentTarget.value)}
+          onKeyDown={event => {
+            if (event.key === 'Escape') setSearch('');
+          }}
+          rightSection={
+            search && (
+              <CloseButton
+                aria-label='Clear search'
+                onClick={() => setSearch('')}
+              />
+            )
+          }
+        />
+        <MarkAllRead inbox={inbox} />
+      </div>
+      <CountFilters
+        label='Filter notifications'
+        options={filters}
+        counts={{
+          all: results.length,
+          unread: lists.unread.length,
+          mentions: lists.mentions.length,
+        }}
+        value={filter}
+        onChange={setFilter}
+      />
+      <Card>
+        {days.size ? (
+          Array.from(days, ([date, items]) => (
+            <section
+              key={date}
+              className={classes.group}
+            >
+              <DateHeading
+                date={date}
+                count={items.length}
+              />
+              <ol className={classes.list}>
+                {items.map(item => (
+                  <Notification
+                    key={item.id}
+                    item={item}
+                    markAsRead={inbox.markAsRead}
+                  />
+                ))}
+              </ol>
+            </section>
+          ))
+        ) : (
+          <div
+            className={classes.empty}
+            role='status'
+          >
+            {query ? (
+              <EmptyWithIcon
+                title='No matching notifications'
+                subtitle='Try another name, task or project.'
+                icon={IconSearch}
+              />
+            ) : filter === 'unread' ? (
+              <EmptyWithIcon
+                title='You’re all caught up'
+                subtitle='You have no unread notifications.'
+                icon={IconChecks}
+              />
+            ) : filter === 'mentions' ? (
+              <EmptyWithIcon
+                title='No mentions yet'
+                subtitle='You’ll see mentions from tasks and comments here.'
+                icon={IconAt}
+              />
+            ) : (
+              <EmptyWithIcon
+                title='No notifications yet'
+                subtitle='New tasks, comments and mentions will appear here.'
+                icon={IconBell}
+              />
+            )}
+            {(query || filter !== 'all') && (
+              <Button
+                variant='light'
+                onClick={() => {
+                  setSearch('');
+                  setFilter('all');
+                }}
+              >
+                {query ? 'Clear filters' : 'Show all notifications'}
+              </Button>
+            )}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
 
 NotificationsIndex.layout = page => <Layout title='Notifications'>{page}</Layout>;
-
 export default NotificationsIndex;

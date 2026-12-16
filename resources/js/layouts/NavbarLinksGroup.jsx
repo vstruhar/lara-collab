@@ -1,49 +1,108 @@
 import { Link } from '@inertiajs/react';
-import { Collapse, UnstyledButton } from '@mantine/core';
+import { Collapse, Menu, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useState } from 'react';
 import classes from './css/NavbarLinksGroup.module.css';
 
-export default function NavbarLinksGroup({ item, onClose }) {
-  const [opened, setOpened] = useState(item.active);
-  const content = (
-    <>
+function NavControl({ item, collapsed, ...props }) {
+  const control = (
+    <UnstyledButton
+      {...props}
+      component={item.links ? 'button' : Link}
+      className={classes.control}
+      aria-label={collapsed ? item.label : undefined}
+      data-active={item.active || undefined}
+    >
       <item.icon
         size={20}
         stroke={item.active ? 2.4 : 1.8}
+        aria-hidden
       />
-      {item.label}
-    </>
+      {!collapsed && item.label}
+      {!collapsed && item.links && (
+        <IconChevronDown
+          size={15}
+          className={classes.chevron}
+          aria-hidden
+        />
+      )}
+    </UnstyledButton>
   );
+
+  if (!collapsed) return control;
+
+  return (
+    <Tooltip
+      label={item.label}
+      position='right'
+      offset={18}
+      openDelay={250}
+      events={{ hover: true, focus: true, touch: false }}
+      disabled={props['aria-expanded']}
+    >
+      {control}
+    </Tooltip>
+  );
+}
+
+export default function NavbarLinksGroup({ item, onClose, collapsed }) {
+  const [opened, setOpened] = useState(item.active);
 
   if (!item.links) {
     return (
-      <Link
+      <NavControl
+        item={item}
+        collapsed={collapsed}
         href={item.link}
         onClick={onClose}
-        className={classes.control}
         aria-current={item.active ? 'page' : undefined}
-      >
-        {content}
-      </Link>
+      />
     );
   }
 
   return (
     <>
-      <UnstyledButton
-        onClick={() => setOpened(!opened)}
-        className={classes.control}
-        aria-expanded={opened}
-        data-active={item.active || undefined}
-      >
-        {content}
-        <IconChevronDown
-          size={15}
-          className={classes.chevron}
+      {collapsed ? (
+        <Menu
+          position='right-start'
+          offset={18}
+          width={200}
+          shadow='md'
+        >
+          <Menu.Target>
+            <NavControl
+              item={item}
+              collapsed
+              aria-current={item.active || undefined}
+            />
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Label>{item.label}</Menu.Label>
+            {item.links.map(child => (
+              <Menu.Item
+                key={child.label}
+                component={Link}
+                href={child.link}
+                aria-current={child.active ? 'page' : undefined}
+                className={classes.menuLink}
+              >
+                {child.label}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
+      ) : (
+        <NavControl
+          item={item}
+          onClick={() => setOpened(!opened)}
+          aria-expanded={opened}
         />
-      </UnstyledButton>
-      <Collapse expanded={opened}>
+      )}
+      <Collapse
+        expanded={!collapsed && opened}
+        inert={collapsed || !opened}
+        transitionTimingFunction='var(--ease-out)'
+      >
         {item.links.map(child => (
           <Link
             key={child.label}

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PricingType;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -39,6 +40,18 @@ class Project extends Model implements AuditableContract
     protected $casts = [
         'default_pricing_type' => PricingType::class,
     ];
+
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        if ($user->isAdmin()) {
+            return;
+        }
+
+        $query->where(function (Builder $access) use ($user) {
+            $access->whereHas('clientCompany.clients', fn ($query) => $query->whereKey($user->id))
+                ->orWhereHas('users', fn ($query) => $query->whereKey($user->id));
+        });
+    }
 
     public function clientCompany(): BelongsTo
     {

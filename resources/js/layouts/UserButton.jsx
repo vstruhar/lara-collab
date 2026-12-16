@@ -4,13 +4,13 @@ import { Avatar, Menu, Text, UnstyledButton } from '@mantine/core';
 import { IconBell, IconSelector, IconLogout, IconUser } from '@tabler/icons-react';
 import classes from './css/UserButton.module.css';
 
-export default function UserButton({ onClose, version }) {
+export default function UserButton({ onClose, collapsed }) {
   const { user } = usePage().props.auth;
 
   return (
     <Menu
-      position='top-start'
-      offset={8}
+      position={collapsed ? 'right-end' : 'top-start'}
+      offset={collapsed ? 18 : 8}
       width={210}
       shadow='md'
     >
@@ -18,6 +18,7 @@ export default function UserButton({ onClose, version }) {
         <UnstyledButton
           className={classes.user}
           aria-label='Account menu'
+          data-collapsed={collapsed || undefined}
         >
           <Avatar
             src={user.avatar}
@@ -27,30 +28,34 @@ export default function UserButton({ onClose, version }) {
           >
             {getInitials(user.name)}
           </Avatar>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <Text
-              size='sm'
-              fw={600}
-              lineClamp={2}
-            >
-              {user.name}
-            </Text>
-            <Text
-              c='dimmed'
-              size='xs'
-              truncate
-            >
-              {user.job_title || user.email}
-            </Text>
-          </div>
-          <IconSelector
-            size={18}
-            stroke={1.8}
-          />
+          {!collapsed && (
+            <>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  size='sm'
+                  fw={600}
+                  lineClamp={2}
+                >
+                  {user.name}
+                </Text>
+                <Text
+                  c='dimmed'
+                  size='xs'
+                  truncate
+                >
+                  {user.job_title || user.email}
+                </Text>
+              </div>
+              <IconSelector
+                size={18}
+                stroke={1.8}
+              />
+            </>
+          )}
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Label>Account</Menu.Label>
+        <Menu.Label>{collapsed ? user.name : 'Account'}</Menu.Label>
         <Menu.Item
           component={Link}
           href={route('account.profile.edit')}
@@ -75,7 +80,6 @@ export default function UserButton({ onClose, version }) {
         >
           Log out
         </Menu.Item>
-        {version && <Menu.Label>LaraCollab v{version}</Menu.Label>}
       </Menu.Dropdown>
     </Menu>
   );

@@ -1,25 +1,31 @@
-import { Table } from "@mantine/core";
-import TableHeaderCell from "./TableHeaderCell";
-import useSorting from "@/hooks/useSorting";
+import { Table } from '@mantine/core';
+import TableHeaderCell from './TableHeaderCell';
+import classes from './css/Directory.module.css';
 
-export default function TableHead({ columns, sort }) {
-  const [sortBy, reverseSortDirection, setSorting] = useSorting(sort);
-
+export default function TableHead({ columns, actions, sort, onSort }) {
   return (
     <Table.Thead>
       <Table.Tr>
-        {columns.map((item) => (
+        {columns.map(({ field, label, width }) => (
           <TableHeaderCell
-            key={item.column || item.label}
-            column={item.column}
-            sorted={sortBy === item.column}
-            reversed={reverseSortDirection}
-            sortable={item.sortable}
-            onSort={() => setSorting(item.column)}
+            key={label}
+            width={width}
+            sortable={!!field}
+            sorted={!!sort[field]}
+            reversed={sort[field] === 'desc'}
+            onSort={() => onSort(field)}
           >
-            {item.label}
+            {label}
           </TableHeaderCell>
         ))}
+        {actions && (
+          <TableHeaderCell
+            sortable={false}
+            className={classes.actionHeader}
+          >
+            Actions
+          </TableHeaderCell>
+        )}
       </Table.Tr>
     </Table.Thead>
   );

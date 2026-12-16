@@ -16,10 +16,13 @@ class UserService
     public static function storeOrFetchAvatar(User $user, ?UploadedFile $avatar): ?string
     {
         if ($avatar) {
-            $filename = $user->id.'.'.$avatar->clientExtension();
+            $filename = $user->id.'.'.$avatar->extension();
             $avatar->storePubliclyAs('public/avatars', $filename);
 
-            return "/storage/avatars/{$user->id}.jpg";
+            // Refresh cached images when a replacement reuses the same URL.
+            $path = "/storage/avatars/{$filename}";
+
+            return $user->avatar ? $path.'?v='.substr(sha1_file($avatar->path()), 0, 12) : $path;
         } else {
             $filepath = storage_path("app/public/avatars/{$user->id}.jpg");
 

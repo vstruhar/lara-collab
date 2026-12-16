@@ -2,11 +2,21 @@ import { Table, UnstyledButton } from '@mantine/core';
 import { IconSelector, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import classes from './css/TableHeader.module.css';
 
-export default function TableHeader({ children, reversed, sorted, sortable, onSort }) {
+export default function TableHeader({
+  children,
+  reversed,
+  sorted,
+  sortable,
+  onSort,
+  width,
+  className = '',
+}) {
   const Icon = sorted ? (reversed ? IconChevronDown : IconChevronUp) : IconSelector;
   return (
     <Table.Th
-      className={classes.th}
+      className={classes.th + ' ' + className}
+      style={{ '--column-width': width }}
+      data-sortable={sortable || undefined}
       aria-sort={sorted ? (reversed ? 'descending' : 'ascending') : undefined}
     >
       {sortable !== false ? (

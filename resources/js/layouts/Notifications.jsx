@@ -1,119 +1,109 @@
 import EmptyWithIcon from '@/components/EmptyWithIcon';
-import Notification from '@/components/Notification';
-import useNotificationsStore from '@/hooks/store/useNotificationsStore';
-import { redirectTo, redirectToUrl } from '@/utils/route';
-import { ActionIcon, Center, Group, Indicator, Menu, Title, UnstyledButton } from '@mantine/core';
-import { IconBell, IconMessage } from '@tabler/icons-react';
-
+import Notification, { MarkAllRead } from '@/components/Notification';
+import { useInbox } from '@/hooks/store/useNotificationsStore';
+import { Link } from '@inertiajs/react';
+import { ActionIcon, Indicator, Popover } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { IconArrowRight, IconBell, IconBellFilled } from '@tabler/icons-react';
 import classes from './css/Notifications.module.css';
 
 export default function Notifications() {
-  const { notifications, markAsRead, markAllAsRead } = useNotificationsStore();
-  const unreadCount = notifications.filter(item => item.read_at === null).length;
-
-  const open = notification => {
-    if (notification.read_at === null) markAsRead(notification);
-    redirectToUrl(notification.link);
-  };
+  const inbox = useInbox();
+  const [opened, { toggle, close }] = useDisclosure();
+  const Bell = opened ? IconBellFilled : IconBell;
+  const { unreadCount } = inbox;
 
   return (
-    <Menu
+    <Popover
+      opened={opened}
+      onDismiss={close}
       position='bottom-end'
+      offset={12}
       withinPortal
-      shadow='md'
-      transitionProps={{ duration: 100, transition: 'pop-top-right' }}
-      offset={{ mainAxis: 10, alignmentAxis: 8 }}
+      trapFocus
+      returnFocus
+      width='min(414px, calc(100vw - 24px))'
+      transitionProps={{ duration: 120, transition: 'pop-top-right' }}
     >
       <Indicator
         color='red'
-        disabled={unreadCount === 0}
-        label={unreadCount}
-        offset={3}
-        size={16}
-        className={classes.indicator}
+        disabled={!unreadCount}
+        label={unreadCount > 99 ? '99+' : unreadCount}
+        offset={4}
+        size={17}
+        classNames={{ indicator: classes.badge }}
       >
-        <Menu.Target>
+        <Popover.Target>
           <ActionIcon
             aria-label={`Notifications, ${unreadCount} unread`}
             size='lg'
             variant='subtle'
             color='gray'
-            c='var(--secondary)'
+            className={classes.bell}
+            onClick={toggle}
           >
-            <IconBell
+            <Bell
               size={20}
-              stroke={1.8}
+              aria-hidden
             />
           </ActionIcon>
-        </Menu.Target>
+        </Popover.Target>
+      </Indicator>
 
-        <Menu.Dropdown
-          w='min(380px, calc(100vw - 24px))'
-          mah='min(550px, 80dvh)'
-          p={12}
-        >
-          <Group
-            justify='space-between'
-            m={10}
-            ml={15}
+      <Popover.Dropdown
+        className={classes.popup}
+        p={0}
+      >
+        <div className={classes.heading}>
+          <h2
+            data-autofocus
+            tabIndex={-1}
           >
-            <Title order={4}>Notifications</Title>
-            {unreadCount > 0 && (
-              <UnstyledButton
-                fz={11}
-                onClick={markAllAsRead}
-                className={classes.link}
-              >
-                Mark all as read
-              </UnstyledButton>
-            )}
-          </Group>
-
-          <Menu.Divider />
-
-          {notifications.length ? (
-            notifications.map(notification => (
-              <Menu.Item
-                key={notification.id}
-                onClick={() => open(notification)}
-                opacity={notification.read_at ? 0.6 : 1}
-                className={classes.notification}
-              >
-                <Notification
-                  title={notification.title}
-                  subtitle={notification.subtitle}
-                  datetime={notification.created_at}
-                  read={notification.read_at !== null}
-                />
-              </Menu.Item>
+            Notifications
+          </h2>
+          {unreadCount > 0 && (
+            <MarkAllRead
+              inbox={inbox}
+              compact
+            />
+          )}
+        </div>
+        <ol className={classes.list}>
+          {inbox.items.length ? (
+            inbox.items.slice(0, 6).map(item => (
+              <Notification
+                key={item.id}
+                item={item}
+                markAsRead={inbox.markAsRead}
+                compact
+                onOpen={close}
+              />
             ))
           ) : (
-            <Center mih={100}>
+            <li className={classes.empty}>
               <EmptyWithIcon
-                title='No notifications'
-                subtitle='You’re all caught up.'
-                icon={IconMessage}
-                titleFontSize={17}
+                title='No notifications yet'
+                subtitle='New tasks, comments and mentions will appear here.'
+                icon={IconBell}
+                titleFontSize={16}
                 subtitleFontSize={13}
-                iconSize={38}
+                iconSize={32}
               />
-            </Center>
+            </li>
           )}
-
-          <Menu.Divider />
-
-          <UnstyledButton
-            fz={13}
-            fw={500}
-            onClick={() => redirectTo('notifications')}
-            mx={13}
-            my={6}
-            className={classes.link}
-          >
-            View all notifications
-          </UnstyledButton>
-        </Menu.Dropdown>
-      </Indicator>
-    </Menu>
+        </ol>
+        <Link
+          className={classes.footer}
+          href={route('notifications')}
+          onClick={close}
+        >
+          View all notifications
+          <IconArrowRight
+            size={16}
+            aria-hidden
+          />
+        </Link>
+      </Popover.Dropdown>
+    </Popover>
   );
 }

@@ -1,26 +1,49 @@
 import Logo from '@/components/Logo';
 import { Link, usePage } from '@inertiajs/react';
-import { CloseButton } from '@mantine/core';
+import { CloseButton, Group, Text, Tooltip } from '@mantine/core';
 import NavbarLinksGroup from './NavbarLinksGroup';
 import UserButton from './UserButton';
 import classes from './css/NavBarNested.module.css';
 
-export default function Sidebar({ sections, onClose }) {
+export default function Sidebar({ sections, onClose, collapsed = false }) {
   const { version } = usePage().props;
 
   return (
     <nav
       className={classes.navbar}
       aria-label='Main'
+      data-collapsed={collapsed || undefined}
     >
       <div className={classes.header}>
-        <Link
-          href={route('dashboard')}
-          onClick={onClose}
-          aria-label='LaraCollab dashboard'
+        <Group
+          gap={8}
+          wrap='nowrap'
         >
-          <Logo />
-        </Link>
+          <Tooltip
+            disabled={!collapsed || !version}
+            label={`LaraCollab v${version}`}
+            position='right'
+            offset={18}
+            openDelay={250}
+            events={{ hover: true, focus: true, touch: false }}
+          >
+            <Link
+              href={route('dashboard')}
+              onClick={onClose}
+              aria-label='LaraCollab dashboard'
+            >
+              <Logo compact={collapsed} />
+            </Link>
+          </Tooltip>
+          {!collapsed && version && (
+            <Text
+              size='xs'
+              c='dimmed'
+            >
+              v{version}
+            </Text>
+          )}
+        </Group>
         {onClose && (
           <CloseButton
             aria-label='Close navigation'
@@ -37,6 +60,7 @@ export default function Sidebar({ sections, onClose }) {
                 key={item.label}
                 item={item}
                 onClose={onClose}
+                collapsed={collapsed}
               />
             ))}
           </section>
@@ -45,7 +69,7 @@ export default function Sidebar({ sections, onClose }) {
       <div className={classes.footer}>
         <UserButton
           onClose={onClose}
-          version={version}
+          collapsed={collapsed}
         />
       </div>
     </nav>
