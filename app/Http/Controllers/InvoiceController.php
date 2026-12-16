@@ -2,20 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Invoice\CreateInvoice;
-use App\Actions\Invoice\UpdateInvoice;
+use App\Actions\Invoice\SaveInvoice;
 use App\Http\Requests\Invoice\StoreInvoiceRequest;
 use App\Http\Requests\Invoice\UpdateInvoiceRequest;
 use App\Http\Resources\Invoice\InvoiceResource;
 use App\Models\ClientCompany;
-use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\OwnerCompany;
 use App\Models\Project;
-use App\Models\Task;
-use App\Services\InvoiceService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -58,72 +53,70 @@ class InvoiceController extends Controller
     {
         return Inertia::render('Invoices/Create', [
             'nextNumber' => Invoice::getNextNumber(),
-            'taxBasisPoints' => (int) OwnerCompany::value('tax'),
             'dueDate' => today()->addWeeks(2)->toDateString(),
-            'projects' => Project::orderBy('name')->get(['id', 'name', 'client_company_id', 'rate']),
-            'clientCompanies' => ClientCompany::has('projects')
-                ->with(['currency'])
-                ->orderBy('name')
-                ->get(['id', 'name', 'currency_id']),
-            'dropdowns' => [
-                'clientCompanies' => ClientCompany::dropdownValues(['hasProjects']),
-                'currencies' => Currency::dropdownValues(),
-            ],
+            ...$this->formOptions(),
         ]);
     }
 
     public function store(StoreInvoiceRequest $request)
     {
         $data = $request->validated();
-        $this->authorizeTaskSelection($request, $data);
-
-        $invoice = (new CreateInvoice)->create($data);
-
-        InvoiceService::generate($invoice);
+        $this->authorizeProjects($data);
+        (new SaveInvoice)->save(new Invoice, $data);
 
         return redirect()->route('invoices.index')->success('Invoice created', 'A new invoice was successfully created.');
     }
 
     public function edit(Invoice $invoice)
     {
+        $this->authorizeExistingProjects($invoice);
+        $invoice->load('tasks:id,invoice_id,project_id');
+        $selectedProjects = $invoice->tasks->pluck('project_id')->unique()->values();
+
         return Inertia::render('Invoices/Edit', [
-            'invoice' => $invoice->load('tasks:id,invoice_id'),
-            'projects' => Project::orderBy('name')->get(['id', 'name', 'client_company_id', 'rate']),
-            'selectedProjects' => DB::table('tasks')
-                ->where('invoice_id', $invoice->id)
-                ->groupBy('project_id')
-                ->get(['project_id'])
-                ->pluck('project_id'),
-            'clientCompanies' => ClientCompany::has('projects')
+            'invoice' => $invoice,
+            'selectedProjects' => $selectedProjects,
+            'projectTasks' => Project::whereKey($selectedProjects->all())
+                ->withInvoiceTasksFor(auth()->user(), $invoice->id)->get(),
+            'dueDate' => $invoice->due_date ?? $invoice->created_at->copy()->addWeeks(2)->toDateString(),
+            ...$this->formOptions(),
+        ]);
+    }
+
+    private function formOptions(): array
+    {
+        $projects = Project::visibleTo(auth()->user())->orderBy('name')->get(['id', 'name', 'client_company_id', 'rate']);
+
+        return [
+            'taxBasisPoints' => (int) OwnerCompany::value('tax'),
+            'projects' => $projects,
+            'clientCompanies' => ClientCompany::whereKey($projects->pluck('client_company_id')->unique()->all())
                 ->with(['currency'])
                 ->orderBy('name')
                 ->get(['id', 'name', 'currency_id']),
-            'dropdowns' => [
-                'clientCompanies' => ClientCompany::dropdownValues(['hasProjects']),
-                'currencies' => Currency::dropdownValues(),
-            ],
-        ]);
+        ];
     }
 
     public function update(Invoice $invoice, UpdateInvoiceRequest $request)
     {
         $data = $request->validated();
-        $this->authorizeTaskSelection($request, $data);
-
-        // Updating an invoice also detaches its previous tasks.
-        $existingProjectIds = $invoice->tasks()->withoutGlobalScope('ordered')->distinct()->pluck('project_id');
-        foreach (Project::withArchived()->whereKey($existingProjectIds->all())->get() as $project) {
-            $this->authorize('view', $project);
-        }
-
-        $invoice = (new UpdateInvoice)->update($invoice, $data);
-
-        InvoiceService::generate($invoice);
+        $this->authorizeProjects($data);
+        $this->authorizeExistingProjects($invoice);
+        (new SaveInvoice)->save($invoice, $data);
 
         return redirect()->route('invoices.index')->success('Invoice updated', 'The invoice was successfully updated.');
     }
 
-    private function authorizeTaskSelection(Request $request, array $data): void
+    private function authorizeExistingProjects(Invoice $invoice): void
+    {
+        // Updating an invoice also detaches its previous tasks.
+        $existingProjectIds = $invoice->tasks()->withArchived()->withoutGlobalScope('ordered')->distinct()->pluck('project_id');
+        foreach (Project::withArchived()->whereKey($existingProjectIds->all())->get() as $project) {
+            $this->authorize('view', $project);
+        }
+    }
+
+    private function authorizeProjects(array $data): void
     {
         $projects = Project::whereKey($data['projects'])->get();
 
@@ -135,14 +128,8 @@ class InvoiceController extends Controller
             $this->authorize('view', $project);
         }
 
-        $taskCount = Task::query()
-            ->visibleTo($request->user())
-            ->whereIn('project_id', $projects->modelKeys())
-            ->whereKey($data['tasks'])
-            ->count();
-
-        if ($taskCount !== count($data['tasks'])) {
-            throw ValidationException::withMessages(['tasks' => 'Select tasks from the selected projects.']);
+        if ($projects->contains(fn (Project $project) => $project->client_company_id !== (int) $data['client_company_id'])) {
+            throw ValidationException::withMessages(['projects' => 'Select projects belonging to the invoice client.']);
         }
     }
 

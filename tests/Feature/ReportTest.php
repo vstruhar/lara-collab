@@ -37,6 +37,24 @@ beforeEach(function () {
     ]);
 });
 
+it('omits running timers from both logged time reports until stopped', function () {
+    $this->task->timeLogs()->delete();
+    $this->task->timeLogs()->create(['user_id' => $this->admin->id, 'timer_start' => now()->timestamp]);
+    $this->get(route('reports.logged-time.sum'))->assertInertia(fn (Assert $page) => $page->has('projects', 0));
+    $this->get(route('reports.logged-time.daily'))->assertInertia(fn (Assert $page) => $page
+        ->has('users', 0)->has('items', 0));
+});
+
+it('includes unassigned fixed work in the total without attributing it to a user', function () {
+    $this->task->update(['assigned_to_user_id' => null]);
+    $this->get(route('reports.fixed-price.sum'))->assertInertia(fn (Assert $page) => $page
+        ->has('users', 1)->where('users.0.user_id', null)
+        ->where('users.0.user_name', 'Unassigned')
+        ->where('users.0.total_fixed_price', fn ($value) => (int) $value === 2500));
+    $this->get(route('reports.fixed-price.sum', ['users' => [$this->admin->id]]))
+        ->assertInertia(fn (Assert $page) => $page->has('users', 0));
+});
+
 it('shows the logged time sum report', function () {
     $this->get(route('reports.logged-time.sum'))
         ->assertOk()

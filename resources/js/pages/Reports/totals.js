@@ -8,13 +8,15 @@ export function sum(rows, field) {
   return rows.reduce((total, row) => total + Number(row[field]), 0);
 }
 
-export function projectTotals(rows) {
+export function projectTotals(rows, billable = true) {
   const people = rows.map(row => {
-    const time = Number(row.total_minutes) / 60;
+    const minutes = Number(row.total_minutes);
+    const expense = Math.round((minutes * row.user_rate) / 60);
+    const revenue = billable ? Math.round((minutes * row.project_rate) / 60) : 0;
     return {
       ...row,
-      expense: time * row.user_rate,
-      profit: time * (row.project_rate - row.user_rate),
+      expense,
+      profit: revenue - expense,
     };
   });
   return {

@@ -92,7 +92,7 @@ class Task extends Model implements AuditableContract, Sortable
     ];
 
     public array $defaultWith = [
-        'project:id,name',
+        'project:id,name,rate',
         'createdByUser:id,name,avatar',
         'assignedToUser:id,name,avatar',
         'subscribedUsers:id',
@@ -157,6 +157,14 @@ class Task extends Model implements AuditableContract, Sortable
     public function isHiddenFrom(User $user): bool
     {
         return $this->hidden_from_clients && $user->hasRole('client');
+    }
+
+    public function scopeAvailableForInvoice(Builder $query, ?int $invoiceId = null): void
+    {
+        $query->whereNotNull('completed_at')
+            ->where('billable', true)
+            ->where(fn ($tasks) => $tasks->whereNull('invoice_id')
+                ->when($invoiceId, fn ($tasks) => $tasks->orWhere('invoice_id', $invoiceId)));
     }
 
     public function loadDefault()
@@ -242,12 +250,12 @@ class Task extends Model implements AuditableContract, Sortable
 
         // For hourly pricing, calculate based on time logs if needed
         if ($this->isHourly()) {
-            $this->loadMissing('timeLogs');
-
-            $totalMinutes = $this->timeLogs->sum('minutes');
+            $totalMinutes = array_key_exists('total_minutes', $this->attributes)
+                ? (int) $this->total_minutes
+                : $this->timeLogs->sum('minutes');
             $hourlyRate = $this->project->rate ?? 0;
 
-            return (int) ($totalMinutes / 60 * $hourlyRate);
+            return (int) round($totalMinutes * $hourlyRate / 60);
         }
 
         return null;

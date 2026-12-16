@@ -20,7 +20,7 @@ class CreateTask
             if (isset($data['pricing_type']) && $data['pricing_type'] === PricingType::HOURLY->value) {
                 $data['fixed_price'] = null;
             } elseif (isset($data['fixed_price']) && isset($data['pricing_type']) && $data['pricing_type'] === PricingType::FIXED->value) {
-                $data['fixed_price'] = (int) ($data['fixed_price'] * 100);
+                $data['fixed_price'] = (int) round($data['fixed_price'] * 100);
             }
 
             $priorityId = $data['priority_id'] ?? null;
@@ -28,12 +28,12 @@ class CreateTask
             $task = $project->tasks()->create([
                 'group_id' => $data['group_id'],
                 'created_by_user_id' => auth()->id(),
-                'assigned_to_user_id' => $data['assigned_to_user_id'],
+                'assigned_to_user_id' => $data['assigned_to_user_id'] ?? null,
                 'name' => $data['name'],
                 'number' => $project->tasks()->withArchived()->count() + 1,
-                'description' => $data['description'],
-                'due_on' => $data['due_on'],
-                'estimation' => $data['estimation'],
+                'description' => $data['description'] ?? null,
+                'due_on' => $data['due_on'] ?? null,
+                'estimation' => $data['estimation'] ?? null,
                 'priority_id' => $priorityId === '' ? null : $priorityId,
                 'pricing_type' => $data['pricing_type'],
                 'fixed_price' => $data['fixed_price'],

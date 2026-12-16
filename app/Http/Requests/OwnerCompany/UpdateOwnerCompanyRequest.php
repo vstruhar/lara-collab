@@ -26,6 +26,7 @@ class UpdateOwnerCompanyRequest extends FormRequest
     {
         return [
             'name' => 'required|string',
+            'tax' => ['sometimes', 'numeric', 'between:0,327.67'],
             'logo' => [
                 File::image()
                     ->max(12 * 1024)

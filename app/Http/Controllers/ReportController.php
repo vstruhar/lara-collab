@@ -72,7 +72,8 @@ class ReportController extends Controller
         $users = $this->query($filters, fixed: true)
             ->leftJoin('client_companies', 'client_companies.id', '=', 'projects.client_company_id')
             ->leftJoin('currencies', 'currencies.id', '=', 'client_companies.currency_id')
-            ->select(['users.id as user_id', 'users.name as user_name', 'currencies.code as currency'])
+            ->select(['users.id as user_id', 'currencies.code as currency'])
+            ->selectRaw("COALESCE(users.name, 'Unassigned') AS user_name")
             ->selectRaw('SUM(tasks.fixed_price) AS total_fixed_price, COUNT(tasks.id) AS total_tasks')
             ->groupBy('users.id', 'users.name', 'currencies.code')
             ->orderBy('currencies.code')
@@ -105,17 +106,17 @@ class ReportController extends Controller
     {
         $query = DB::table('tasks')->join('projects', 'projects.id', '=', 'tasks.project_id');
         if ($fixed) {
-            $query->where('tasks.pricing_type', PricingType::FIXED->value);
-            $userColumn = 'tasks.assigned_to_user_id';
+            $query->where('tasks.pricing_type', PricingType::FIXED->value)
+                ->leftJoin('users', 'users.id', '=', 'tasks.assigned_to_user_id');
             $dateColumn = $filters['completed'] ? 'tasks.completed_at' : 'tasks.created_at';
         } else {
-            $query->join('time_logs', 'time_logs.task_id', '=', 'tasks.id');
-            $userColumn = 'time_logs.user_id';
+            $query->join('time_logs', 'time_logs.task_id', '=', 'tasks.id')
+                ->join('users', 'users.id', '=', 'time_logs.user_id')
+                ->whereNotNull('time_logs.minutes');
             $dateColumn = 'time_logs.created_at';
         }
 
-        return $query->join('users', 'users.id', '=', $userColumn)
-            ->when($filters['projects'], fn ($query, $ids) => $query->whereIn('projects.id', $ids))
+        return $query->when($filters['projects'], fn ($query, $ids) => $query->whereIn('projects.id', $ids))
             ->when($filters['users'], fn ($query, $ids) => $query->whereIn('users.id', $ids))
             ->whereBetween($dateColumn, [
                 Carbon::parse($filters['dateRange'][0])->startOfDay(),

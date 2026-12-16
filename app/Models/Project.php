@@ -55,6 +55,23 @@ class Project extends Model implements AuditableContract
         });
     }
 
+    public function scopeWithTaskCountsFor(Builder $query, User $user): void
+    {
+        $query->withCount([
+            'tasks AS all_tasks_count' => fn ($tasks) => $tasks->visibleTo($user),
+            'tasks AS completed_tasks_count' => fn ($tasks) => $tasks->visibleTo($user)->whereNotNull('completed_at'),
+            'tasks AS overdue_tasks_count' => fn ($tasks) => $tasks->visibleTo($user)->whereNull('completed_at')->whereDate('due_on', '<', today()),
+        ]);
+    }
+
+    public function scopeWithInvoiceTasksFor(Builder $query, User $user, ?int $invoiceId = null): void
+    {
+        $query->with(['tasks' => fn ($tasks) => $tasks->visibleTo($user)
+            ->availableForInvoice($invoiceId)
+            ->with(['labels:id,name,color', 'project:id,name,rate'])
+            ->withSum('timeLogs AS total_minutes', 'minutes')]);
+    }
+
     public function clientCompany(): BelongsTo
     {
         return $this->belongsTo(ClientCompany::class);

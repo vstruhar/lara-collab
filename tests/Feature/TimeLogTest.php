@@ -65,3 +65,33 @@ it('starts and stops a timer', function () {
 
     Event::assertDispatched(TimeLogCreated::class);
 });
+
+it('keeps a single running timer per person and task and stops it only once', function () {
+    Event::fake([TimeLogCreated::class]);
+    $start = route('projects.tasks.time-logs.timer.start', [$this->project, $this->task]);
+    $id = $this->postJson($start)->assertOk()->json('timeLog.id');
+    $this->travel(2)->minutes();
+    $this->postJson($start)->assertOk()->assertJsonPath('timeLog.id', $id);
+    expect($this->task->timeLogs()->count())->toBe(1);
+
+    $stop = route('projects.tasks.time-logs.timer.stop', [$this->project, $this->task, $id]);
+    $this->postJson($stop)->assertOk()->assertJsonPath('timeLog.minutes', 2);
+    $this->travel(3)->minutes();
+    $this->postJson($stop)->assertOk()->assertJsonPath('timeLog.minutes', 2);
+    expect(TimeLog::find($id)->minutes)->toBe(2);
+    Event::assertDispatchedTimes(TimeLogCreated::class, 1);
+});
+
+it('does not turn a manual entry into a timer', function () {
+    $log = $this->task->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 45]);
+    $this->postJson(route('projects.tasks.time-logs.timer.stop', [$this->project, $this->task, $log]))
+        ->assertUnprocessable();
+    expect($log->fresh()->minutes)->toBe(45);
+});
+
+it('rejects manual minutes outside the storage range', function () {
+    foreach ([-1, 0, 65536] as $minutes) {
+        $this->postJson(route('projects.tasks.time-logs.store', [$this->project, $this->task]), compact('minutes'))
+            ->assertUnprocessable()->assertJsonValidationErrors('minutes');
+    }
+});

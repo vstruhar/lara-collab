@@ -67,7 +67,7 @@ class TaskController extends Controller
             'remainingTasks' => $remainingTasks,
             'openedTask' => $task ? $task->loadDefault() : null,
             'currency' => [
-                'symbol' => OwnerCompany::with('currency')->first()->currency->symbol,
+                'symbol' => $project->clientCompany()->first()?->currency?->symbol ?? OwnerCompany::first()?->currency?->symbol,
             ],
         ]);
     }

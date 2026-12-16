@@ -1,5 +1,18 @@
 import { PricingType } from '../../utils/enums.js';
 
+export function invoiceFormData({ invoice, selectedProjects = [], nextNumber }) {
+  return {
+    number: invoice?.number ?? nextNumber,
+    client_company_id: invoice ? String(invoice.client_company_id) : '',
+    projects: selectedProjects.map(String),
+    tasks: invoice?.tasks.map(task => task.id) ?? [],
+    type: invoice?.type ?? 'default',
+    hourly_rate: invoice?.hourly_rate ?? '',
+    fixed_amount: invoice?.type === 'fixed_amount' ? invoice.amount : '',
+    note: invoice?.note ?? '',
+  };
+}
+
 export function initialSelection(projects, previousProjects, selected) {
   const previousIds = new Set(
     previousProjects.flatMap(project => project.tasks.map(task => task.id))
@@ -17,22 +30,25 @@ export function initialSelection(projects, previousProjects, selected) {
   );
 }
 
-export function hours(minutes) {
-  return Math.round((minutes / 60) * 100) / 100;
+export function hourlyAmount(minutes, rate) {
+  const hundredths = Math.round((minutes * 100) / 60);
+  return Math.round((hundredths * rate) / 100);
 }
 
 export function invoiceTotals(data, selected, taxBasisPoints) {
   let minutes = 0;
   let fixed = 0;
+  let hourlyLines = 0;
   for (const task of selected) {
-    if (task.pricing_type === PricingType.HOURLY) minutes += Number(task.total_minutes);
-    else fixed += Number(task.price);
+    if (task.pricing_type === PricingType.HOURLY) {
+      minutes += Number(task.total_minutes);
+      hourlyLines += hourlyAmount(task.total_minutes, data.hourly_rate);
+    } else fixed += Number(task.price);
   }
-  // CreateInvoice rounds the combined hours before applying the rate and storing whole cents.
-  const subtotal =
-    data.type === 'fixed_amount'
-      ? Number(data.fixed_amount)
-      : Math.trunc(hours(minutes) * (data.hourly_rate / 100) * 100 + fixed);
+  const fixedInvoice = data.type === 'fixed_amount';
+  const hourly = hourlyAmount(minutes, data.hourly_rate);
+  const subtotal = fixedInvoice ? Number(data.fixed_amount) : hourly + fixed;
+  const adjustment = fixedInvoice ? 0 : hourly - hourlyLines;
   const tax = Math.round((subtotal * taxBasisPoints) / 10000);
-  return { minutes, subtotal, tax, total: subtotal + tax };
+  return { minutes, adjustment, subtotal, tax, total: subtotal + tax };
 }

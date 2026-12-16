@@ -18,7 +18,9 @@ class UpdateOwnerCompany
             $data['logo'] = '/storage/company/logo.'.$logo->clientExtension();
         }
 
-        $data['tax'] = (int) round((float) $data['tax'] * 100);
+        if (isset($data['tax'])) {
+            $data['tax'] = (int) round((float) $data['tax'] * 100);
+        }
 
         return $ownerCompany->update($data);
     }

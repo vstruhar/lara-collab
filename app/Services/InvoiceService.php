@@ -2,23 +2,27 @@
 
 namespace App\Services;
 
+use App\Enums\PricingType;
 use App\Models\Invoice;
 use App\Models\OwnerCompany;
-use App\Models\Task;
 use App\Services\Invoice\Invoice as InvoiceGenerator;
 use App\Services\Invoice\InvoiceItem;
+use Illuminate\Support\Collection;
 use LaravelDaily\Invoices\Classes\Party;
 
 class InvoiceService
 {
-    public static function generate(Invoice $invoice): void
+    public static function hourlyAmount(int $minutes, int $rate): int
     {
-        $ownerCompany = OwnerCompany::with(['country'])->first();
-        $clientCompany = $invoice->clientCompany;
+        // Bill combined hours to two decimals, then round the charge to whole cents.
+        $hundredths = intdiv($minutes * 100 + 30, 60);
 
-        $invoice->load([
-            'tasks' => fn ($query) => $query->withSum('timeLogs AS total_minutes', 'minutes'),
-        ]);
+        return intdiv($hundredths * $rate + 50, 100);
+    }
+
+    public static function generate(Invoice $invoice, OwnerCompany $ownerCompany, Collection $tasks): void
+    {
+        $clientCompany = $invoice->clientCompany;
 
         $owner = new Party([
             'name' => $ownerCompany->name,
@@ -43,40 +47,43 @@ class InvoiceService
 
         $items = [];
 
-        // Fixed amount invoice
-        // dd($invoice->toArray());
         if ($invoice->isFixedAmount()) {
-            foreach ($invoice->tasks as $index => $task) {
+            foreach ($tasks as $index => $task) {
                 $items[] = InvoiceItem::make($task->name)
                     ->pricePerUnit($index === 0 ? $invoice->amount / 100 : 0)
                     ->quantity(1);
             }
         } else {
-            // Default invoice
-            $items = $invoice->tasks->map(function (Task $task) use ($invoice) {
+            $lineTotal = 0;
+            foreach ($tasks as $task) {
+                $item = InvoiceItem::make($task->name)->pricingType($task->pricing_type->value);
                 if ($task->isFixedPrice()) {
-                    // Fixed price task
-                    return InvoiceItem::make($task->name)
-                        ->pricingType($task->pricing_type->value)
-                        ->pricePerUnit($task->price / 100)
-                        ->quantity(1);
+                    $charge = (int) $task->fixed_price;
+                    $item->pricePerUnit($charge / 100);
                 } else {
-                    // Hourly task
-                    return InvoiceItem::make($task->name)
-                        ->pricingType($task->pricing_type->value)
-                        ->pricePerUnit($invoice->hourly_rate / 100)
-                        ->quantity(round($task->total_minutes / 60, 2))
+                    $minutes = (int) $task->total_minutes;
+                    $charge = self::hourlyAmount($minutes, $invoice->hourly_rate);
+                    $item->pricePerUnit($invoice->hourly_rate / 100)
+                        ->quantity(round($minutes / 60, 2))
                         ->units('hours');
                 }
-            });
+                $items[] = $item->subTotalPrice($charge / 100);
+                $lineTotal += $charge;
+            }
+            if ($lineTotal !== $invoice->amount) {
+                $items[] = InvoiceItem::make('Hourly rounding adjustment')
+                    ->pricingType(PricingType::FIXED->value)
+                    ->pricePerUnit(($invoice->amount - $lineTotal) / 100);
+            }
         }
 
-        $filename = today()->year.'/'.$invoice->number.' - '.trim($client->name);
+        $name = str_replace(['/', '\\'], '-', $invoice->number.' - '.trim($client->name));
+        $filename = $invoice->created_at->year.'/'.$invoice->id.'/'.mb_strcut($name, 0, 220);
 
         $pdf = InvoiceGenerator::make('invoice');
 
         if ($ownerCompany->tax > 0) {
-            $pdf->taxRate($ownerCompany->tax / 100);
+            $pdf->totalTaxes(($invoice->amount_with_tax - $invoice->amount) / 100);
         }
         if (! empty($ownerCompany->logo)) {
             $pdf->logo(public_path($ownerCompany->logo));
@@ -85,21 +92,25 @@ class InvoiceService
             $pdf->notes($invoice->note);
         }
 
-        $pdf->sequence($invoice->number)
-            ->serialNumberFormat('{SEQUENCE}')
+        $pdf->series($invoice->number)
+            ->serialNumberFormat('{SERIES}')
+            ->totalAmount($invoice->amount / 100)
             ->type($invoice->type)
             ->seller($owner)
             ->buyer($client)
             ->date($invoice->created_at)
             ->dateFormat('F j, Y')
-            ->payUntilDays(14)
+            ->payUntilDays($invoice->due_date
+                ? (int) $invoice->created_at->copy()->startOfDay()->diffInDays($invoice->due_date)
+                : 14)
             ->currencySymbol($clientCompany->currency->symbol)
             ->currencyCode($clientCompany->currency->code)
-            ->currencyDecimals($clientCompany->currency->decimals)
+            ->currencyDecimals(max(2, $clientCompany->currency->decimals))
             ->currencyFormat('{SYMBOL}{VALUE}')
             ->setCustomData([
                 'iban' => $ownerCompany->iban,
                 'swift' => $ownerCompany->swift,
+                'tax_rate' => $ownerCompany->tax / 100,
             ])
             ->filename($filename)
             ->addItems($items)

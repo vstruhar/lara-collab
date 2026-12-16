@@ -6,7 +6,7 @@ import { PricingType } from '@/utils/enums';
 import { Button, Checkbox, CloseButton, Group, Loader, Text, TextInput } from '@mantine/core';
 import { IconChecklist, IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
-import { hours } from './invoiceDraft';
+import { hourlyAmount } from './invoiceDraft';
 import classes from './css/Create.module.css';
 
 function TaskGroup({ project, tasks, selected, onChange, format, rate, fixed }) {
@@ -84,7 +84,9 @@ function TaskGroup({ project, tasks, selected, onChange, format, rate, fixed }) 
               </Group>
             </div>
             <div className={classes.price}>
-              {!fixed && <strong>{format(hourly ? hours(minutes) * rate : task.price)}</strong>}
+              {!fixed && (
+                <strong>{format(hourly ? hourlyAmount(minutes, rate) : task.price)}</strong>
+              )}
               <Text
                 size='xs'
                 c={hourly && !minutes ? 'var(--danger)' : 'dimmed'}

@@ -112,6 +112,19 @@ afterEach(function () {
     resetPermissionServiceCache();
 });
 
+it('counts only visible tasks in client project progress', function () {
+    $this->hiddenTask->update(['completed_at' => now()]);
+    $this->publicTask->update(['due_on' => today()->subDay()]);
+    $this->actingAs($this->client)->get(route('projects.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('items.0.all_tasks_count', 1)
+            ->where('items.0.completed_tasks_count', 0)
+            ->where('items.0.overdue_tasks_count', 1));
+    $this->hiddenTask->update(['completed_at' => null, 'due_on' => today()->subDay()]);
+    $this->get(route('projects.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('items.0.overdue_tasks_count', 1));
+});
+
 it('hides a client-hidden task from the board and direct task routes', function () {
     $this->actingAs($this->client)
         ->getJson(route('projects.tasks', $this->globex))

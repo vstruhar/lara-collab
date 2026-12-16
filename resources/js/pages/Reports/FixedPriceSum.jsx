@@ -21,7 +21,7 @@ function PriceBreakdown({ users }) {
         metrics={[
           [IconReceipt, 'Fixed price · ' + (currency || 'No currency'), format(total)],
           [IconChecklist, 'Tasks', tasks],
-          [IconUsers, 'Users', users.length],
+          [IconUsers, 'Users', users.filter(user => user.user_id != null).length],
         ]}
       />
       <Table
@@ -41,7 +41,7 @@ function PriceBreakdown({ users }) {
           {users.map(user => {
             const share = total ? (user.total_fixed_price / total) * 100 : 0;
             return (
-              <Table.Tr key={user.user_id}>
+              <Table.Tr key={user.user_id ?? 'unassigned'}>
                 <Table.Th scope='row'>
                   <Person name={user.user_name} />
                 </Table.Th>
