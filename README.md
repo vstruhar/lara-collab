@@ -1,215 +1,148 @@
-<p align="center">
-  <img src="/resources/docs/banner.jpg" alt="LaraCollab Banner">
-</p>
+![LaraCollab — Projects, time tracking and invoicing for software teams](resources/docs/banner.jpg)
 
 # LaraCollab
 
-LaraCollab is a project management tool built with Laravel and React, designed specifically for developers and development companies. It provides a comprehensive platform for managing clients, projects, time tracking, and invoice generation—all for free.
+LaraCollab is a self-hosted project management app for software teams that bill clients. Plan work on a Kanban board, track time on each task, then use those same records to prepare invoices and review project profitability.
 
-## Why LaraCollab?
+Built with Laravel 13, React 19, Inertia.js 3 and Mantine 9.
 
-While numerous feature-rich project management tools exist, LaraCollab stands out by being purpose-built for Laravel developers. It offers seamless integration and extensive customization options, enabling teams to tailor the platform to their unique workflows.
+[Product tour](#product-tour) · [Local setup](#local-setup) · [Configuration](#configuration) · [Testing](#testing) · [Deployment](#deployment)
 
-## Features
+## Product tour
 
-- **User Management**: Comprehensive role-based access control (client, manager, developer, designer) with customizable permissions
-- **Client Management**: Manage client companies and user access to company-specific tasks
-- **Project Management**: Full project lifecycle management with granular user access control
-- **Task Organization**: Group tasks by status (Todo, In Progress, QA, Done, Deployed)
-- **Rich Task Features**: Assign tasks, set due dates, add custom labels, estimate time (manual or timer), attach files, subscribe users, and comment
-- **Advanced Filtering**: Efficient task organization with powerful filtering options
-- **Real-time Updates**: Live notifications and task updates via web sockets
-- **Mentions**: Tag users in task descriptions and comments for better collaboration
-- **Personal Dashboard**: Dedicated "My Tasks" page for individual users
-- **Activity Tracking**: Monitor activity across all projects or specific ones
-- **Invoice Generation**: Create invoices from billable tasks with logged time
-- **Document Management**: Print or download invoices directly from the platform
-- **Analytics Dashboard**: Track project progress, overdue tasks, recent assignments, and recent comments
-- **Reporting**: Generate reports for daily logged time per user and total logged time
-- **Dark Mode**: Full dark mode support for user preference
+The screenshots follow a fictional team working on Atlas Storefront. Select any image to see it at full size.
 
-## Screenshots
+### Plan client work
 
-<p align="center">
-  <img src="/resources/docs/screenshots/Dashboard - light.jpeg" width="45%" alt="Dashboard Light">
-  <img src="/resources/docs/screenshots/Dashboard - dark.jpeg" width="45%" alt="Dashboard Dark">
-</p>
+Use the dashboard to spot overdue assignments and recent comments. Open Projects to compare progress, pin favorites and see who has access. You can share a project with clients and keep individual tasks private to your team.
 
-<p align="center">
-  <img src="/resources/docs/screenshots/Projects - light.jpeg" width="45%" alt="Projects Light">
-  <img src="/resources/docs/screenshots/Projects - dark.jpeg" width="45%" alt="Projects Dark">
-</p>
+| Light | Dark |
+| --- | --- |
+| **Dashboard**<br>[![Upcoming deadlines, project progress and recent comments in light mode](resources/docs/screenshots/dashboard-light.jpeg)](resources/docs/screenshots/dashboard-light.jpeg) | **Dashboard**<br>[![Upcoming deadlines, project progress and recent comments in dark mode](resources/docs/screenshots/dashboard-dark.jpeg)](resources/docs/screenshots/dashboard-dark.jpeg) |
+| **Projects**<br>[![Active client projects with completion bars and team members in light mode](resources/docs/screenshots/projects-light.jpeg)](resources/docs/screenshots/projects-light.jpeg) | **Projects**<br>[![Active client projects with completion bars and team members in dark mode](resources/docs/screenshots/projects-dark.jpeg)](resources/docs/screenshots/projects-dark.jpeg) |
 
-<p align="center">
-  <img src="/resources/docs/screenshots/Project tasks - light.jpeg" width="45%" alt="Project Tasks Light">
-  <img src="/resources/docs/screenshots/Project tasks - dark.jpeg" width="45%" alt="Project Tasks Dark">
-</p>
+### Move a task from idea to review
 
-<p align="center">
-  <img src="/resources/docs/screenshots/Task - light.jpeg" width="45%" alt="Task Light">
-  <img src="/resources/docs/screenshots/Task - dark.jpeg" width="45%" alt="Task Dark">
-</p>
+Switch between a list and a Kanban board. Open a task to set its priority, assign a teammate, attach files or discuss a change. Each contributor can log time manually or start a timer.
 
-<p align="center">
-  <img src="/resources/docs/screenshots/My tasks - light.jpeg" width="45%" alt="My Tasks Light">
-  <img src="/resources/docs/screenshots/My tasks - dark.jpeg" width="45%" alt="My Tasks Dark">
-</p>
+| Light | Dark |
+| --- | --- |
+| **Kanban board**<br>[![Atlas Storefront tasks grouped by stage in light mode](resources/docs/screenshots/board-light.jpeg)](resources/docs/screenshots/board-light.jpeg) | **Kanban board**<br>[![Atlas Storefront tasks grouped by stage in dark mode](resources/docs/screenshots/board-dark.jpeg)](resources/docs/screenshots/board-dark.jpeg) |
+| **Task details**<br>[![Mobile checkout requirements, labels, timer and discussion in light mode](resources/docs/screenshots/task-light.jpeg)](resources/docs/screenshots/task-light.jpeg) | **Task details**<br>[![Mobile checkout requirements, labels, timer and discussion in dark mode](resources/docs/screenshots/task-dark.jpeg)](resources/docs/screenshots/task-dark.jpeg) |
 
-<p align="center">
-  <img src="/resources/docs/screenshots/Activity - light.jpeg" width="45%" alt="Activity Light">
-  <img src="/resources/docs/screenshots/Activity - dark.jpeg" width="45%" alt="Activity Dark">
-</p>
+### Catch up across projects
 
-<p align="center">
-  <img src="/resources/docs/screenshots/Invoice - light.jpeg" width="45%" alt="Invoice Light">
-  <img src="/resources/docs/screenshots/Invoice - dark.jpeg" width="45%" alt="Invoice Dark">
-</p>
+My tasks groups your assignments by project and lets you filter by deadline. Search Activity for a comment or narrow the feed to one project to see what changed.
 
-## Tech Stack
+| Light | Dark |
+| --- | --- |
+| **My tasks**<br>[![Personal assignments with due dates and priorities in light mode](resources/docs/screenshots/assignments-light.jpeg)](resources/docs/screenshots/assignments-light.jpeg) | **My tasks**<br>[![Personal assignments with due dates and priorities in dark mode](resources/docs/screenshots/assignments-dark.jpeg)](resources/docs/screenshots/assignments-dark.jpeg) |
+| **Activity**<br>[![Timeline of comments and task updates in light mode](resources/docs/screenshots/activity-light.jpeg)](resources/docs/screenshots/activity-light.jpeg) | **Activity**<br>[![Timeline of comments and task updates in dark mode](resources/docs/screenshots/activity-dark.jpeg)](resources/docs/screenshots/activity-dark.jpeg) |
 
-- **Backend**: [Laravel](https://laravel.com) - A robust PHP framework
-- **Frontend**: [React](https://react.dev) - Modern JavaScript library for building user interfaces
-- **Integration**: [Inertia.js](https://inertiajs.com) - Seamless Laravel-React integration
-- **UI Components**: [Mantine](https://mantine.dev) - Comprehensive React component library
+### Review costs and bill clients
 
-## Installation
+Compare logged hours, expenses and profit by project and person. Use the daily report to check timesheets or review fixed-price totals by currency. Create invoices from billable tasks, download PDFs and track payment status.
 
-### Prerequisites
+| Light | Dark |
+| --- | --- |
+| **Logged time**<br>[![Hours, revenue, expenses and profit for completed tasks in light mode](resources/docs/screenshots/report-light.jpeg)](resources/docs/screenshots/report-light.jpeg) | **Logged time**<br>[![Hours, revenue, expenses and profit for completed tasks in dark mode](resources/docs/screenshots/report-dark.jpeg)](resources/docs/screenshots/report-dark.jpeg) |
+| **Invoices**<br>[![Client invoices with payment status, due dates and totals in light mode](resources/docs/screenshots/invoices-light.jpeg)](resources/docs/screenshots/invoices-light.jpeg) | **Invoices**<br>[![Client invoices with payment status, due dates and totals in dark mode](resources/docs/screenshots/invoices-dark.jpeg)](resources/docs/screenshots/invoices-dark.jpeg) |
 
-- PHP 8.4 or higher
-- Composer
-- Node.js and npm
-- Database (MySQL, PostgreSQL, SQLite, or SQL Server)
+## Local setup
 
-### Setup
+Use PHP 8.4 or later with PDO MySQL, Composer, MySQL, and Node.js 22.12 or later with npm.
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/vstruhar/lara-collab.git
-   cd lara-collab
-   ```
+### 1. Install the application
 
-2. **Install dependencies**
-   ```bash
-   composer install
-   npm install
-   ```
+```sh
+git clone https://github.com/vstruhar/lara-collab.git
+cd lara-collab
+cp .env.example .env
+composer install
+npm ci
+php artisan key:generate
+```
 
-3. **Configure environment**
-   ```bash
-   cp .env.example .env
-   php artisan key:generate
-   ```
+### 2. Configure the database and first account
 
-4. **Set up database**
-   - Create an empty database for the application
-   - Update your `.env` file with the database credentials (variables prefixed with `DB_`)
+Create an empty MySQL database. Set `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` in `.env`. Set `APP_URL=http://127.0.0.1:8000` if you use the local server below.
 
-5. **Run migrations**
-   ```bash
-   php artisan migrate --seed
-   ```
-   - You'll be prompted to seed development data
-   - Choose `yes` for development/testing
-   - Choose `no` for production
+Choose how to initialize the workspace **before running the seeder**.
 
-6. **Create storage link**
-   ```bash
-   php artisan storage:link
-   ```
+| Workspace | Answer to “Seed development data?” | First sign-in |
+| --- | --- | --- |
+| Empty workspace | No | Set `ADMIN_NAME`, `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` in `.env` before seeding. Sign in with those credentials. |
+| Local demo | Yes | Use `admin@mail.com` and `password`. This creates sample users, clients, projects and tasks. |
 
-### Development
+Keep demo accounts on a private development machine. The generated sample data will differ from the screenshots.
 
-Start the development server:
-```bash
+```sh
+php artisan migrate --seed
+php artisan storage:link
+```
+
+### 3. Start both servers
+
+Run these commands in separate terminals from the project root.
+
+```sh
+php artisan serve
+```
+
+```sh
 npm run dev
 ```
 
-### Production Deployment
-
-1. **Install production dependencies**
-   ```bash
-   composer install --no-dev --optimize-autoloader
-   npm run build
-   ```
-
-2. **Optimize the application**
-   ```bash
-   php artisan optimize
-   php artisan config:cache
-   php artisan route:cache
-   php artisan view:cache
-   ```
-
-3. **Set up task scheduler**
-   Add the following entry to your crontab (edit with `crontab -e`):
-   ```bash
-   * * * * * cd /path-to-your-project && php artisan schedule:run >> /dev/null 2>&1
-   ```
-
-4. **Configure queue worker** (optional)
-   - Set `QUEUE_CONNECTION=database` in your `.env` file
-   - Configure [Supervisor](https://laravel.com/docs/13.x/queues#supervisor-configuration) to run the queue worker:
-     ```bash
-     php artisan queue:work --queue=default,email
-     ```
-
-5. **Configure email**
-   Update email settings in your `.env` file (variables with `MAIL_` prefix).
-
-## Default Credentials
-
-After running migrations with seed, a default admin user is created:
-
-- **Email**: admin@mail.com
-- **Password**: password
-
-> **Important**: Change the default password immediately after your first login.
+Open [the sign-in page](http://127.0.0.1:8000/login). For an empty workspace, complete your company details in Settings, add a client company, then create a project.
 
 ## Configuration
 
-### Web Sockets
+| Feature | Setup |
+| --- | --- |
+| Live updates | Set `BROADCAST_DRIVER=pusher` and provide the `PUSHER_APP_*` credentials for your Pusher app. For a compatible server, also set the host, port and scheme. Restart Vite or rebuild after changing `VITE_PUSHER_*` values. |
+| Email | Configure `MAIL_*` for account invitations and password resets. |
+| Google sign-in | Create a web OAuth client and register `https://your-domain.example/callback/google` with your own domain. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and the matching `GOOGLE_REDIRECT_URI`. |
+| Background jobs | The default `sync` connection runs jobs immediately. For database queues, set `QUEUE_CONNECTION=database` and supervise `php artisan queue:work --queue=default,email`. |
 
-Configure real-time notifications using [Pusher](https://pusher.com) or an [open-source alternative](https://laravel.com/docs/13.x/broadcasting#open-source-alternatives).
+## Testing
 
-**To use Pusher:**
+Create a **dedicated, disposable MySQL database** named `testing` for the PHP suite. Check [phpunit.xml](phpunit.xml) and your environment before running tests. The feature tests rebuild database tables.
 
-1. Sign up for a Pusher account and create a project
-2. Copy your app keys to the `.env` file (variables with `PUSHER_` prefix)
+```sh
+php artisan test --compact
+node --test tests/js/*.test.js
+npm run build
+```
 
-### Social Login (Google)
+## Deployment
 
-1. Set up the [OAuth consent screen](https://console.cloud.google.com/apis/credentials/consent) on Google Cloud Console
-2. Create an [OAuth Client ID](https://console.cloud.google.com/apis/credentials) and select "Web application" as the type
-3. Add the generated "Client ID" and "Client secret" to your `.env` file:
-   - `GOOGLE_CLIENT_ID`
-   - `GOOGLE_CLIENT_SECRET`
+Point the web server at `public/`. Set `APP_ENV=production`, `APP_DEBUG=false` and the HTTPS `APP_URL`. On a new installation, generate an application key once, set unique admin credentials, and create the storage link. Preserve the key across deployments.
+
+```sh
+composer install --no-dev --optimize-autoloader
+npm ci
+npm run build
+php artisan migrate --force
+```
+
+On the **first deployment only**, run `php artisan db:seed --force` and answer **no** to development data. Run `php artisan optimize` after configuration and migrations. Restart any queue workers with `php artisan queue:restart`.
+
+Add this cron entry with the actual project path so Laravel can clear expired password resets and prune old activity and notifications.
+
+```cron
+* * * * * cd /path/to/lara-collab && php artisan schedule:run >> /dev/null 2>&1
+```
 
 ## Roadmap
 
-### Completed
-- [x] Kanban board view
-- [x] Expense and profit reporting per user
-- [x] Project notes section
-- [x] Multi-user time logging per task
-- [x] Task change history
-- [x] Comprehensive test suite
-
-### Planned
-- [ ] Granular per-user permissions
-- [ ] Responsive design improvements
-- [ ] Emoji support in rich text editor
-- [ ] Performance optimization (frontend and backend)
-- [ ] TypeScript migration
+- Allow permission overrides for individual users.
+- Improve layouts on smaller screens.
+- Add emoji support to the rich text editor.
+- Improve frontend and backend performance.
+- Migrate the frontend to TypeScript.
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+[Report an issue](https://github.com/vstruhar/lara-collab/issues) with steps to reproduce it, or open a pull request with a description of the change and the checks you ran. For interface changes, include screenshots in both themes.
 
-## License
-
-This project is open-sourced software licensed under the MIT license.
-
-## Support
-
-For issues, questions, or contributions, please visit our [GitHub repository](https://github.com/vstruhar/lara-collab).
+LaraCollab is released under the MIT license.
