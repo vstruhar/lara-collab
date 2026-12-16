@@ -2,28 +2,22 @@
   background: var(--surface);
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: 49% 1fr;
-  padding: 18px;
-}
-
-.panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding-inline: clamp(26px, 4vw, 84px);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto 1fr;
+  row-gap: 32px;
+  padding: clamp(20px, 3vw, 40px) clamp(24px, 5vw, 84px);
 }
 
 .header {
+  align-self: start;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 22px;
 }
 
 .form {
-  margin: auto;
+  justify-self: center;
   width: min(100%, 394px);
-  padding-block: 54px 100px;
 }
 
 .form h1 {
@@ -40,51 +34,6 @@
 
 .form :global(.mantine-InputWrapper-label) {
   margin-bottom: 7px;
-}
-
-.scene {
-  border-radius: 22px;
-  background: #86aff7 url('../../../images/alpine.svg') center / cover;
-}
-
-:global([data-mantine-color-scheme='dark']) .scene {
-  background-color: #6278ad;
-  background-blend-mode: multiply;
-}
-
-@media (max-width: 47.99em) {
-  .page {
-    padding: 0;
-    grid-template-columns: 100%;
-    grid-template-rows: clamp(115px, 23dvh, 210px) auto;
-  }
-
-  .header {
-    padding-top: 0;
-    position: absolute;
-    top: 20px;
-    inset-inline: 22px;
-    color: light-dark(#102853, white);
-  }
-
-  .header button {
-    color: inherit !important;
-  }
-
-  .panel {
-    position: static;
-    padding-inline: 24px;
-  }
-
-  .form {
-    padding-block: 32px 44px;
-  }
-
-  .scene {
-    grid-row: 1;
-    border-radius: 0;
-    background-position: center 26%;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

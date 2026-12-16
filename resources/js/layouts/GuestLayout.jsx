@@ -9,17 +9,11 @@ export default function GuestLayout({ title, children }) {
     <main className={classes.page}>
       <Head title={title} />
       <FlashNotification />
-      <div className={classes.panel}>
-        <header className={classes.header}>
-          <Logo />
-          <ThemeToggle />
-        </header>
-        <div className={classes.form}>{children}</div>
-      </div>
-      <div
-        aria-hidden='true'
-        className={classes.scene}
-      />
+      <header className={classes.header}>
+        <Logo />
+        <ThemeToggle />
+      </header>
+      <div className={classes.form}>{children}</div>
     </main>
   );
 }
