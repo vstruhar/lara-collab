@@ -1,78 +1,67 @@
 .container {
-    background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
-    border-radius: var(--mantine-radius-md);
-    border: rem(1px) solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-5));
-    padding: rem(8px) rem(5px);
-
-    @mixin dark {
-        @mixin hover {
-            border: rem(1px) solid var(--mantine-color-dark-4);
-        }
-    }
+  padding: 10px 4px 10px 0;
+  border-top: 1px solid var(--line);
 }
 
 .timer {
-    background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-7));
-    border-radius: var(--mantine-radius-xl);
-    padding: rem(8px);
+  color: var(--secondary);
+}
 
-    @mixin light {
-        border: rem(1px) solid var(--mantine-color-gray-3);
-    }
+.timer > svg > * {
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
 }
 
 .input {
-    width: 70px;
-
-    input {
-        padding-inline: 2px;
-        font-size: rem(18px);
-        font-weight: 600;
-        text-align: center;
-    }
-
-    &.invalid input {
-        color: var(--mantine-color-red-6) !important;
-    }
+  width: 70px;
 }
 
-.list {
-    padding: 0 rem(10px);
+.input input {
+  padding-inline: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
 
-    a {
-        text-decoration: none;
-        color: var(--mantine-color-dimmed);
+.input.invalid input {
+  color: var(--danger);
+}
 
-        @mixin hover {
-            color: var(--mantine-color-blue-4);
-        }
-    }
+.list a {
+  text-decoration: none;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
 
-
-
+@media (hover: hover) {
+  .list a:hover {
+    color: var(--accent);
+  }
 }
 
 .summary {
-    letter-spacing: 2px;
-    padding: 0 rem(10px);
+  font-variant-numeric: tabular-nums;
 }
 
 .blink {
-    animation: blinkAnimation ease 1s;
-    animation-iteration-count: infinite;
-    animation-direction: alternate;
+  animation: blinkAnimation ease 1s;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
 }
 
 @keyframes blinkAnimation {
-    0% {
-        opacity: 0.5;
-    }
+  0% {
+    opacity: 0.5;
+  }
 
-    100% {
-        opacity: 1;
-    }
+  100% {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .blink { animation: none; }
+  .blink {
+    animation: none;
+  }
 }

@@ -1,37 +1,35 @@
-import { ACCEPTED_ATTACHMENT_TYPES, ATTACHMENT_MAX_BYTES, isImage } from "@/utils/file";
-import { Group, SimpleGrid, Text, rem } from "@mantine/core";
-import { Dropzone as MantineDropzone } from "@mantine/dropzone";
-import { useDisclosure } from "@mantine/hooks";
-import { IconFiles, IconUpload, IconX } from "@tabler/icons-react";
-import JsFileDownloader from "js-file-downloader";
-import { useState } from "react";
-import { openConfirmModal } from "./ConfirmModal";
-import FileThumbnail from "./FileThumbnail";
-import ImageModal from "./ImageModal";
+import { ACCEPTED_ATTACHMENT_TYPES, ATTACHMENT_MAX_BYTES, isImage } from '@/utils/file';
+import { Group, SimpleGrid, Text } from '@mantine/core';
+import { Dropzone as MantineDropzone } from '@mantine/dropzone';
+import { IconPaperclip, IconUpload, IconX } from '@tabler/icons-react';
+import JsFileDownloader from 'js-file-downloader';
+import { useState } from 'react';
+import { openConfirmModal } from './ConfirmModal';
+import FileThumbnail from './FileThumbnail';
+import ImageModal from './ImageModal';
 
 export default function Dropzone({ selected, onChange, remove, ...props }) {
-  const [opened, { close, open }] = useDisclosure(false);
+  const [error, setError] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
 
-  const confirmDeleteAttachment = (index) => {
+  const confirmDeleteAttachment = index => {
     openConfirmModal({
-      type: "danger",
-      title: "Delete attachment",
+      type: 'danger',
+      title: 'Delete attachment',
       content: `Are you sure you want to delete this attachment?`,
-      confirmLabel: "Delete",
-      confirmProps: { color: "red" },
+      confirmLabel: 'Delete',
+      confirmProps: { color: 'red' },
       onConfirm: () => remove(index),
     });
   };
 
-  const openFile = (file) => {
+  const openFile = file => {
     if (!file.url) {
       return;
     }
 
     if (isImage(file)) {
       setSelectedImage(file);
-      open();
       return;
     }
 
@@ -40,74 +38,86 @@ export default function Dropzone({ selected, onChange, remove, ...props }) {
       filename: file.name,
       contentType: file.type,
       nativeFallbackOnError: true,
-    }).catch((error) => console.error("Failed to download file", error));
+    }).catch(error => console.error('Failed to download file', error));
   };
 
   return (
     <>
-      <ImageModal image={selectedImage} opened={opened} close={close} />
+      <ImageModal
+        image={selectedImage}
+        opened={!!selectedImage}
+        close={() => setSelectedImage(null)}
+      />
 
       <MantineDropzone
-        onDrop={(files) => onChange([...selected, ...files])}
-        onReject={(files) => console.log("rejected files", files)}
+        onDrop={files => {
+          setError('');
+          onChange([...selected, ...files]);
+        }}
+        onReject={() =>
+          setError('Choose an image, document, ZIP, audio or video file up to 20 MB.')
+        }
+        p='sm'
+        radius='md'
         {...props}
         accept={ACCEPTED_ATTACHMENT_TYPES}
         maxSize={ATTACHMENT_MAX_BYTES}
       >
-        <Group justify="center" gap="md" mih={50} style={{ pointerEvents: "none" }}>
+        <Group
+          justify='center'
+          gap={8}
+          style={{ pointerEvents: 'none' }}
+        >
           <MantineDropzone.Accept>
-            <IconUpload
-              style={{
-                width: rem(42),
-                height: rem(42),
-                color: "var(--mantine-color-blue-6)",
-              }}
-              stroke={1.5}
-            />
+            <IconUpload size={18} />
           </MantineDropzone.Accept>
           <MantineDropzone.Reject>
-            <IconX
-              style={{
-                width: rem(42),
-                height: rem(42),
-                color: "var(--mantine-color-red-6)",
-              }}
-              stroke={1.5}
-            />
+            <IconX size={18} />
           </MantineDropzone.Reject>
           <MantineDropzone.Idle>
-            <IconFiles
-              style={{
-                width: rem(42),
-                height: rem(42),
-                color: "var(--mantine-color-dimmed)",
-              }}
-              stroke={1.5}
-            />
+            <IconPaperclip size={18} />
           </MantineDropzone.Idle>
-
-          <div>
-            <Text size="md" inline>
-              Drag files here or click to select
-            </Text>
-            <Text size="xs" c="dimmed" inline mt={7}>
-              Images, PDF, Office documents, text, zip, audio, and video. 20 MB max.
-            </Text>
-          </div>
+          <Text
+            size='sm'
+            fw={600}
+            c='var(--accent)'
+          >
+            Attach files
+          </Text>
+          <Text
+            size='sm'
+            c='dimmed'
+          >
+            or drop here · 20 MB max
+          </Text>
         </Group>
       </MantineDropzone>
+      {error && (
+        <Text
+          size='sm'
+          mt='xs'
+          c='red'
+          role='alert'
+        >
+          {error}
+        </Text>
+      )}
 
-      <SimpleGrid cols={2} mt="lg">
-        {selected.map((file, index) => (
-          <FileThumbnail
-            key={index}
-            index={index}
-            file={file}
-            remove={() => confirmDeleteAttachment(index)}
-            open={() => openFile(file)}
-          />
-        ))}
-      </SimpleGrid>
+      {selected.length > 0 && (
+        <SimpleGrid
+          cols={{ base: 1, sm: 2 }}
+          mt='sm'
+        >
+          {selected.map((file, index) => (
+            <FileThumbnail
+              key={index}
+              file={file}
+              remove={() => confirmDeleteAttachment(index)}
+              open={() => openFile(file)}
+            />
+          ))}
+        </SimpleGrid>
+      )}
     </>
   );
 }

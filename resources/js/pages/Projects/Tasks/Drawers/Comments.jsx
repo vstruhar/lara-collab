@@ -12,10 +12,11 @@ import {
   Loader,
   Stack,
   Text,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
+import { IconMessages } from '@tabler/icons-react';
+import drawerClasses from './css/TaskDrawer.module.css';
 import classes from './css/Comments.module.css';
 
 export default function Comments({ task }) {
@@ -29,28 +30,24 @@ export default function Comments({ task }) {
   }, []);
 
   return (
-    <Box mb='xl'>
-      <Title
-        order={3}
-        mt='xl'
-      >
-        Discussion
+    <Box>
+      <h3 className={drawerClasses.sectionTitle}>
+        <IconMessages size={18} /> Discussion
         {!loading && (
           <Text
             c='dimmed'
             fw={500}
-            display='inline-block'
-            ml={5}
+            span
+            size='sm'
           >
             ({comments.length})
           </Text>
         )}
-      </Title>
+      </h3>
       <RichTextEditor
         ref={editorRef}
-        mt='md'
         placeholder='Write a comment'
-        height={100}
+        height={88}
         content={comment}
         onChange={content => setComment(content)}
       />
