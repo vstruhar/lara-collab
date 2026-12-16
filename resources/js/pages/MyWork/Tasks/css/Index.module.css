@@ -1,15 +1,262 @@
+.page {
+  container: assignments / inline-size;
+  --inset: 18px;
+  --columns: minmax(0, 1fr) clamp(118px, 16cqi, 210px) clamp(108px, 13cqi, 168px) 125px 16px;
+  --gap: 16px;
+  --muted: var(--mantine-color-dimmed);
+  font-variant-numeric: tabular-nums;
+}
+
+.page svg {
+  flex: none;
+}
+
+.page :is(.sort, .columns, .toggle) svg > *,
+.arrow > *,
+.menu svg > * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2px;
+}
+
+.heading,
+.tools,
+.summary,
 .project,
-.project[data-active] {
+.toggle {
+  display: flex;
+  align-items: center;
+}
+
+.heading {
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.tools {
+  gap: 10px;
+}
+
+.search {
+  width: clamp(13rem, 24cqi, 20rem);
+  min-width: 0;
+}
+
+.search :global(.mantine-Input-section) svg > * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+}
+
+.sort {
+  flex: none;
+  padding-inline-end: calc(var(--button-padding-x) - 2px);
+}
+
+.sort[data-expanded] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.menu {
+  overscroll-behavior: contain;
+}
+
+.mobile,
+.compact {
+  display: none;
+}
+
+.count {
+  min-width: 1.375rem;
+  border-radius: 6px;
+  background: var(--subtle);
+  color: var(--secondary);
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  padding-inline: 6px;
+}
+
+.list,
+.empty {
   background: var(--surface);
+  border-radius: var(--mantine-radius-md);
   border: 1px solid transparent;
   box-shadow: var(--shadow-border);
+  overflow: clip;
   overflow-wrap: anywhere;
 }
 
-.project :global(.mantine-Accordion-content) {
-  padding: 0;
+.columns {
+  display: grid;
+  grid-template-columns: var(--columns);
+  gap: var(--gap);
+  align-items: center;
+  padding-inline: var(--inset);
+  min-height: 44px;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
-.project :global(.mantine-Accordion-control) {
-  color: inherit;
+.summary {
+  gap: 10px;
+  margin-inline-start: -5px;
+}
+
+.project {
+  padding-inline-end: calc(var(--inset) - 9px);
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--line) 44%, var(--surface));
+}
+
+.project h2 {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.toggle {
+  -webkit-tap-highlight-color: transparent;
+  outline-offset: -2px;
+  width: 100%;
+  min-height: 48px;
+  gap: 9px;
+  padding: 8px var(--inset);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-align: start;
+}
+
+.projectName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.folder {
+  color: var(--accent);
+}
+
+.favorite {
+  color: var(--mantine-color-yellow-6);
+}
+
+.toggle .count {
+  background: var(--surface);
+}
+
+.client {
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--strong-line);
+  margin-inline-start: 3px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 35%;
+}
+
+.chevron {
+  color: var(--secondary);
+  margin-inline-end: 4px;
+}
+
+.toggle[aria-expanded='false'] .chevron {
+  transform: rotate(-90deg);
+}
+
+.toggle:dir(rtl)[aria-expanded='false'] .chevron {
+  transform: rotate(90deg);
+}
+
+.arrow:dir(rtl) {
+  scale: -1 1;
+}
+
+.empty {
+  margin-top: 20px;
+  min-height: 18rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.empty svg > * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2px;
+}
+
+.toggle:active {
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .toggle:hover {
+    color: var(--accent);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chevron {
+    transition: transform 160ms var(--ease-out);
+  }
+}
+
+@container assignments (width < 800px) {
+  .compact {
+    display: inline;
+  }
+  .sortLabel {
+    display: none;
+  }
+  .list {
+    --gap: 10px;
+    --inset: 14px;
+  }
+}
+
+@container assignments (width < 700px) {
+  .heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .heading h1 {
+    font-size: 1.5rem;
+  }
+  .search {
+    flex: 1;
+  }
+  .columns {
+    display: flex;
+    min-height: 40px;
+  }
+  .mobile {
+    display: inline;
+  }
+  .desktop,
+  .columns > span,
+  .client {
+    display: none;
+  }
+  .toggle {
+    gap: 7px;
+  }
+  .summary {
+    gap: 6px;
+  }
+}
+
+@container assignments (width < 335px) {
+  .folder {
+    display: none;
+  }
+  .sort {
+    padding-inline: 10px 12px;
+  }
 }

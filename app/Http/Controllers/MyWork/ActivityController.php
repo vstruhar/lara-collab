@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\MyWork;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\Activity\ActivityGroupedByDateCollection;
+use App\Http\Resources\Activity\ActivityResource;
 use App\Models\Activity;
+use App\Models\Comment;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\PermissionService;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -25,16 +27,20 @@ class ActivityController extends Controller
         $projectIds = PermissionService::projectsThatUserCanAccess($user)->pluck('id');
 
         return Inertia::render('MyWork/Activity/Index', [
-            'groupedActivities' => new ActivityGroupedByDateCollection(
+            'activities' => ActivityResource::collection(
                 Activity::query()
                     ->whereIn('project_id', $projectIds)
                     ->visibleTo($user)
                     ->filterByQueryString()
                     ->with([
-                        'activityCapable',
-                        'project',
+                        'activityCapable' => fn (MorphTo $relation) => $relation->morphWith([
+                            Comment::class => ['task:id,project_id,number,name'],
+                        ]),
+                        'project:id,name',
+                        'user:id,name,avatar',
                     ])
                     ->latest()
+                    ->orderByDesc('id')
                     ->limit(100)
                     ->get()
             ),
