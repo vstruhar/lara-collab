@@ -2,7 +2,7 @@ import useTaskDrawerStore from '@/hooks/store/useTaskDrawerStore';
 import useTaskFilters from '@/hooks/useTaskFilters';
 import { Draggable, Droppable } from '@hello-pangea/dnd';
 import { usePage } from '@inertiajs/react';
-import { ActionIcon, Button, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
 import {
   IconArrowDown,
@@ -161,6 +161,22 @@ export default function TaskList({ groups, tasks, remaining }) {
     desc: { icon: IconArrowUp, action: clearPrioritySort, label: 'Clear priority sort' },
   }[prioritySort] ?? { icon: IconArrowsSort, action: sortHighToLow, label: 'Sort high to low' };
 
+  const addGroup = can('create task group') && (
+    <Tooltip
+      label='Add group'
+      openDelay={450}
+    >
+      <UnstyledButton
+        className={classes.addGroup}
+        aria-label='Add group'
+        onClick={CreateTasksGroupModal}
+      >
+        <IconPlus size={17} />
+        <span>Add group</span>
+      </UnstyledButton>
+    </Tooltip>
+  );
+
   function toggleAll() {
     const hidden = collapsed.filter(id => !visibleIds.includes(id));
     setCollapsed(allClosed ? hidden : [...hidden, ...visibleIds]);
@@ -172,7 +188,7 @@ export default function TaskList({ groups, tasks, remaining }) {
 
   return (
     <div className={classes.list}>
-      {!!groups.length && (
+      {groups.length ? (
         <div className={classes.columns}>
           <div className={classes.summary}>
             <Tooltip
@@ -204,7 +220,10 @@ export default function TaskList({ groups, tasks, remaining }) {
           </Tooltip>
           <span className={classes.due}>Due date</span>
           <span className={classes.assignee}>Assignee</span>
+          {addGroup}
         </div>
+      ) : (
+        addGroup && <div className={classes.columns}>{addGroup}</div>
       )}
       <Droppable
         droppableId='groups'
@@ -231,18 +250,7 @@ export default function TaskList({ groups, tasks, remaining }) {
           </div>
         )}
       </Droppable>
-      {can('create task group') && (
-        <Button
-          leftSection={<IconPlus size={16} />}
-          variant='subtle'
-          size='sm'
-          className={classes.addGroup}
-          onClick={CreateTasksGroupModal}
-        >
-          Add group
-        </Button>
-      )}
-      {!groups.length && !can('create task group') && (
+      {!groups.length && !addGroup && (
         <Text
           ta='center'
           py='xl'

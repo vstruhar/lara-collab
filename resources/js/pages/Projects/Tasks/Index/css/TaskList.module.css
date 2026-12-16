@@ -236,8 +236,29 @@
   text-decoration: line-through;
 }
 .addGroup {
-  margin: 6px 9px;
-  padding-inline: 8px;
+  grid-column: 7;
+  width: max-content;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 28px;
+  min-height: 30px;
+  padding-inline: 5px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--accent);
+  font-size: inherit;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+.addGroup:hover {
+  background: var(--accent-soft);
+}
+@container task-list (width < 1100px) {
+  .columns:has(.summary) .addGroup span {
+    display: none;
+  }
 }
 .target[data-over='true'] {
   outline: 2px dashed var(--accent);
@@ -349,6 +370,9 @@
     justify-content: space-between;
     gap: 10px;
     padding-inline-end: 16px;
+  }
+  .addGroup {
+    margin-inline-start: auto;
   }
   .columns .due,
   .columns .assignee {
