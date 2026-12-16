@@ -2,11 +2,12 @@ import useTaskDrawerStore from '@/hooks/store/useTaskDrawerStore';
 import { Draggable, Droppable } from '@hello-pangea/dnd';
 import { ActionIcon, Flex, Group, Text, Tooltip, rem } from '@mantine/core';
 import { IconGripVertical, IconPlus } from '@tabler/icons-react';
+import LoadMoreTasks from './LoadMoreTasks';
 import Task from './Task';
 import TaskGroupActions from './TaskGroupActions';
 import classes from './css/TaskGroup.module.css';
 
-export default function TaskGroup({ group, tasks, ...props }) {
+export default function TaskGroup({ group, tasks, remaining, ...props }) {
   const { openCreateTask } = useTaskDrawerStore();
 
   return (
@@ -15,25 +16,28 @@ export default function TaskGroup({ group, tasks, ...props }) {
       draggableId={group.id.toString()}
       {...props}
     >
-      {provided => (
+      {(provided, snapshot) => (
         <div
-          className={classes.row}
-          ref={provided.innerRef}
           {...provided.draggableProps}
+          className={classes.row}
+          data-dragging={snapshot.isDragging}
+          ref={provided.innerRef}
         >
           <div
             className={classes.group}
             data-has-tasks={tasks.length > 0}
-            data-colored={group.color ? true : undefined}
             style={group.color ? { '--group-color': group.color } : undefined}
+            data-colored={group.color ? true : undefined}
           >
             <Group
+              className={classes.heading}
               gap={8}
               wrap='nowrap'
               miw={0}
             >
               <div
                 {...provided.dragHandleProps}
+                aria-label={`Move ${group.name}`}
                 className={classes.dragHandle}
               >
                 <IconGripVertical
@@ -47,6 +51,8 @@ export default function TaskGroup({ group, tasks, ...props }) {
                 />
               </div>
               <Text
+                title={group.name}
+                className={classes.title}
                 size='md'
                 fw={600}
                 truncate
@@ -54,11 +60,12 @@ export default function TaskGroup({ group, tasks, ...props }) {
                 {group.name}
               </Text>
               <Text
+                className={classes.count}
                 size='xs'
                 c='dimmed'
                 fw={600}
               >
-                {tasks.length}
+                {tasks.length + remaining}
               </Text>
               <TaskGroupActions
                 group={group}
@@ -96,7 +103,8 @@ export default function TaskGroup({ group, tasks, ...props }) {
                 gap={0}
                 ref={provided.innerRef}
                 {...provided.droppableProps}
-                className={snapshot.isDraggingOver ? 'isDraggingOver' : ''}
+                className={classes.cards}
+                data-over={snapshot.isDraggingOver}
               >
                 {tasks.map((task, index) => (
                   <Task
@@ -105,7 +113,17 @@ export default function TaskGroup({ group, tasks, ...props }) {
                     index={index}
                   />
                 ))}
-                <div className={classes.placeholder}>{provided.placeholder}</div>
+                {provided.placeholder}
+                {remaining > 0 && (
+                  <LoadMoreTasks
+                    group={group}
+                    tasks={tasks}
+                    remaining={remaining}
+                  />
+                )}
+                {!tasks.length && !remaining && !snapshot.isDraggingOver && (
+                  <div className={classes.empty}>No tasks</div>
+                )}
               </Flex>
             )}
           </Droppable>

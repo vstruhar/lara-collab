@@ -65,7 +65,6 @@ class GroupController extends Controller
 
         $tasks = $taskGroup->tasks()
             ->withDefault()
-            ->whereNull('completed_at')
             ->get();
 
         TaskGroupRestored::dispatch(

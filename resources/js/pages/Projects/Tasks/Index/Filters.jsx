@@ -32,7 +32,7 @@ export default function Filters() {
             tt='uppercase'
             mb='sm'
           >
-            Priority
+            Sort by priority
           </Text>
           <Button.Group>
             <Button

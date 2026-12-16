@@ -1,7 +1,7 @@
+import FormLink from '@/components/FormLink';
 import { Label } from '@/components/Label';
 import { isOverdue } from '@/utils/task';
 import { shortName } from '@/utils/user';
-import { Link } from '@inertiajs/react';
 import { Checkbox, Flex, Group, Pill, Text, Tooltip } from '@mantine/core';
 import classes from '../Task/css/TaskRow.module.css';
 import TaskActions from '../TaskActions';
@@ -18,7 +18,7 @@ export default function ArchivedTask({ task }) {
           disabled
         />
         {task.assigned_to_user && (
-          <Link href={route('users.edit', task.assigned_to_user.id)}>
+          <FormLink formRoute='users.edit' params={task.assigned_to_user.id}>
             <Tooltip
               label={task.assigned_to_user.name}
               openDelay={1000}
@@ -26,7 +26,7 @@ export default function ArchivedTask({ task }) {
             >
               <Pill size='sm'>{shortName(task.assigned_to_user.name)}</Pill>
             </Tooltip>
-          </Link>
+          </FormLink>
         )}
         <Text
           key={task.id}

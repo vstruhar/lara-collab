@@ -49,3 +49,17 @@ test('a repeated group update with a string ID does not duplicate the task', () 
   assert.deepEqual(store.getState().tasks[2], []);
   assert.deepEqual(store.getState().tasks[3].map(task => task.id), [1]);
 });
+
+test('loading a group keeps the opened task, other groups and local edits intact', () => {
+  const first = { id: 1, group_id: 2, name: 'Edited' };
+  const linked = { id: 3, group_id: 2, completed_at: '2026-12-15' };
+  tasks.setTasks({ 2: [first], 5: [] }, { 2: 1, 5: 3 }, linked);
+  tasks.appendTasks(2, {
+    tasks: [{ ...first, name: 'Older' }, { id: 2, group_id: 2 }],
+    remaining: 0,
+  });
+  assert.deepEqual(store.getState().tasks[2].map(task => task.id), [1, 3, 2]);
+  assert.equal(tasks.findTask(1).name, 'Edited');
+  assert.equal(tasks.findTask(3).completed_at, linked.completed_at);
+  assert.deepEqual(store.getState().remaining, { 2: 0, 5: 3 });
+});

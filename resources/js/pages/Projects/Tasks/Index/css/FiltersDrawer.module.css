@@ -1,0 +1,32 @@
+.header {
+  border-bottom: 1px solid var(--line);
+  padding: 16px 20px;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--mantine-h2-font-size);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.title svg > * {
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+.content {
+  scroll-padding-block: 80px;
+}
+.body {
+  padding: 20px 20px 0;
+}
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  border-top: 1px solid var(--line);
+  background: var(--frost);
+  backdrop-filter: var(--blur);
+  padding: 14px 20px;
+  margin: 20px -20px 0;
+}

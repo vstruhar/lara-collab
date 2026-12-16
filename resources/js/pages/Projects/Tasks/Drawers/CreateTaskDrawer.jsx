@@ -110,12 +110,6 @@ export function CreateTaskDrawer() {
       }
       position='right'
       size={1000}
-      overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
-      transitionProps={{
-        transition: 'slide-left',
-        duration: 400,
-        timingFunction: 'ease',
-      }}
     >
       <form
         onSubmit={event =>

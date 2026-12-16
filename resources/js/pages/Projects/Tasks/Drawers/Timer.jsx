@@ -1,8 +1,9 @@
+import FormLink from '@/components/FormLink';
 import useTasksStore from "@/hooks/store/useTasksStore";
 import useTimer from "@/hooks/useTimer";
 import { dateTime } from "@/utils/datetime";
 import { humanReadableTime, isTimeValueValid } from "@/utils/timer";
-import { Link, usePage } from "@inertiajs/react";
+import { usePage } from "@inertiajs/react";
 import {
   ActionIcon,
   Box,
@@ -54,7 +55,6 @@ export default function Timer({ task, ...props }) {
 
             <Group wrap="nowrap" gap={5}>
               <TextInput
-                variant="unstyled"
                 size="sm"
                 placeholder="0:00"
                 readOnly={runningTimer !== undefined}
@@ -98,7 +98,7 @@ export default function Timer({ task, ...props }) {
                   justify="space-between"
                 >
                   <Text fz={14}>
-                    <Link href={route("users.edit", timeLog.user_id)}>{timeLog.user.name}</Link>
+                    <FormLink formRoute="users.edit" params={timeLog.user_id}>{timeLog.user.name}</FormLink>
                   </Text>
                   {isTimerRunning(timeLog) ? (
                     <Text fz={14} fw={600} c="blue" className={classes.blink}>

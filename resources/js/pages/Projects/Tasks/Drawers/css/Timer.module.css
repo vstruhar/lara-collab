@@ -25,6 +25,7 @@
     width: 70px;
 
     input {
+        padding-inline: 2px;
         font-size: rem(18px);
         font-weight: 600;
         text-align: center;

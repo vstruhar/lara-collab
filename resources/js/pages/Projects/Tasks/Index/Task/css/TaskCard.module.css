@@ -1,42 +1,123 @@
 .task {
-  padding: 14px;
   margin-bottom: 10px;
-  position: relative;
   background: var(--surface);
   border: 1px solid transparent;
   box-shadow: var(--shadow-border);
   border-radius: var(--mantine-radius-md);
 }
 
-.priorityIndicator {
-  position: absolute;
-  inset: 0 12px auto;
-  height: 4px;
-  border-radius: 4px;
+.task:not([data-dragging='true']) {
+  transition: box-shadow 150ms;
 }
 
-.name {
-  cursor: pointer;
-  padding-inline-end: 24px;
-  overflow-wrap: anywhere;
+.handle {
+  padding: 12px 14px 14px;
+  border-radius: inherit;
+}
+
+.meta,
+.footer {
+  color: var(--secondary);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.meta {
+  min-height: 22px;
+}
+
+.number {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta svg,
+.date svg {
+  flex-shrink: 0;
+}
+
+.meta svg > * {
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
 }
 
 .actions {
-  position: absolute;
-  top: 7px;
-  right: 5px;
+  margin-block: -3px;
+  margin-inline: auto -6px;
 }
 
-.completed .name {
+.name {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  text-align: start;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--label-color) 11%, var(--surface));
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.footer {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.assignee,
+.date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.assignee {
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.date {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-weight: 500;
+}
+
+.date svg > * {
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.date[data-overdue='true'] {
+  color: var(--danger);
+}
+
+.task[data-done='true'] .name {
   color: var(--mantine-color-dimmed);
   text-decoration: line-through;
+}
+
+.task:has(.name:active) {
+  background: var(--accent-soft);
 }
 
 @media (hover: hover) {
   .task:hover {
     box-shadow: var(--shadow-border-hover);
   }
-  .name:hover {
+
+  .name:hover,
+  .assignee:hover {
     color: var(--accent);
   }
+}
+
+.task[data-dragging='true'] {
+  box-shadow: var(--shadow-border-hover), var(--mantine-shadow-md);
 }

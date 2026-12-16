@@ -1,3 +1,7 @@
+:global(.mantine-Drawer-content):has(.inner) {
+  scroll-padding-block: 6.5rem 5rem;
+}
+
 .inner {
   padding: 0 rem(20);
   display: flex;
@@ -26,8 +30,14 @@
 }
 
 .buttons {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   width: 100%;
-  padding: 5px;
+  padding: 1rem 5px max(1rem, env(safe-area-inset-bottom));
+  background: var(--frost);
+  backdrop-filter: var(--blur);
+  border-top: 1px solid var(--line);
 }
 
 .checkbox input {

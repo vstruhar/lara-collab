@@ -45,6 +45,76 @@ it('shows the task board and an open task', function () {
             ->where('openedTask.id', $this->task->id));
 });
 
+it('loads 14 tasks per group including completed tasks and pages each group independently', function () {
+    $second = $this->project->taskGroups()->create(['name' => 'Review']);
+    $this->task->update(['completed_at' => now()]);
+
+    foreach (range(2, 43) as $number) {
+        Task::create([
+            'project_id' => $this->project->id,
+            'group_id' => $number <= 29 ? $this->group->id : $second->id,
+            'created_by_user_id' => $this->admin->id,
+            'name' => "Item $number",
+            'number' => $number,
+            'completed_at' => $number % 2 ? now() : null,
+        ]);
+    }
+
+    $id = $this->group->id;
+    $board = $this->get(route('projects.tasks', $this->project))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has("groupedTasks.$id", 14)
+            ->where("remainingTasks.$id", 15)
+            ->has("groupedTasks.{$second->id}", 14)
+            ->where("remainingTasks.{$second->id}", 0));
+
+    $first = collect($board->inertiaProps("groupedTasks.$id"));
+    expect($first->whereNotNull('completed_at'))->not->toBeEmpty()
+        ->and($first->whereNull('completed_at'))->not->toBeEmpty();
+
+    $url = route('projects.tasks.more', [$this->project, $this->group]);
+    $loaded = $first->pluck('id');
+    $linked = $this->group->tasks()->whereKeyNot($loaded->all())->firstOrFail();
+    $this->get(route('projects.tasks.open', [$this->project, $linked]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('openedTask.id', $linked->id)
+            ->where("remainingTasks.$id", 14));
+
+    foreach ([14, 1] as $size) {
+        $page = $this->postJson($url, ['loaded' => $loaded->all()])
+            ->assertOk()
+            ->assertJsonCount($size, 'tasks')
+            ->assertJsonPath('remaining', 29 - $loaded->count() - $size);
+        $loaded = $loaded->merge(collect($page->json('tasks'))->pluck('id'));
+    }
+
+    expect($loaded->unique())->toHaveCount(29)
+        ->and($loaded->all())->toEqualCanonicalizing($this->group->tasks()->pluck('id')->all());
+});
+
+it('keeps task filters and project boundaries on subsequent pages', function () {
+    $completed = $this->task->replicate();
+    $completed->fill(['name' => 'Launch plan', 'number' => 2, 'completed_at' => now()])->save();
+    $other = createProjectWithTask();
+
+    $this->get(route('projects.tasks', [$this->project, 'status' => 'completed']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has("groupedTasks.{$this->group->id}", 1)
+            ->where("groupedTasks.{$this->group->id}.0.id", $completed->id));
+
+    $url = route('projects.tasks.more', [$this->project, $this->group]);
+    $this->postJson($url.'?search=Launch&sort[priority]=asc', ['loaded' => []])
+        ->assertOk()
+        ->assertJsonCount(1, 'tasks')
+        ->assertJsonPath('tasks.0.id', $completed->id);
+    $this->postJson($url.'?status=completed', ['loaded' => [$completed->id]])
+        ->assertOk()
+        ->assertJsonCount(0, 'tasks');
+    $this->postJson(route('projects.tasks.more', [$this->project, $other['group']]), ['loaded' => []])
+        ->assertNotFound();
+});
+
 it('creates a task', function () {
     Event::fake([TaskCreated::class]);
 
