@@ -25,6 +25,10 @@ Use the dashboard to spot overdue assignments and recent comments. Open Projects
 
 Switch between a list and a Kanban board. Open a task to set its priority, assign a teammate, attach files or discuss a change. Each contributor can log time manually or start a timer.
 
+Select **Add subtask** below the description to break work into steps. Type a title and press Enter to add another step, or select **Add** to finish. Assign each step to a teammate, drag it into order and check it off when it’s done.
+
+Track progress in the task’s progress bar or check the completed count in the list and on Kanban cards. Completing the last subtask leaves the parent task’s status unchanged. Open **History** to see who added, renamed, reassigned, reordered, completed, reopened or deleted subtasks.
+
 | Light | Dark |
 | --- | --- |
 | **Kanban board**<br>[![Atlas Storefront tasks grouped by stage in light mode](resources/docs/screenshots/board-light.jpeg)](resources/docs/screenshots/board-light.jpeg) | **Kanban board**<br>[![Atlas Storefront tasks grouped by stage in dark mode](resources/docs/screenshots/board-dark.jpeg)](resources/docs/screenshots/board-dark.jpeg) |
@@ -103,6 +107,10 @@ Open [the sign-in page](http://127.0.0.1:8000/login). For an empty workspace, co
 | Email | Configure `MAIL_*` for account invitations and password resets. |
 | Google sign-in | Create a web OAuth client and register `https://your-domain.example/callback/google` with your own domain. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and the matching `GOOGLE_REDIRECT_URI`. |
 | Background jobs | The default `sync` connection runs jobs immediately. For database queues, set `QUEUE_CONNECTION=database` and supervise `php artisan queue:work --queue=default,email`. |
+
+### Manage subtasks with an AI agent
+
+Open **MCP connections** in the account menu and [connect your agent](docs/mcp.md). A **Read only** connection lets the agent inspect the checklist and report progress. With **Read & write**, it can also [create, rename, assign, unassign, reorder, complete, reopen or delete subtasks](docs/mcp.md#work-with-subtasks) within your permissions. Only people can complete the parent task.
 
 ## Testing
 
