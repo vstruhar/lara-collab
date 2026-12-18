@@ -392,7 +392,7 @@ export default function McpConnections({ connections, endpoint }) {
                   >
                     {mode === 'read'
                       ? 'The agent can read tasks, subtasks, discussions, and files across your projects.'
-                      : 'The agent can create, edit, assign, move, and comment on tasks. It can also manage, complete, and delete subtasks. Changes apply immediately. Only people can complete parent tasks.'}
+                      : 'The agent can take task actions your account allows, including completing or archiving tasks, changing visibility and billing, and deleting subtasks, files or time logs. Changes apply immediately and appear in task history under your name via MCP.'}
                   </Text>
                 </>
               )}

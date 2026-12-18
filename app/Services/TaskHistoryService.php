@@ -45,6 +45,10 @@ class TaskHistoryService
         'archived_at',
         'subtask',
         'subtask_order',
+        'comment',
+        'attachment',
+        'time_log',
+        'position',
     ];
 
     public function forTask(Task $task, User $viewer, int $page): array
@@ -61,7 +65,7 @@ class TaskHistoryService
 
         foreach ($audits as $audit) {
             foreach ($this->entriesForAudit($audit) as $entry) {
-                if ($this->viewerCanSee($viewer, $entry['field'])) {
+                if ($this->viewerCanSee($viewer, $entry)) {
                     $entries[] = $entry;
                 }
             }
@@ -85,6 +89,7 @@ class TaskHistoryService
                 'field' => null,
                 'old' => null,
                 'new' => null,
+                'mcp' => $audit->tags === 'mcp',
                 'user' => $this->actor($audit),
                 'created_at' => $this->timestamp($audit),
             ]];
@@ -130,10 +135,11 @@ class TaskHistoryService
     {
         return $this->applyFieldType([
             'id' => $audit->getKey().'-'.$field,
-            'type' => in_array($field, ['subtask', 'subtask_order'], true) ? $audit->event : 'updated',
+            'type' => in_array($field, ['subtask', 'subtask_order', 'comment', 'attachment', 'time_log', 'position'], true) ? $audit->event : 'updated',
             'field' => $field,
             'old' => $old,
             'new' => $new,
+            'mcp' => $audit->tags === 'mcp',
             'user' => $this->actor($audit),
             'created_at' => $this->timestamp($audit),
         ]);
@@ -182,7 +188,7 @@ class TaskHistoryService
      */
     private function canMerge(array $newer, array $older): bool
     {
-        if ($newer['field'] === null || $newer['field'] !== $older['field']) {
+        if ($newer['mcp'] || $older['mcp'] || $newer['field'] === null || $newer['field'] !== $older['field']) {
             return false;
         }
 
@@ -274,10 +280,19 @@ class TaskHistoryService
         return $entry;
     }
 
-    private function viewerCanSee(User $viewer, ?string $field): bool
+    private function viewerCanSee(User $viewer, array $entry): bool
     {
+        $field = $entry['field'];
+        if ($field === 'time_log') {
+            return $viewer->can('view time logs') || ($viewer->can('add time log') && $viewer->id === ($entry['user']['id'] ?? null));
+        }
+
         if ($field === null) {
             return true;
+        }
+
+        if ($field === 'comment' && ! $viewer->can('view comments')) {
+            return false;
         }
 
         if (in_array($field, self::PRICE_FIELDS, true) && ! $viewer->hasAnyPermission(['view time logs', 'add time log'])) {
@@ -326,6 +341,7 @@ class TaskHistoryService
                 'field' => $entry['field'],
                 'old' => $this->presentValue($entry['field'], $entry['old'], $users, $groups, $priorities, $labels),
                 'new' => $this->presentValue($entry['field'], $entry['new'], $users, $groups, $priorities, $labels),
+                'mcp' => $entry['mcp'],
                 'user' => $entry['user'],
                 'created_at' => $entry['created_at'],
             ];

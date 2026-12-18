@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    config(['audit.console' => true]);
     resetPermissionServiceCache();
     seedAccessControl();
     createOwnerCompany();
@@ -54,7 +55,7 @@ it('redirects guests opening the connections page to sign in', function () {
 it('initializes over HTTP, lists all tools, and returns scoped task details', function () {
     mcpRpc('initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => (object) [], 'clientInfo' => ['name' => 'test', 'version' => '1']])
         ->assertOk()->assertJsonPath('result.serverInfo.name', 'Project tasks');
-    $tools = mcpRpc('tools/list')->assertOk()->assertJsonCount(16, 'result.tools')
+    $tools = mcpRpc('tools/list')->assertOk()->assertJsonCount(22, 'result.tools')
         ->assertJsonMissingPath('result.nextCursor')->json('result.tools');
     $delete = collect($tools)->firstWhere('name', 'delete_subtask');
     expect($delete['annotations']['destructiveHint'])->toBeTrue();
@@ -63,7 +64,7 @@ it('initializes over HTTP, lists all tools, and returns scoped task details', fu
     expect(mcpCall('search_tasks', ['number' => 1])['items'][0]['name'])->toBe('Homepage');
     $task = mcpCall('get_task', $this->ids);
     expect($task)->toHaveKeys(['version', 'labels', 'comments', 'history', 'attachments', 'subtasks'])
-        ->not->toHaveKeys(['price', 'time_logs', 'billable']);
+        ->toHaveKeys(['time_logs', 'billable', 'fixed_price']);
     expect(mcpCall('get_activity', ['project_id' => $this->project->id]))->toHaveKey('items');
 });
 
@@ -83,6 +84,7 @@ it('moves a task and submits one summary without completing it, even after retri
     expect(mcpCall('submit_for_review', $submit)['replayed'])->toBeTrue();
     Notification::assertSentToTimes($subscriber, CommentCreatedNotification::class, 1);
     mcpCall('submit_for_review', ['summary' => 'Changed summary'] + $submit, true);
+    expect(array_column(mcpCall('get_task', $this->ids)['history']['data'], 'field'))->toContain('comment', 'group_id');
     expect($this->task->refresh()->group_id)->toBe($review->id)
         ->and($this->task->completed_at)->toBeNull()
         ->and($this->task->comments()->count())->toBe(1)
@@ -104,6 +106,7 @@ it('creates, updates, labels, assigns and comments without accepting arbitrary f
         ->and($updated['task']['due_on'])->toBe('2027-01-15');
     mcpCall('update_task', ['request_id' => (string) Str::uuid()] + $edit, true);
     mcpCall('add_comment', $target + ['request_id' => (string) Str::uuid(), 'content' => 'Making progress.']);
+    expect(array_column(mcpCall('get_task', $target)['history']['data'], 'field'))->toContain('description', 'assigned_to_user_id', 'labels', 'due_on', 'comment');
     expect(mcpCall('get_task', $target)['comments']['items'][0]['content'])->toBe('Making progress.');
 });
 
@@ -145,12 +148,12 @@ it('manages personal connections without showing tokens again or deleting unrela
 it('denies all writes with read-only credentials and blocks arbitrary fields', function () {
     $read = $this->admin->createToken('readonly', ['mcp:read'])->plainTextToken;
     $target = $this->ids + ['request_id' => (string) Str::uuid(), 'version' => mcpCall('get_task', $this->ids, false, $read)['version']];
-    foreach (['start_task', 'submit_for_review', 'add_comment', 'create_task', 'update_task',
+    foreach (['set_task_completion', 'set_task_archived', 'move_task', 'manage_time_log', 'upload_attachment', 'delete_attachment', 'start_task', 'submit_for_review', 'add_comment', 'create_task', 'update_task',
         'create_subtask', 'update_subtask', 'set_subtask_completion', 'delete_subtask', 'reorder_subtasks'] as $name) {
         mcpRpc('tools/call', ['name' => $name, 'arguments' => $target], $read)->assertJsonPath('error.code', -32602);
         mcpCall($name, $target + ['completed_at' => now()->toJSON()], true);
     }
-    foreach (['group_id', 'billable', 'hidden_from_clients', 'project_id_override'] as $key) {
+    foreach (['archived_at', 'invoice_id', 'created_by_user_id', 'project_id_override'] as $key) {
         mcpCall('update_task', $target + [$key => 1], true);
     }
     expect(Task::count())->toBe(1)->and($this->task->comments()->count())->toBe(0)
@@ -230,6 +233,7 @@ it('selects overdue assigned work, preserves hidden follow-ups and attributes au
     $user = User::factory()->create();
     $user->assignRole('developer');
     $this->project->users()->attach($user);
+    config(['audit.console' => true]);
     resetPermissionServiceCache();
     $secret = $user->createToken('dev', ['mcp:read', 'mcp:write'])->plainTextToken;
     mcpCall('update_task', $this->ids + ['version' => $item['version'], 'request_id' => (string) Str::uuid(), 'name' => 'Changed'], false, $secret);
@@ -398,4 +402,92 @@ it('creates a task and its checklist together and validates every draft before s
     expect(array_column($history, 'type'))->toBe(['subtask_created', 'subtask_created', 'created'])
         ->and($history[0]['new']['assignee']['id'])->toBe($this->admin->id)
         ->and($history[1]['new']['completed'])->toBeTrue();
+});
+
+function mcpChange(string $tool, array $fields): array
+{
+    $ids = test()->ids;
+    $args = $ids + ['version' => mcpCall('get_task', $ids)['version'], 'request_id' => (string) Str::uuid()] + $fields;
+    $result = mcpCall($tool, $args);
+    expect(mcpCall($tool, $args)['replayed'])->toBeTrue();
+
+    return $result;
+}
+
+it('keeps separate attributed MCP history through immediate reversals and archive retries', function () {
+    mcpChange('update_task', ['name' => 'Updated']);
+    mcpChange('update_task', ['name' => 'Homepage']);
+    mcpChange('set_task_completion', ['completed' => true]);
+    mcpChange('set_task_completion', ['completed' => false]);
+    mcpChange('set_task_archived', ['archived' => true]);
+    expect(mcpCall('search_tasks', ['archived' => true])['items'][0]['task_id'])->toBe($this->task->id)
+        ->and(mcpCall('search_tasks', [])['items'])->toBeEmpty();
+    mcpChange('set_task_archived', ['archived' => false]);
+    $history = collect(mcpCall('get_task', $this->ids)['history']['data'])->where('mcp', true);
+    expect($history->pluck('type')->all())->toBe(['restored', 'archived', 'reopened', 'completed', 'updated', 'updated'])
+        ->and($history->pluck('user.id')->unique()->all())->toBe([$this->admin->id]);
+});
+
+it('records billing, subscribers, visibility, comments and board position', function () {
+    $group = $this->project->taskGroups()->create(['name' => 'Development'])->id;
+    mcpChange('update_task', ['estimation' => 2.25, 'pricing_type' => 'fixed', 'fixed_price' => 1005,
+        'hidden_from_clients' => true, 'billable' => false, 'subscribed_users' => [$this->admin->id]]);
+    mcpChange('move_task', ['group_id' => $group, 'position' => 1]);
+    mcpCall('add_comment', $this->ids + ['request_id' => (string) Str::uuid(), 'content' => 'Progress update']);
+    $task = mcpCall('get_task', $this->ids);
+    expect($task['fixed_price'])->toBe(1005)
+        ->and($task['group']['id'])->toBe($group)
+        ->and($task['subscribed_users'])->toBe([$this->admin->id])
+        ->and(array_column($task['history']['data'], 'field'))->toContain('comment', 'position', 'group_id', 'subscribed_users', 'hidden_from_clients', 'pricing_type', 'fixed_price', 'billable', 'estimation');
+});
+
+it('logs each manual time, timer and file action only once', function () {
+    Storage::fake(TaskAttachmentService::DISK);
+    $log = mcpChange('manage_time_log', ['action' => 'add', 'minutes' => 15]);
+    mcpChange('manage_time_log', ['action' => 'delete', 'time_log_id' => $log['time_log_id']]);
+    $timer = mcpChange('manage_time_log', ['action' => 'start']);
+    $this->travel(120)->seconds();
+    mcpChange('manage_time_log', ['action' => 'stop', 'time_log_id' => $timer['time_log_id']]);
+    expect($this->task->timeLogs()->sole()->minutes)->toBe(2);
+    $file = mcpChange('upload_attachment', ['filename' => 'steps.txt', 'base64' => base64_encode('Steps for testing')]);
+    $path = $this->task->attachments()->sole()->path;
+    Storage::disk(TaskAttachmentService::DISK)->assertExists($path);
+    mcpChange('delete_attachment', ['attachment_id' => $file['attachment_id']]);
+    Storage::disk(TaskAttachmentService::DISK)->assertMissing($path);
+    $history = collect(mcpCall('get_task', $this->ids)['history']['data'])->where('mcp', true);
+    expect($history->pluck('field')->all())->toBe(['attachment', 'attachment', 'time_log', 'time_log', 'time_log', 'time_log']);
+});
+
+it('enforces task permissions, history privacy and active project boundaries', function () {
+    $editor = User::factory()->create()->givePermissionTo('view project', 'view tasks', 'edit task');
+    $this->project->users()->attach($editor);
+    $secret = $editor->createToken('editor', ['mcp:read', 'mcp:write'])->plainTextToken;
+    $other = createProjectWithTask($this->admin);
+    mcpChange('manage_time_log', ['action' => 'add', 'minutes' => 10]);
+    mcpCall('add_comment', $this->ids + ['request_id' => (string) Str::uuid(), 'content' => 'Testing permissions']);
+    $view = mcpCall('get_task', $this->ids, false, $secret);
+    expect($view)->not->toHaveKeys(['time_logs', 'billable', 'fixed_price', 'comments'])
+        ->and(array_column($view['history']['data'], 'field'))->not->toContain('time_log', 'comment');
+    $args = $this->ids + ['request_id' => (string) Str::uuid(), 'version' => $view['version']];
+    mcpCall('set_task_completion', $args + ['completed' => true], true, $secret);
+    mcpCall('set_task_archived', $args + ['archived' => true], true, $secret);
+    mcpCall('manage_time_log', $args + ['action' => 'start'], true, $secret);
+    mcpCall('update_task', $args + ['billable' => false], true, $secret);
+    mcpCall('move_task', $args + ['position' => 1], true, $secret);
+    mcpCall('update_task', $args + ['group_id' => $other['group']->id], true);
+    mcpCall('move_task', $args + ['group_id' => $other['group']->id, 'position' => 1], true);
+    config(['audit.enabled' => false]);
+    mcpCall('update_task', $args + ['name' => 'Untracked change'], true);
+    expect($this->task->refresh()->name)->toBe('Homepage');
+});
+
+it('reorders a column and returns its new board order', function () {
+    $other = mcpCall('create_task', ['project_id' => $this->project->id, 'group_id' => $this->group->id,
+        'request_id' => (string) Str::uuid(), 'name' => 'Second', 'pricing_type' => 'fixed', 'fixed_price' => 1234]);
+    expect(Task::find($other['task_id'])->fixed_price)->toBe(1234);
+    $column = ['group_id' => $this->group->id];
+    $before = array_column(mcpCall('search_tasks', $column)['items'], 'task_id');
+    mcpChange('move_task', ['position' => $before[0] === $this->task->id ? 2 : 1]);
+    expect(array_column(mcpCall('search_tasks', $column)['items'], 'task_id'))->toBe(array_reverse($before))
+        ->and(mcpCall('get_task', $this->ids)['history']['data'][0]['type'])->toBe('reordered');
 });

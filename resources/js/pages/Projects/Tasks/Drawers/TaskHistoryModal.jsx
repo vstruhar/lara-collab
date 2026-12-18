@@ -215,7 +215,11 @@ function DescriptionBody({ title, html }) {
 }
 
 function HistorySentence({ entry, userName, currencySymbol }) {
-  if (entry.field === 'subtask' || entry.field === 'subtask_order') {
+  if (
+    ['subtask', 'subtask_order', 'comment', 'attachment', 'time_log', 'position'].includes(
+      entry.field
+    )
+  ) {
     return (
       <Text
         size='sm'
@@ -227,7 +231,7 @@ function HistorySentence({ entry, userName, currencySymbol }) {
         >
           {userName}
         </Text>{' '}
-        {subtaskChange(entry)}
+        {entry.field.startsWith('subtask') ? subtaskChange(entry) : entry.new}
       </Text>
     );
   }
@@ -352,7 +356,7 @@ function HistorySentence({ entry, userName, currencySymbol }) {
 }
 
 function HistoryEntry({ entry, currencySymbol, isExpanded, onToggleDescription }) {
-  const userName = entry.user?.name || 'Someone';
+  const userName = (entry.user?.name || 'Someone') + (entry.mcp ? ' via MCP' : '');
 
   const handleToggleDescription = () => {
     onToggleDescription(entry.id);

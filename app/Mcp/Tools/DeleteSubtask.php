@@ -20,7 +20,7 @@ class DeleteSubtask extends WriteTool
         return parent::schema($schema) + ['subtask_id' => $schema->integer()->required()];
     }
 
-    protected function authorizeWrite(Project $project, ?Task $task): void
+    protected function authorizeWrite(Project $project, ?Task $task, Request $request): void
     {
         Gate::authorize('update', [$task, $project]);
     }

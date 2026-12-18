@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class SearchTasks extends ProjectTool
 {
-    protected string $description = 'Find visible tasks. Numbers repeat between projects. Ask the user to resolve ambiguous matches. Dates are inclusive YYYY-MM-DD.';
+    protected string $description = 'Find visible tasks. Filter by group_id for board order. Numbers repeat between projects. Ask the user to resolve ambiguous matches. Dates are inclusive YYYY-MM-DD.';
 
     public function schema(JsonSchema $schema): array
     {
@@ -23,7 +23,7 @@ class SearchTasks extends ProjectTool
             'number' => $schema->integer(), 'mine' => $schema->boolean(), 'assignee_id' => $schema->integer(),
             'priority_id' => $schema->integer(), 'group_id' => $schema->integer(), 'label_id' => $schema->integer(),
             'due_from' => $schema->string(), 'due_to' => $schema->string(), 'overdue' => $schema->boolean(),
-            'completed' => $schema->boolean(), 'page' => $schema->integer(),
+            'archived' => $schema->boolean()->description('True returns archived tasks only.'), 'completed' => $schema->boolean(), 'page' => $schema->integer(),
         ];
     }
 
@@ -33,7 +33,7 @@ class SearchTasks extends ProjectTool
         Gate::authorize('viewAny', Project::class);
         Gate::allowIf($user->can('view tasks') && $user->can('view project'));
         $filters = $request->validate([
-            'search' => 'sometimes|string|max:255', 'number' => 'sometimes|integer|min:1',
+            'archived' => 'sometimes|boolean', 'search' => 'sometimes|string|max:255', 'number' => 'sometimes|integer|min:1',
             'mine' => 'sometimes|boolean', 'assignee_id' => 'sometimes|integer',
             'group_id' => 'sometimes|integer', 'label_id' => 'sometimes|integer',
             'priority_id' => 'sometimes|integer', 'due_from' => 'sometimes|date_format:Y-m-d',
@@ -41,7 +41,11 @@ class SearchTasks extends ProjectTool
         ]);
 
         $tasks = Task::visibleTo($user)->whereHas('project', fn ($query) => $query->visibleTo($user))
-            ->with([...TaskData::RELATIONS, 'project:id,name'])->withoutGlobalScope('ordered')->orderByDesc('id');
+            ->with([...TaskData::RELATIONS, 'project:id,name'])->when(isset($filters['group_id']), fn ($query) => $query->boardOrder(),
+                fn ($query) => $query->withoutGlobalScope('ordered')->orderByDesc('id'));
+        if ($filters['archived'] ?? false) {
+            $tasks->onlyArchived();
+        }
         if ($project = $request->get('project_id')) {
             $tasks->where('project_id', Access::project($project)->id);
         }

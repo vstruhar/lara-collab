@@ -23,7 +23,7 @@ class AddComment extends WriteTool
         return $fields + ['content' => $schema->string()->required()];
     }
 
-    protected function authorizeWrite(Project $project, ?Task $task): void
+    protected function authorizeWrite(Project $project, ?Task $task, Request $request): void
     {
         Gate::authorize('create', [Comment::class, $project]);
     }
@@ -32,6 +32,8 @@ class AddComment extends WriteTool
     {
         $request->validate(['content' => 'required|string|min:8|max:'.RichTextSanitizer::MAX_LENGTH]);
         $comment = (new CreateComment)->create($task, $this->clean($request->get('content'), 'content'));
+
+        $task->recordChange('comment_added', 'comment', null, "added comment #{$comment->id}.");
 
         return ['task_id' => $task->id, 'comment_id' => $comment->id];
     }

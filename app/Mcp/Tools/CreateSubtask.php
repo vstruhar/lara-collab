@@ -21,7 +21,7 @@ class CreateSubtask extends WriteTool
         ];
     }
 
-    protected function authorizeWrite(Project $project, ?Task $task): void
+    protected function authorizeWrite(Project $project, ?Task $task, Request $request): void
     {
         Gate::authorize('update', [$task, $project]);
     }

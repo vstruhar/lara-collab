@@ -6,12 +6,13 @@ use App\Models\Task;
 
 final class TaskData
 {
-    public const RELATIONS = ['taskGroup:id,name', 'assignedToUser:id,name', 'priority:id,label', 'labels:id,name', 'subtasks'];
+    public const RELATIONS = ['subscribedUsers:id', 'taskGroup:id,name', 'assignedToUser:id,name', 'priority:id,label', 'labels:id,name', 'subtasks'];
 
     public static function version(Task $task): string
     {
         return hash('sha256', json_encode([
             $task->getRawOriginal(),
+            $task->subscribedUsers->pluck('id')->sort()->values(),
             $task->labels->pluck('id')->sort()->values(),
             $task->subtasks->map->getRawOriginal(),
         ], JSON_THROW_ON_ERROR));
@@ -27,7 +28,7 @@ final class TaskData
             'labels' => $task->labels->map->only('id', 'name'),
             'subtask_count' => $task->subtasks->count(),
             'completed_subtask_count' => $task->subtasks->whereNotNull('completed_at')->count(),
-            'due_on' => $task->due_on?->toDateString(), 'completed_at' => $task->completed_at,
+            'archived_at' => $task->archived_at, 'due_on' => $task->due_on?->toDateString(), 'completed_at' => $task->completed_at,
             'url' => route('projects.tasks.open', [$task->project_id, $task->id]),
             'version' => self::version($task),
         ];
@@ -38,6 +39,8 @@ final class TaskData
         $task->subtasks->load('assignedToUser:id,name');
 
         return self::summary($task) + [
+            'estimation' => $task->estimation,
+            'subscribed_users' => $task->subscribedUsers->pluck('id'),
             'subtasks' => $task->subtasks->map(fn ($item) => [
                 'subtask_id' => $item->id, 'name' => $item->name,
                 'assignee' => $item->assignedToUser?->only('id', 'name'),

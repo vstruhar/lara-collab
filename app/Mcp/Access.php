@@ -18,9 +18,10 @@ final class Access
         return $project;
     }
 
-    public static function task(Project $project, int $id, bool $lock = false): Task
+    public static function task(Project $project, int $id, bool $lock = false, bool $withArchived = false): Task
     {
         return $project->tasks()->visibleTo(auth()->user())
+            ->when($withArchived, fn ($query) => $query->withArchived())
             ->when($lock, fn ($query) => $query->lockForUpdate())->findOrFail($id);
     }
 
@@ -29,6 +30,6 @@ final class Access
         $project = self::project($projectId);
         Gate::authorize('viewAny', [Attachment::class, $project]);
 
-        return self::task($project, $taskId)->attachments()->findOrFail($attachmentId);
+        return self::task($project, $taskId, withArchived: true)->attachments()->findOrFail($attachmentId);
     }
 }

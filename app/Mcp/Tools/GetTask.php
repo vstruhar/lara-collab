@@ -23,7 +23,7 @@ class GetTask extends ProjectTool
     protected function execute(Request $request): array
     {
         $project = Access::project($request->get('project_id'));
-        $task = Access::task($project, $request->get('task_id'))->load(TaskData::RELATIONS);
+        $task = Access::task($project, $request->get('task_id'), withArchived: true)->load(TaskData::RELATIONS);
         $page = $request->get('page', 1);
         $user = $request->user();
         $data = TaskData::details($task) + [
@@ -32,6 +32,12 @@ class GetTask extends ProjectTool
             'attachments' => $task->attachments->map->only('id', 'name', 'type', 'size'),
             'history' => app(TaskHistoryService::class)->forTask($task, $user, $page),
         ];
+        if ($user->hasAnyPermission(['view time logs', 'add time log'])) {
+            $data += $task->only('pricing_type', 'fixed_price', 'billable');
+            $data['time_logs'] = $this->page($task->timeLogs()->latest('id')
+                ->when(! $user->can('view time logs'), fn ($q) => $q->where('user_id', $user->id)), $page,
+                fn ($log) => $log->only('id', 'user_id', 'minutes', 'timer_start', 'timer_stop'));
+        }
         if ($user->can('viewAny', [Comment::class, $project])) {
             $data['comments'] = $this->page($task->comments()->with('user:id,name')->latest('id'), $page,
                 fn ($comment) => $comment->only('id', 'content', 'created_at') + ['author' => $comment->user?->name], 10);

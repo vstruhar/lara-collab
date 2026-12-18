@@ -16,7 +16,7 @@ abstract class WorkflowTool extends WriteTool
 {
     protected const bool REVIEW = false;
 
-    protected function authorizeWrite(Project $project, ?Task $task): void
+    protected function authorizeWrite(Project $project, ?Task $task, Request $request): void
     {
         Gate::authorize('update', [$task, $project]);
         if (static::REVIEW) {
@@ -27,7 +27,7 @@ abstract class WorkflowTool extends WriteTool
     protected function write(Request $request, Project $project, ?Task $task): array
     {
         if ($task->completed_at) {
-            throw ValidationException::withMessages(['task_id' => 'A human has already completed this task.']);
+            throw ValidationException::withMessages(['task_id' => 'This task is already complete.']);
         }
         $result = ['task_id' => $task->id];
         $destination = static::REVIEW ? $project->mcp_review_group_id : $project->mcp_work_group_id;
@@ -36,6 +36,7 @@ abstract class WorkflowTool extends WriteTool
             $request->validate(['summary' => 'required|string|min:8|max:'.RichTextSanitizer::MAX_LENGTH]);
             $summary = $this->clean($request->get('summary'), 'summary');
             $result['comment_id'] = (new CreateComment)->create($task, $summary)->id;
+            $task->recordChange('review_submitted', 'comment', null, "submitted comment #{$result['comment_id']} for review.");
         }
         if (! $group) {
             $stage = static::REVIEW ? 'review' : 'work';

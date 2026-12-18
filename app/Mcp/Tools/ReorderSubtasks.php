@@ -18,7 +18,7 @@ class ReorderSubtasks extends WriteTool
         return parent::schema($schema) + ['ids' => $schema->array()->items($schema->integer())->required()];
     }
 
-    protected function authorizeWrite(Project $project, ?Task $task): void
+    protected function authorizeWrite(Project $project, ?Task $task, Request $request): void
     {
         Gate::authorize('reorder', [Task::class, $project]);
     }

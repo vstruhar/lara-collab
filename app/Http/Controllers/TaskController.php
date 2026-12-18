@@ -92,7 +92,6 @@ class TaskController extends Controller
     private function groupTasks(Request $request, Project $project, TaskGroup $group): Builder
     {
         return Task::query()
-            ->withoutGlobalScope('ordered')
             ->where('tasks.project_id', $project->id)
             ->where('tasks.group_id', $group->id)
             ->searchByQueryString()
@@ -106,9 +105,7 @@ class TaskController extends Controller
                     ->orderBy('task_priorities.order', $direction === 'asc' ? 'asc' : 'desc')
                     ->select('tasks.*');
             })
-            ->orderByRaw('COALESCE(tasks.ordered_at, tasks.created_at) DESC')
-            ->orderBy('tasks.order_column')
-            ->orderByDesc('tasks.id');
+            ->boardOrder();
     }
 
     private function taskPage(Builder $query, ?Task $openedTask = null): array
@@ -146,13 +143,6 @@ class TaskController extends Controller
         return response()->json((new UpdateTask)->update($task, $request->validated()));
     }
 
-    private function saveTaskOrder(array $taskIds): void
-    {
-        // Give the reordered rows a shared timestamp so their positions decide the order.
-        Task::setNewOrder($taskIds);
-        Task::whereKey($taskIds)->update(['ordered_at' => now()]);
-    }
-
     public function reorder(Request $request, Project $project): JsonResponse
     {
         $this->authorize('reorder', [Task::class, $project]);
@@ -160,7 +150,7 @@ class TaskController extends Controller
         $taskIds = $this->taskIdsInProject($project, $request->input('ids', []));
 
         if ($taskIds !== []) {
-            $this->saveTaskOrder($taskIds);
+            Task::saveTaskOrder($taskIds);
         }
 
         TaskOrderChanged::dispatch(
@@ -185,7 +175,7 @@ class TaskController extends Controller
         abort_unless($project->taskGroups()->whereKey($groupIds)->count() === count($groupIds), 404);
 
         if ($taskIds !== []) {
-            $this->saveTaskOrder($taskIds);
+            Task::saveTaskOrder($taskIds);
             $this->moveTasksToGroup($project, $taskIds, $toGroupId);
         }
 

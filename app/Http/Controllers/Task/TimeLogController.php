@@ -10,7 +10,6 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\TimeLog;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 
 class TimeLogController extends Controller
 {
@@ -18,16 +17,7 @@ class TimeLogController extends Controller
     {
         $this->authorize('create', [TimeLog::class, $project]);
 
-        $timeLog = DB::transaction(function () use ($task) {
-            // Serialize simultaneous starts even when there is no timer row yet.
-            Task::lockForUpdate()->findOrFail($task->id);
-
-            return $task->timeLogs()->whereNotNull('timer_start')->firstOrCreate([
-                'user_id' => auth()->id(),
-                'minutes' => null,
-                'timer_stop' => null,
-            ], ['timer_start' => now()->timestamp]);
-        });
+        $timeLog = TimeLog::startTimer($task);
 
         return response()->json(['timeLog' => $timeLog->load(['user:id,name'])]);
     }
@@ -40,20 +30,7 @@ class TimeLogController extends Controller
             abort(403);
         }
 
-        abort_if($timeLog->timer_start === null, 422, 'This entry was logged manually.');
-
-        if ($timeLog->timer_stop === null) {
-            $stop = now()->timestamp;
-            $minutes = (int) round(($stop - $timeLog->timer_start) / 60);
-            abort_unless($minutes >= 0 && $minutes <= 65535, 422, 'Timer duration is out of range.');
-
-            $stopped = $task->timeLogs()->whereKey($timeLog->id)->whereNull('timer_stop')
-                ->update(['timer_stop' => $stop, 'minutes' => $minutes]);
-            $timeLog->refresh();
-            if ($stopped) {
-                TimeLogCreated::dispatch($task, $timeLog);
-            }
-        }
+        $timeLog->stopTimer($task);
 
         return response()->json(['timeLog' => $timeLog->load(['user:id,name'])]);
     }

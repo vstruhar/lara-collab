@@ -17,6 +17,8 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 abstract class WriteTool extends ProjectTool
 {
+    protected const bool WITH_ARCHIVED = false;
+
     public function shouldRegister(): bool
     {
         $token = auth()->user()?->currentAccessToken();
@@ -42,8 +44,8 @@ abstract class WriteTool extends ProjectTool
             $token = $request->user()->tokens()->lockForUpdate()->findOrFail($request->user()->currentAccessToken()->id);
             Gate::allowIf($token->can('mcp:write') && ! $token->expires_at?->isPast());
             $project = Access::project($request->get('project_id'));
-            $task = $request->has('task_id') ? Access::task($project, $request->get('task_id'), true) : null;
-            $this->authorizeWrite($project, $task);
+            $task = $request->has('task_id') ? Access::task($project, $request->get('task_id'), true, static::WITH_ARCHIVED) : null;
+            $this->authorizeWrite($project, $task, $request);
 
             $key = ['token_id' => $token->id, 'tool' => $this->name(), 'request_id' => $request->get('request_id')];
             $input = $request->all();
@@ -63,6 +65,9 @@ abstract class WriteTool extends ProjectTool
                         throw ValidationException::withMessages(['version' => 'Task changed. Read it again before deciding whether to proceed.']);
                     }
                 }
+                if (! Task::isAuditingEnabled() || Task::isAuditingDisabled()) {
+                    throw ValidationException::withMessages(['history' => 'Task history must be enabled for MCP writes.']);
+                }
                 $result = $this->write($request, $project, $task);
                 DB::table('mcp_write_receipts')->insert($key + [
                     'input_hash' => $hash, 'result' => json_encode($result, JSON_THROW_ON_ERROR),
@@ -70,7 +75,7 @@ abstract class WriteTool extends ProjectTool
                 ]);
             }
 
-            $current = Access::task($project, $result['task_id'])->load(TaskData::RELATIONS);
+            $current = Access::task($project, $result['task_id'], withArchived: static::WITH_ARCHIVED)->load(TaskData::RELATIONS);
 
             return $result + ['replayed' => (bool) $receipt, 'task' => TaskData::details($current)];
         });
@@ -94,7 +99,7 @@ abstract class WriteTool extends ProjectTool
         return $text;
     }
 
-    abstract protected function authorizeWrite(Project $project, ?Task $task): void;
+    abstract protected function authorizeWrite(Project $project, ?Task $task, Request $request): void;
 
     abstract protected function write(Request $request, Project $project, ?Task $task): array;
 }

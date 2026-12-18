@@ -21,9 +21,9 @@ class CreateTask extends TaskEdit
         $fields = parent::schema($schema);
         unset($fields['task_id'], $fields['version']);
         $fields['name']->required();
+        $fields['group_id']->required();
 
         return $fields + [
-            'group_id' => $schema->integer()->required(),
             'source_task_id' => $schema->integer(),
             'subtasks' => $schema->array()->description('Optional checklist in display order.')->items($schema->object([
                 'name' => $schema->string()->required(),
@@ -33,7 +33,7 @@ class CreateTask extends TaskEdit
         ];
     }
 
-    protected function authorizeWrite(Project $project, ?Task $task): void
+    protected function authorizeWrite(Project $project, ?Task $task, Request $request): void
     {
         Gate::authorize('create', [Task::class, $project]);
     }
@@ -42,22 +42,29 @@ class CreateTask extends TaskEdit
     {
         $request->validate(['name' => 'required|string', 'group_id' => 'required|integer|min:1', 'source_task_id' => 'sometimes|integer|min:1']);
         Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
-        $group = $project->taskGroups()->lockForUpdate()->findOrFail($request->get('group_id'));
-        $fields = $this->fields($request, $project);
+
         $source = null;
         if ($id = $request->get('source_task_id')) {
             $source = Access::task($project, $id, true);
+        }
+        $fields = $this->fields($request, $project, hiddenSource: (bool) $source?->hidden_from_clients);
+        if ($source) {
             $link = e(route('projects.tasks.open', [$project, $source]));
             $fields['description'] = $this->clean(($fields['description'] ?? '')."<p>Follow-up to <a href=\"$link\">#{$source->number}</a></p>", 'description');
         }
 
-        $hidden = $source?->hidden_from_clients ?? false;
+        $hidden = $source?->hidden_from_clients || ($fields['hidden_from_clients'] ?? false);
+        $fields['hidden_from_clients'] = $hidden;
+        if (isset($fields['fixed_price'])) {
+            // The creation action accepts major units, while updates use cents.
+            $fields['fixed_price'] /= 100;
+        }
         $fields += $request->validate(SubtaskService::draftRules($project, $hidden));
         $created = (new Create)->create($project, $fields + [
-            'group_id' => $group->id, 'assigned_to_user_id' => null, 'description' => null,
+            'assigned_to_user_id' => null, 'description' => null,
             'due_on' => null, 'estimation' => null, 'fixed_price' => null,
             'pricing_type' => ($project->default_pricing_type ?? PricingType::HOURLY)->value,
-            'billable' => true, 'hidden_from_clients' => $hidden,
+            'billable' => true,
             'subscribed_users' => [$request->user()->id],
         ]);
 

@@ -126,6 +126,26 @@ class Task extends Model implements AuditableContract, Sortable
         });
     }
 
+    public function scopeBoardOrder(Builder $query): Builder
+    {
+        return $query->withoutGlobalScope('ordered')
+            ->orderByRaw('COALESCE(tasks.ordered_at, tasks.created_at) DESC')
+            ->orderBy('tasks.order_column')
+            ->orderByDesc('tasks.id');
+    }
+
+    public static function saveTaskOrder(array $taskIds): void
+    {
+        // Give the reordered rows a shared timestamp so their positions decide the order.
+        Task::setNewOrder($taskIds);
+        Task::whereKey($taskIds)->update(['ordered_at' => now()]);
+    }
+
+    public function generateTags(): array
+    {
+        return request()->routeIs('mcp.server') ? ['mcp'] : [];
+    }
+
     public function recordChange(string $event, string $field, mixed $old, mixed $new): void
     {
         if ($old === $new || ! static::isAuditingEnabled() || static::isAuditingDisabled()) {
