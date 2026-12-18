@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ClientCompany;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class PermissionService
@@ -75,6 +76,14 @@ class PermissionService
     public static function allPermissionsGrouped(): array
     {
         return self::$permissionsByRole['admin'];
+    }
+
+    public static function projectViewers(int $projectId): Builder
+    {
+        return User::where(fn (Builder $users) => $users
+            ->role('admin')
+            ->orWhereHas('projects', fn ($projects) => $projects->whereKey($projectId))
+            ->orWhereHas('clientCompanies.projects', fn ($projects) => $projects->whereKey($projectId)));
     }
 
     private static $usersWithAccessToProject = [];

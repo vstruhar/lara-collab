@@ -2,10 +2,18 @@
 
 namespace App\Observers;
 
+use App\Events\DashboardUpdated;
 use App\Models\Task;
 
 class TaskObserver
 {
+    public function saving(Task $task): void
+    {
+        if ($task->isDirty('assigned_to_user_id') && ($task->exists || $task->assigned_to_user_id !== null)) {
+            $task->assigned_at = now();
+        }
+    }
+
     /**
      * Handle the Task "created" event.
      */
@@ -18,10 +26,7 @@ class TaskObserver
             'subtitle' => "\"{$task->name}\" was created by ".auth()->user()->name,
         ]);
 
-        if ($task->assigned_to_user_id !== null) {
-            $task->assigned_at = now();
-            $task->saveQuietly();
-        }
+        DashboardUpdated::forTask($task);
     }
 
     /**
@@ -29,6 +34,15 @@ class TaskObserver
      */
     public function updated(Task $task): void
     {
+        if ($task->isDirty('hidden_from_clients')) {
+            // Clients also need to remove a newly hidden task.
+            DashboardUpdated::forProject($task->project_id);
+        } elseif ($task->isDirty(['completed_at', 'due_on'])) {
+            DashboardUpdated::forTask($task);
+        } elseif ($task->isDirty(['name', 'assigned_to_user_id', 'priority_id', 'group_id'])) {
+            DashboardUpdated::forTask($task, assigneesOnly: true);
+        }
+
         if ($task->isDirty('name')) {
             $task->activities()->create([
                 'project_id' => $task->project_id,
@@ -54,9 +68,6 @@ class TaskObserver
                     ? "\"{$task->name}\" was assigned to {$task->assignedToUser->name} by ".auth()->user()->name
                     : "on task \"{$task->name}\" by ".auth()->user()->name,
             ]);
-
-            $task->assigned_at = now();
-            $task->saveQuietly();
         }
         if ($task->isDirty('due_on')) {
             $task->activities()->create([
@@ -97,6 +108,8 @@ class TaskObserver
             'title' => 'Task was archived',
             'subtitle' => "\"{$task->name}\" was archived by ".auth()->user()->name,
         ]);
+
+        DashboardUpdated::forTask($task);
     }
 
     /**
@@ -110,5 +123,7 @@ class TaskObserver
             'title' => 'Task was unarchived',
             'subtitle' => "\"{$task->name}\" was unarchived by ".auth()->user()->name,
         ]);
+
+        DashboardUpdated::forTask($task);
     }
 }

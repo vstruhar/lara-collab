@@ -103,7 +103,7 @@ Open [the sign-in page](http://127.0.0.1:8000/login). For an empty workspace, co
 
 | Feature | Setup |
 | --- | --- |
-| Live updates | Set `BROADCAST_DRIVER=pusher` and provide the `PUSHER_APP_*` credentials for your Pusher app. For a compatible server, also set the host, port and scheme. Restart Vite or rebuild after changing `VITE_PUSHER_*` values. |
+| Live updates | The dashboard refreshes assignments, project progress and recent comments over the same private connection as notifications. Set `BROADCAST_DRIVER=pusher` and provide the `PUSHER_APP_*` credentials for your Pusher app. For a compatible server, also set the host, port and scheme. Restart Vite or rebuild after changing `VITE_PUSHER_*` values. |
 | Email | Configure `MAIL_*` for account invitations and password resets. |
 | Google sign-in | Create a web OAuth client and register `https://your-domain.example/callback/google` with your own domain. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and the matching `GOOGLE_REDIRECT_URI`. |
 | Background jobs | The default `sync` connection runs jobs immediately. For database queues, set `QUEUE_CONNECTION=database` and supervise `php artisan queue:work --queue=default,email`. |

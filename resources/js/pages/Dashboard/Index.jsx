@@ -1,14 +1,16 @@
 import Card from '@/components/Card';
 import Layout from '@/layouts/MainLayout';
-import { Link, usePage, useRemember } from '@inertiajs/react';
+import { Link, router, usePage, useRemember } from '@inertiajs/react';
 import { Title } from '@mantine/core';
 import { IconArrowRight, IconCalendar, IconFolders } from '@tabler/icons-react';
 import dayjs from 'dayjs';
+import { useEffect } from 'react';
 import { duePeriod } from '../MyWork/Tasks/assignments';
 import { ProjectCard } from './Cards/ProjectCard';
 import RecentComments from './Cards/RecentComments';
 import TaskList from './Cards/TaskList';
 import PreviewList from './Cards/PreviewList';
+import { listenForDashboardUpdates } from './liveUpdates';
 import classes from './css/Index.module.css';
 
 function Heading({ title, routeName, label }) {
@@ -66,6 +68,11 @@ function Welcome({ user, now, tasks }) {
 export default function Dashboard() {
   const { auth, projects, overdueTasks, remainingTasks, recentlyAssignedTasks, recentComments } =
     usePage().props;
+  useEffect(() => {
+    const channel = window.Echo.private(`App.Models.User.${auth.user.id}`);
+    return listenForDashboardUpdates(channel, router);
+  }, [auth.user.id]);
+
   const [filter, setFilter] = useRemember('all', 'Dashboard.tasks');
   const now = dayjs();
   const today = now.format('YYYY-MM-DD');

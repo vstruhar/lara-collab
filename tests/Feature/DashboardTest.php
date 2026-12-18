@@ -1,7 +1,10 @@
 <?php
 
+use App\Events\DashboardUpdated;
 use App\Models\TaskPriority;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
@@ -158,4 +161,55 @@ it('sorts my open assignments by date within each priority and puts missing date
             ->assertInertia(fn (Assert $page) => $page
                 ->where('projects.0.tasks', fn ($tasks) => $tasks->pluck('number')->all() === $order));
     }
+});
+
+it('refreshes both sides of a reassignment and only the current assignee for comments', function () {
+    $member = User::factory()->create();
+    $this->project->users()->attach($member);
+    $this->task->update(['assigned_to_user_id' => $this->admin->id]);
+    Event::fake([DashboardUpdated::class]);
+
+    $this->task->update(['assigned_to_user_id' => $member->id]);
+    $this->task->comments()->create(['user_id' => $this->admin->id, 'content' => 'Ready']);
+
+    $events = Event::dispatched(DashboardUpdated::class);
+    expect(collect($events[0][0]->broadcastOn())->pluck('name')->all())->toEqualCanonicalizing([
+        "private-App.Models.User.{$this->admin->id}", "private-App.Models.User.{$member->id}",
+    ])->and(collect($events[1][0]->broadcastOn())->pluck('name')->all())->toBe([
+        "private-App.Models.User.{$member->id}",
+    ]);
+});
+
+it('removes newly hidden tasks for clients without broadcasting subsequent private progress', function () {
+    $client = User::factory()->create()->assignRole('client');
+    $client->clientCompanies()->attach($this->project->client_company_id);
+    User::factory()->create();
+    Event::fake([DashboardUpdated::class]);
+
+    $this->task->update(['hidden_from_clients' => true]);
+    $this->task->update(['completed_at' => now()]);
+
+    $events = Event::dispatched(DashboardUpdated::class);
+    expect(collect($events[0][0]->broadcastOn())->pluck('name')->all())->toEqualCanonicalizing([
+        "private-App.Models.User.{$this->admin->id}", "private-App.Models.User.{$client->id}",
+    ])->and(collect($events[1][0]->broadcastOn())->pluck('name')->all())->toBe([
+        "private-App.Models.User.{$this->admin->id}",
+    ]);
+});
+
+it('refreshes both added and removed project members', function () {
+    [$old, $new] = User::factory()->count(2)->create();
+    $this->project->users()->attach($old);
+    Event::fake([DashboardUpdated::class]);
+
+    $this->post(route('projects.user_access', $this->project), ['users' => [$new->id]])
+        ->assertRedirect();
+
+    Event::assertDispatchedOnce(DashboardUpdated::class);
+    $event = Event::dispatched(DashboardUpdated::class)->first()[0];
+    expect(collect($event->broadcastOn())->pluck('name')->all())->toEqualCanonicalizing([
+        "private-App.Models.User.{$this->admin->id}",
+        "private-App.Models.User.{$old->id}",
+        "private-App.Models.User.{$new->id}",
+    ]);
 });

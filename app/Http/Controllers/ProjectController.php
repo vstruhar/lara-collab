@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\DashboardUpdated;
 use App\Http\Requests\Project\StoreProjectRequest;
 use App\Http\Requests\Project\UpdateProjectRequest;
 use App\Http\Resources\Project\ProjectResource;
@@ -9,6 +10,7 @@ use App\Models\ClientCompany;
 use App\Models\Currency;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\PermissionService;
 use App\Services\ProjectService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -75,6 +77,8 @@ class ProjectController extends Controller
             'mcp_review_group_id' => $groups->firstWhere('name', 'QA')->id,
         ]);
 
+        DashboardUpdated::forProject($project->id);
+
         return $this->afterForm('projects.index')->success('Project created', 'A new project was successfully created.');
     }
 
@@ -99,16 +103,20 @@ class ProjectController extends Controller
             $data['rate'] = (int) round($data['rate'] * 100);
         }
 
+        $previous = PermissionService::projectViewers($project->id)->pluck('id')->all();
         $project->update($data);
 
         $project->users()->sync($data['users']);
+        DashboardUpdated::forProject($project->id, $previous);
 
         return $this->afterForm('projects.index')->success('Project updated', 'The project was successfully updated.');
     }
 
     public function destroy(Project $project)
     {
+        $viewers = PermissionService::projectViewers($project->id)->pluck('id')->all();
         $project->archive();
+        DashboardUpdated::dispatch($viewers);
 
         return redirect()->back()->success('Project archived', 'The project was successfully archived.');
     }
@@ -120,6 +128,7 @@ class ProjectController extends Controller
         $this->authorize('restore', $project);
 
         $project->unArchive();
+        DashboardUpdated::forProject($project->id);
 
         return redirect()->back()->success('Project restored', 'The restoring of the project was completed successfully.');
     }
@@ -129,6 +138,7 @@ class ProjectController extends Controller
         $this->authorize('view', $project);
 
         auth()->user()->toggleFavorite($project);
+        DashboardUpdated::dispatch([auth()->id()]);
 
         return redirect()->back();
     }
@@ -142,7 +152,9 @@ class ProjectController extends Controller
             $request->get('clients', [])
         );
 
+        $previous = PermissionService::projectViewers($project->id)->pluck('id')->all();
         (new ProjectService($project))->updateUserAccess($userIds);
+        DashboardUpdated::forProject($project->id, $previous);
 
         return redirect()->back();
     }

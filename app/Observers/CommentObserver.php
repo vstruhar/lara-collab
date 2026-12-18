@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Events\DashboardUpdated;
 use App\Models\Comment;
 
 class CommentObserver
@@ -17,5 +18,7 @@ class CommentObserver
             'title' => 'New comment',
             'subtitle' => auth()->user()->name." left a comment on \"{$comment->task->name}\" task",
         ]);
+
+        DashboardUpdated::forTask($comment->task, assigneesOnly: true);
     }
 }

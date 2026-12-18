@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Task;
 
+use App\Events\DashboardUpdated;
 use App\Events\TaskGroup\TaskGroupCreated;
 use App\Events\TaskGroup\TaskGroupDeleted;
 use App\Events\TaskGroup\TaskGroupOrderChanged;
@@ -36,6 +37,9 @@ class GroupController extends Controller
         $taskGroup->update($request->validated());
 
         TaskGroupUpdated::dispatch($taskGroup);
+        if ($taskGroup->wasChanged('name')) {
+            DashboardUpdated::forProject($project->id);
+        }
 
         return redirect()->route('projects.tasks', $project)->success('Tasks group updated', 'The tasks group was successfully updated.');
     }
