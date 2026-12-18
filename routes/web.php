@@ -22,6 +22,7 @@ use App\Http\Controllers\Task\AttachmentController;
 use App\Http\Controllers\Task\CommentController;
 use App\Http\Controllers\Task\GroupController;
 use App\Http\Controllers\Task\HistoryController;
+use App\Http\Controllers\Task\SubtaskController;
 use App\Http\Controllers\Task\TimeLogController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\UserController;
@@ -61,6 +62,14 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
         Route::post('{project}/tasks/{task}/complete', [TaskController::class, 'complete'])->name('tasks.complete')->middleware('task.visible')->scopeBindings();
         Route::post('{project}/tasks/reorder', [TaskController::class, 'reorder'])->name('tasks.reorder');
         Route::post('{project}/tasks/move', [TaskController::class, 'move'])->name('tasks.move');
+
+        Route::prefix('{project}/tasks/{task}/subtasks')->name('tasks.subtasks.')
+            ->middleware('task.visible')->scopeBindings()->controller(SubtaskController::class)->group(function () {
+                Route::post('/', 'store')->name('store');
+                Route::post('reorder', 'reorder')->name('reorder');
+                Route::patch('{subtask}', 'update')->name('update');
+                Route::delete('{subtask}', 'destroy')->name('destroy');
+            });
 
         // NOTES
         Route::get('{project}/notes', [NoteController::class, 'index'])->name('notes');

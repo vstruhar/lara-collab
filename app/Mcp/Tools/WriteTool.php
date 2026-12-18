@@ -56,8 +56,12 @@ abstract class WriteTool extends ProjectTool
                 }
                 $result = json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
             } else {
-                if ($task && $request->has('version') && TaskData::version($task) !== $request->get('version')) {
-                    throw ValidationException::withMessages(['version' => 'Task changed. Read it again before deciding whether to proceed.']);
+                if ($task && $request->has('version')) {
+                    // Board edits can change a checklist row without updating the parent.
+                    $task->load(['subtasks' => fn ($query) => $query->lockForUpdate()]);
+                    if (TaskData::version($task) !== $request->get('version')) {
+                        throw ValidationException::withMessages(['version' => 'Task changed. Read it again before deciding whether to proceed.']);
+                    }
                 }
                 $result = $this->write($request, $project, $task);
                 DB::table('mcp_write_receipts')->insert($key + [
@@ -68,7 +72,7 @@ abstract class WriteTool extends ProjectTool
 
             $current = Access::task($project, $result['task_id'])->load(TaskData::RELATIONS);
 
-            return $result + ['replayed' => (bool) $receipt, 'task' => TaskData::summary($current)];
+            return $result + ['replayed' => (bool) $receipt, 'task' => TaskData::details($current)];
         });
         if ($outcome['replayed'] || ($outcome['move'] ?? '') === 'skipped') {
             Log::info('MCP write outcome', [

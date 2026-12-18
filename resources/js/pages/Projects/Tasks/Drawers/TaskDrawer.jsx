@@ -7,6 +7,7 @@ import { useWindowEvent } from '@mantine/hooks';
 import { IconHistory } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import Comments from './Comments';
+import Subtasks from './Subtasks';
 import TaskHistoryModal from './TaskHistoryModal';
 import TaskProperties, { TaskSubscribers } from './TaskProperties';
 import classes from './css/TaskDrawer.module.css';
@@ -64,6 +65,7 @@ export default function TaskDrawer({
       if (event.target.getAttribute?.('data-mantine-stop-propagation') === 'true') return;
 
       const dialog = formRef.current?.closest('[role="dialog"]');
+      if (dialog?.querySelector('[data-subtask-dragging="true"]')) return;
       if (event.target !== document.body && !event.composedPath().includes(dialog)) return;
 
       if (task && formRef.current?.contains(document.activeElement)) {
@@ -205,6 +207,12 @@ export default function TaskDrawer({
                 {errors.description}
               </Text>
             )}
+            <Subtasks
+              task={task}
+              data={data}
+              updateValue={updateValue}
+              errors={errors}
+            />
             {!readOnly && (
               <Dropzone
                 mt='lg'

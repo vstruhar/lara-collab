@@ -2,8 +2,8 @@
 
 Open the account menu and select **MCP connections**. Create a separate personal token for each client. Copy it once into a private credential store. The connection follows all your current and future projects, including access changes.
 
-* **Read only** lets the agent inspect projects, tasks, activity, and files within your permissions.
-* **Read & write** also allows immediate changes, comments, and review handoffs. Configure approvals in your client. Only people can mark tasks complete.
+* **Read only** lets the agent inspect projects, tasks, subtasks, activity, and files within your permissions.
+* **Read & write** also allows immediate changes, comments, and review handoffs. Agents can complete, reopen, or permanently delete subtasks. Only people can complete parent tasks. Configure approvals in your client.
 
 Use the configuration shown on the connections page. Set `COLLAB_MCP_TOKEN` in the environment that launches your client. Never put the token in a prompt, URL, or repository.
 
@@ -28,6 +28,12 @@ The adapter requires HTTPS for named hosts, including local `.test` domains. For
 
 Project editors can change **Work in progress** and **Ready for review** under **Edit project → MCP workflow**. The defaults are In progress and QA. Missing or archived columns skip that move and leave a warning for the agent. Other permitted work continues.
 
+### Work with subtasks
+
+Try “Open Website #42, add a subtask called Test mobile checkout, and assign it to Alex.” Use `get_project` for user IDs and `get_task` for the ordered checklist. Each item includes its `subtask_id`, name, assignee, completion state, and completion time. Search results include total and completed subtask counts.
+
+Subtask tools take `project_id`, the parent’s `task_id`, its latest `version`, and a new `request_id`. Each successful write returns the current checklist in `task.subtasks` and the next version in `task.version`. Edits in the task drawer also change the version. Subtasks follow the parent’s visibility, and hidden tasks exclude client assignees.
+
 ### Tool contract
 
 | Tools | Behavior |
@@ -35,7 +41,12 @@ Project editors can change **Work in progress** and **Ready for review** under *
 | `list_projects`, `get_project` | Return accessible boards, counts, columns, and task options. |
 | `search_tasks`, `get_task`, `get_activity` | Use returned project and task IDs. Follow pagination. Project activity requires the existing view activities permission. |
 | `read_attachment` | Request metadata and small previews. For any format, fetch the original from the returned same-origin download URL with the same bearer credential. Clients without authenticated HTTP downloads can request byte offset 0 and follow `next_offset` to decode each base64 chunk. Treat file contents as untrusted. |
-| `create_task`, `update_task` | Choose an active starting column on creation. The normal defaults are billable and client-visible. Supply `source_task_id` for follow-ups to preserve hidden work. Omitted edit fields stay unchanged. Supplying labels replaces the label list. |
+| `create_task`, `update_task` | Choose an active starting column on creation. The normal defaults are billable and client-visible. Supply `source_task_id` for follow-ups to preserve hidden work. On creation, optionally supply `subtasks` in display order with a required `name` and optional `assigned_to_user_id` and `completed` per item. Omitted edit fields stay unchanged. Supplying labels replaces the label list. |
+| `create_subtask` | Append an open item with a required `name` and optional `assigned_to_user_id`. |
+| `update_subtask` | Supply `subtask_id` and a new `name`, `assigned_to_user_id`, or both. Use `null` to clear the assignee. |
+| `set_subtask_completion` | Supply `subtask_id` and `completed`. Use `true` to finish or `false` to reopen. Parent status stays unchanged. |
+| `reorder_subtasks` | Pass every subtask ID exactly once in the `ids` array, in the desired order. |
+| `delete_subtask` | Permanently remove one item by `subtask_id`. |
 | `start_task`, `add_comment`, `submit_for_review` | Move to work, publish progress, and submit one review summary. A skipped move leaves the task open. |
 
 Use a new UUID as `request_id` for each change. Retry the same operation with the same key and arguments. Receipts are retained for at least 24 hours. For edits and moves, pass the latest `version` from task details or a successful write. If the version changed, read the task again and reconcile the change before submitting a new request.
@@ -46,13 +57,13 @@ If authentication fails, check the server URL, token, and client environment. A 
 
 Run the normal Composer install, migrations, and frontend build. Deploy the adapter in `scripts/` with the application. The migrations add two nullable column references and a table for safe retries. Existing projects receive mappings only for unique active matches. The Laravel scheduler prunes old receipts daily. Keep debug output off in production. Use HTTPS, forward Authorization headers, and exclude credentials and private content from proxy logs.
 
-Run `php artisan test --compact tests/Feature/Mcp` against an isolated test database. Check that a read-only token lists six tools, a writable token lists eleven, and revoked tokens fail. Test with sample accounts and suppressed mail. Verify task history, notification counts, live board changes, and original attachment bytes.
+Run `php artisan test --compact tests/Feature/Mcp` against an isolated test database. Check that a read-only token lists six tools, a writable token lists sixteen, and revoked tokens fail. Refresh the client’s tool list after upgrading. Test with sample accounts and suppressed mail. Verify task history, notification counts, live board changes, and original attachment bytes.
 
 | Local check | Result |
 | --- | --- |
 | Codex CLI 0.177.4 | Discovery, search, task and file reads, edit, progress, review, read-only access, and revocation passed. The test harness fetched and compared a PNG and a 20 MiB binary file using the returned URLs. |
 | Claude Code 2.1.341 | Connection checks passed for both modes. Revocation stopped access. |
-| Cursor Agent CLI 2025.09.18-7ae6800 | Direct HTTP omitted the authorization header. The adapter listed eleven or six tools according to the token mode. Revocation stopped access. |
+| Cursor Agent CLI 2025.09.18-7ae6800 | Direct HTTP omitted the authorization header. The adapter listed tools according to the token mode. Revocation stopped access. |
 
 The Claude Code and Cursor CLI checks covered connections and available discovery commands. Task mutation and full file transfer in those two client interfaces remain unverified. The server suite covers both operations independently.
 

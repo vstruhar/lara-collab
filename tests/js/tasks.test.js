@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createServer } from 'vite';
 import axios from 'axios';
+import { completedSubtasks, subtaskChange } from '../../resources/js/utils/task.js';
 import { convertToMinutes, isTimeValueValid, runningTimerFor } from '../../resources/js/utils/timer.js';
 
 const server = await createServer({
@@ -15,6 +16,32 @@ const { default: store } = await server.ssrLoadModule('/resources/js/hooks/store
 const tasks = store.getState();
 globalThis.route = () => '/tasks/1';
 globalThis.alert = assert.fail;
+
+test('subtask history describes combined edits and preserves the deleted title', () => {
+  const draft = { name: 'Draft', assignee: null };
+  const review = { name: 'Review', assignee: { id: 1, name: 'Alex' } };
+  assert.equal(subtaskChange({ type: 'subtask_created', new: draft }), 'added subtask “Draft”');
+  assert.equal(subtaskChange({ type: 'subtask_updated', old: draft, new: review }),
+    'renamed subtask “Draft” to “Review” and assigned it to Alex');
+  assert.equal(subtaskChange({ type: 'subtask_updated', old: review, new: { ...review, assignee: null } }),
+    'unassigned subtask “Review” from Alex');
+  assert.equal(subtaskChange({ type: 'subtask_completed', new: review }), 'completed subtask “Review”');
+  assert.equal(subtaskChange({ type: 'subtask_reopened', new: review }), 'reopened subtask “Review”');
+  assert.equal(subtaskChange({ type: 'subtask_deleted', old: review }), 'deleted subtask “Review”');
+  assert.equal(subtaskChange({ type: 'subtasks_reordered' }), 'reordered the subtasks');
+});
+
+test('subtask progress follows drafts and live changes without completing the parent', () => {
+  assert.equal(completedSubtasks([]), 0);
+  assert.equal(completedSubtasks([{ completed: true }, { completed: false }]), 1);
+  tasks.setTasks({ 1: [{ id: 5, group_id: 1, completed_at: null, subtasks: [] }] });
+  const items = [{ id: 3, completed_at: null }, { id: 2, completed_at: '2026-12-18' }];
+  tasks.updateTaskLocally(5, 'subtasks', items);
+  const parent = tasks.findTask(5);
+  assert.equal(completedSubtasks(parent.subtasks), 1);
+  assert.deepEqual(parent.subtasks.map(item => item.id), [3, 2]);
+  assert.equal(parent.completed_at, null);
+});
 
 test('manual time inputs produce positive, whole minutes', () => {
   for (const [value, minutes] of [['1.33', 80], ['0,01', 1], ['2.5', 150], ['1:20', 80], ['3', 180]]) {

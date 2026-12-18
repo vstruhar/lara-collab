@@ -8,6 +8,7 @@ import { Draggable } from '@hello-pangea/dnd';
 import { Avatar, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconCalendar, IconCircleCheck, IconFlag } from '@tabler/icons-react';
 import TaskActions from '../TaskActions';
+import SubtaskCount from '../../SubtaskCount';
 import classes from './css/TaskCard.module.css';
 
 export default function TaskCard({ task, index }) {
@@ -40,6 +41,7 @@ export default function TaskCard({ task, index }) {
               className={classes.meta}
             >
               <span className={classes.number}>#{task.number}</span>
+              <SubtaskCount items={task.subtasks} />
               {done && (
                 <IconCircleCheck
                   size={16}

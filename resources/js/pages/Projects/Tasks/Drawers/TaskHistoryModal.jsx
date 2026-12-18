@@ -2,6 +2,7 @@ import { Label } from '@/components/Label';
 import useTasksStore from '@/hooks/store/useTasksStore';
 import { date, dateTime, diffForHumans } from '@/utils/datetime';
 import { sanitizeHtml } from '@/utils/sanitizeHtml';
+import { subtaskChange } from '@/utils/task';
 import { getInitials } from '@/utils/user';
 import { usePage } from '@inertiajs/react';
 import {
@@ -214,6 +215,23 @@ function DescriptionBody({ title, html }) {
 }
 
 function HistorySentence({ entry, userName, currencySymbol }) {
+  if (entry.field === 'subtask' || entry.field === 'subtask_order') {
+    return (
+      <Text
+        size='sm'
+        style={{ overflowWrap: 'anywhere' }}
+      >
+        <Text
+          span
+          fw={600}
+        >
+          {userName}
+        </Text>{' '}
+        {subtaskChange(entry)}
+      </Text>
+    );
+  }
+
   if (entry.type === 'created') {
     return (
       <Text size='sm'>

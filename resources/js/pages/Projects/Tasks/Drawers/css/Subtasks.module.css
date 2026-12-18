@@ -1,0 +1,152 @@
+.section {
+  margin-top: var(--mantine-spacing-md);
+  container: subtasks / inline-size;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--secondary);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.summary {
+  color: var(--mantine-color-dimmed);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary[data-complete='true'],
+.count[data-complete='true'] {
+  color: light-dark(var(--mantine-color-teal-8), var(--mantine-color-teal-3));
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+}
+
+.row[data-subtask-dragging='true'] {
+  border-color: transparent;
+  background: var(--surface);
+  border-radius: var(--mantine-radius-sm);
+  box-shadow: var(--shadow-floating);
+}
+
+.handle {
+  width: 24px;
+  min-height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--mantine-color-dimmed);
+  border-radius: var(--mantine-radius-xs);
+}
+
+.name,
+.editor {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--mantine-font-size-sm);
+  padding: 7px 2px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.row[data-done='true'] .name {
+  text-decoration: line-through;
+  color: var(--mantine-color-dimmed);
+}
+
+.assignee {
+  width: min(34%, 184px);
+}
+
+.assignee input {
+  text-overflow: ellipsis;
+  color: var(--secondary);
+}
+
+.remove {
+  color: var(--mantine-color-dimmed);
+}
+
+.add[data-variant='subtle'] {
+  --button-padding-x: 12px;
+  color: var(--accent);
+}
+
+.assignee:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.handle,
+.name {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.section :global(.tabler-icon) > *,
+.count svg > * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2px;
+}
+
+.row :global(.tabler-icon) > * {
+  stroke-width: 1.5px;
+}
+
+@media (hover: hover) {
+  .handle:hover,
+  .name:enabled:hover {
+    color: var(--accent);
+  }
+
+  .handle:hover,
+  .add:hover {
+    background: var(--accent-soft);
+  }
+
+  .remove:hover {
+    color: var(--danger);
+  }
+}
+
+@container subtasks (width < 460px) {
+  .row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 0 7px;
+    padding-block: 5px;
+  }
+  .row :global(.mantine-Checkbox-root) {
+    grid-column: 2;
+  }
+  .assignee {
+    grid-area: 2/3/3/-1;
+    width: min(100%, 200px);
+  }
+  .name {
+    padding-block: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row:not([data-subtask-dragging='true']),
+  .section :global(.mantine-Progress-section) {
+    transition: none !important;
+  }
+}

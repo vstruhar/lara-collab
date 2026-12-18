@@ -49,13 +49,46 @@ function renderUser({ option }) {
   );
 }
 
-function usePeople() {
+export function usePeople(hiddenFromClients = false) {
   const { usersWithAccessToProject } = usePage().props;
-  return usersWithAccessToProject.map(user => ({
-    value: String(user.id),
-    label: user.name,
-    avatar: user.avatar,
-  }));
+  return usersWithAccessToProject
+    .filter(user => !hiddenFromClients || !hasRoles(user, ['client']))
+    .map(user => ({
+      value: String(user.id),
+      label: user.name,
+      avatar: user.avatar,
+    }));
+}
+
+export function AssigneeSelect({ people, value, leftSection, readOnly, subtaskName, ...props }) {
+  const assignee = people.find(person => person.value === String(value));
+  const unavailable = value && !assignee;
+
+  return (
+    <Select
+      {...props}
+      aria-label={subtaskName ? 'Assignee for ' + subtaskName : undefined}
+      searchable
+      readOnly={readOnly}
+      clearable={!readOnly}
+      clearButtonProps={{
+        tabIndex: 0,
+        'aria-hidden': false,
+        'aria-label': subtaskName ? 'Clear assignee for ' + subtaskName : 'Clear assignee',
+      }}
+      clearSectionMode='clear'
+      value={value ? String(value) : null}
+      data={
+        unavailable
+          ? [{ value: String(value), label: 'Unavailable', disabled: true }, ...people]
+          : people
+      }
+      title={unavailable ? 'This person no longer has access' : assignee?.label}
+      renderOption={renderUser}
+      leftSection={assignee ? <UserAvatar user={assignee} /> : leftSection}
+      nothingFoundMessage='No matching people'
+    />
+  );
 }
 
 export function TaskSubscribers({ data, updateValue, errors, readOnly }) {
@@ -92,7 +125,6 @@ export default function TaskProperties({
     auth: { user },
   } = usePage().props;
   const people = usePeople();
-  const assignee = people.find(person => person.value === String(data.assigned_to_user_id));
   const priority = priorities?.find(item => item.id === data.priority_id);
   const canLogTime = can('view time logs') || can('add time log');
 
@@ -123,19 +155,10 @@ export default function TaskProperties({
         value={data.group_id ? String(data.group_id) : null}
         data={taskGroups.map(group => ({ value: String(group.id), label: group.name }))}
       />
-      <Select
+      <AssigneeSelect
         {...field('assigned_to_user_id', 'Assignee')}
+        people={people}
         placeholder='Select assignee'
-        searchable
-        clearable
-        clearButtonProps={{ tabIndex: 0, 'aria-hidden': false, 'aria-label': 'Clear assignee' }}
-        clearSectionMode='clear'
-        value={data.assigned_to_user_id ? String(data.assigned_to_user_id) : null}
-        data={people}
-        title={assignee?.label}
-        renderOption={renderUser}
-        leftSection={assignee && <UserAvatar user={assignee} />}
-        nothingFoundMessage='No matching people'
       />
       <DateInput
         {...field('due_on', 'Due date')}

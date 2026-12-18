@@ -3,3 +3,28 @@ import dayjs from "dayjs";
 export const isOverdue = (task) => {
   return dayjs().isAfter(task.due_on);
 };
+
+export const completedSubtasks = items => items.filter(item => item.completed_at || item.completed).length;
+
+export function subtaskChange({ type, old, new: item }) {
+  if (type === 'subtasks_reordered') return 'reordered the subtasks';
+  if (type === 'subtask_deleted') return `deleted subtask “${old.name}”`;
+  if (type === 'subtask_completed') return `completed subtask “${item.name}”`;
+  if (type === 'subtask_reopened') return `reopened subtask “${item.name}”`;
+
+  const changes = [];
+  if (!old) {
+    changes.push(`added ${item.completed ? 'completed ' : ''}subtask “${item.name}”`);
+  } else if (old.name !== item.name) {
+    changes.push(`renamed subtask “${old.name}” to “${item.name}”`);
+  }
+
+  if (old?.assignee?.id !== item.assignee?.id) {
+    const subject = changes.length ? 'it' : `subtask “${item.name}”`;
+    if (!item.assignee) changes.push(`unassigned ${subject} from ${old.assignee.name}`);
+    else if (!old?.assignee) changes.push(`assigned ${subject} to ${item.assignee.name}`);
+    else changes.push(`reassigned ${subject} from ${old.assignee.name} to ${item.assignee.name}`);
+  }
+
+  return changes.join(' and ');
+}

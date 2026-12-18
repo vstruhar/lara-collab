@@ -111,6 +111,13 @@ class PermissionService
             ->values();
     }
 
+    public static function subtaskAssigneeIds(Project $project, bool $hiddenFromClients): Collection
+    {
+        return self::usersWithAccessToProject($project)
+            ->reject(fn ($user) => $hiddenFromClients && in_array('client', array_column($user['roles'], 'name'), true))
+            ->pluck('id');
+    }
+
     private static array $projectsThatUserCanAccess = [];
 
     public static function projectsThatUserCanAccess(User $user): Collection

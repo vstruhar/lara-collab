@@ -7,6 +7,7 @@ use App\Enums\PricingType;
 use App\Mcp\Access;
 use App\Models\Project;
 use App\Models\Task;
+use App\Services\SubtaskService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
@@ -21,7 +22,15 @@ class CreateTask extends TaskEdit
         unset($fields['task_id'], $fields['version']);
         $fields['name']->required();
 
-        return $fields + ['group_id' => $schema->integer()->required(), 'source_task_id' => $schema->integer()];
+        return $fields + [
+            'group_id' => $schema->integer()->required(),
+            'source_task_id' => $schema->integer(),
+            'subtasks' => $schema->array()->description('Optional checklist in display order.')->items($schema->object([
+                'name' => $schema->string()->required(),
+                'assigned_to_user_id' => $schema->integer()->nullable(),
+                'completed' => $schema->boolean(),
+            ])),
+        ];
     }
 
     protected function authorizeWrite(Project $project, ?Task $task): void
@@ -42,11 +51,13 @@ class CreateTask extends TaskEdit
             $fields['description'] = $this->clean(($fields['description'] ?? '')."<p>Follow-up to <a href=\"$link\">#{$source->number}</a></p>", 'description');
         }
 
+        $hidden = $source?->hidden_from_clients ?? false;
+        $fields += $request->validate(SubtaskService::draftRules($project, $hidden));
         $created = (new Create)->create($project, $fields + [
             'group_id' => $group->id, 'assigned_to_user_id' => null, 'description' => null,
             'due_on' => null, 'estimation' => null, 'fixed_price' => null,
             'pricing_type' => ($project->default_pricing_type ?? PricingType::HOURLY)->value,
-            'billable' => true, 'hidden_from_clients' => $source?->hidden_from_clients ?? false,
+            'billable' => true, 'hidden_from_clients' => $hidden,
             'subscribed_users' => [$request->user()->id],
         ]);
 

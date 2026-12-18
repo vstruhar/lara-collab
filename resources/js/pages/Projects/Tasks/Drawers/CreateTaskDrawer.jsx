@@ -3,6 +3,7 @@ import useTaskDrawerStore from '@/hooks/store/useTaskDrawerStore';
 import useForm from '@/hooks/useForm';
 import { PricingType } from '@/utils/enums';
 import { usePage } from '@inertiajs/react';
+import { omit } from 'lodash';
 import { useEffect } from 'react';
 import TaskDrawer from './TaskDrawer';
 
@@ -27,6 +28,8 @@ export function CreateTaskDrawer() {
     billable: true,
     subscribed_users: [user.id.toString()],
     labels: [],
+    subtasks: [],
+    newSubtask: '',
     attachments: [],
   };
 
@@ -37,6 +40,14 @@ export function CreateTaskDrawer() {
       ...initial,
     }
   );
+
+  form.transform(({ subtasks, newSubtask, ...fields }) => ({
+    ...fields,
+    subtasks: [
+      ...subtasks.map(item => omit(item, 'id')),
+      ...(newSubtask.trim() ? [{ name: newSubtask.trim() }] : []),
+    ],
+  }));
 
   useEffect(() => {
     // Keep the submitted or discarded values visible while the drawer slides out.

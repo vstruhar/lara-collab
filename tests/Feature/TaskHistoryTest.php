@@ -190,6 +190,41 @@ it('records label and subscriber changes', function () {
         ->and($subscribers[0]['new'][0]['name'])->toBe('Alice Updated');
 });
 
+it('keeps subtask changes distinct and readable after deletion, skipping unchanged saves', function () {
+    $url = route('projects.tasks.subtasks.store', [$this->project, $this->task]);
+    $a = $this->postJson($url, ['name' => 'Draft'])->assertOk()->json('0.id');
+    $b = $this->postJson($url, ['name' => 'Publish'])->assertOk()->json('1.id');
+    $this->patchJson("$url/$a", ['name' => 'Review'])->assertOk();
+    $this->patchJson("$url/$a", ['name' => 'Review'])->assertOk();
+    $this->patchJson("$url/$a", ['assigned_to_user_id' => (string) $this->admin->id])->assertOk();
+    $this->patchJson("$url/$a", ['assigned_to_user_id' => $this->client->id])->assertOk();
+    $this->patchJson("$url/$a", ['assigned_to_user_id' => null])->assertOk();
+    $this->patchJson("$url/$a", ['completed' => true])->assertOk();
+    $this->travel(1)->minutes();
+    $this->patchJson("$url/$a", ['completed' => true])->assertOk();
+    $this->patchJson("$url/$a", ['completed' => false])->assertOk();
+    $this->postJson("$url/reorder", ['ids' => [$b, $a]])->assertOk();
+    $this->postJson("$url/reorder", ['ids' => [(string) $b, (string) $a]])->assertOk();
+    $this->deleteJson("$url/$a")->assertOk();
+
+    $entries = taskHistory($this->project, $this->task)['data'];
+    expect(array_column($entries, 'type'))->toBe([
+        'subtask_deleted', 'subtasks_reordered', 'subtask_reopened', 'subtask_completed',
+        'subtask_updated', 'subtask_updated', 'subtask_updated', 'subtask_updated',
+        'subtask_created', 'subtask_created', 'created',
+    ])->and($entries[0]['old']['name'])->toBe('Review')
+        ->and($entries[0]['user']['id'])->toBe($this->admin->id)
+        ->and($entries[1]['old'])->toBe([$a, $b])
+        ->and($entries[1]['new'])->toBe([$b, $a])
+        ->and($entries[4]['new']['assignee'])->toBeNull()
+        ->and($entries[5]['old']['assignee']['name'])->toBe('Admin')
+        ->and($entries[5]['new']['assignee']['name'])->toBe('Alice')
+        ->and($entries[7]['old']['name'])->toBe('Draft')
+        ->and($entries[7]['new']['name'])->toBe('Review')
+        ->and($entries[8]['new']['id'])->toBe($b)
+        ->and($entries[9]['new']['id'])->toBe($a);
+});
+
 it('records a task moved between groups', function () {
     $doing = TaskGroup::create([
         'project_id' => $this->project->id,

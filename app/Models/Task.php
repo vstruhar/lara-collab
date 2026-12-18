@@ -99,6 +99,7 @@ class Task extends Model implements AuditableContract, Sortable
         'labels:id,name,color',
         'priority:id,label,color,order',
         'attachments',
+        'subtasks',
         'timeLogs.user:id,name',
     ];
 
@@ -121,23 +122,23 @@ class Task extends Model implements AuditableContract, Sortable
         });
 
         static::archived(function (Task $task): void {
-            if (! static::isAuditingEnabled() || static::isAuditingDisabled()) {
-                return;
-            }
-
-            $task->auditEvent = 'archived';
-            $task->isCustomEvent = true;
-            $task->auditCustomOld = ['archived_at' => null];
-            $task->auditCustomNew = ['archived_at' => $task->archived_at];
-
-            try {
-                Event::dispatch(new AuditCustom($task));
-            } finally {
-                $task->isCustomEvent = false;
-                $task->auditCustomOld = [];
-                $task->auditCustomNew = [];
-            }
+            $task->recordChange('archived', 'archived_at', null, $task->archived_at);
         });
+    }
+
+    public function recordChange(string $event, string $field, mixed $old, mixed $new): void
+    {
+        if ($old === $new || ! static::isAuditingEnabled() || static::isAuditingDisabled()) {
+            return;
+        }
+
+        // Keep custom audit state separate from subsequent edits on this task.
+        $task = clone $this;
+        $task->auditEvent = $event;
+        $task->isCustomEvent = true;
+        $task->auditCustomOld = [$field => $old];
+        $task->auditCustomNew = [$field => $new];
+        Event::dispatch(new AuditCustom($task));
     }
 
     public function scopeWithDefault(Builder $query)
@@ -215,6 +216,19 @@ class Task extends Model implements AuditableContract, Sortable
     public function attachments(): HasMany
     {
         return $this->hasMany(Attachment::class);
+    }
+
+    public function subtasks(): HasMany
+    {
+        return $this->hasMany(Subtask::class)->orderBy('order_column')->orderBy('id');
+    }
+
+    public function addSubtask(array $attributes): Subtask
+    {
+        $item = $this->subtasks()->create($attributes);
+        $this->recordChange('subtask_created', 'subtask', null, $item->historyValues());
+
+        return $item;
     }
 
     public function timeLogs(): HasMany

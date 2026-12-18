@@ -445,6 +445,9 @@
   .open {
     display: block;
   }
+  .name + span {
+    margin-inline-start: 7px;
+  }
   .number {
     margin-inline-end: 7px;
   }

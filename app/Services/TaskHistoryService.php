@@ -43,6 +43,8 @@ class TaskHistoryService
         'hidden_from_clients',
         'completed_at',
         'archived_at',
+        'subtask',
+        'subtask_order',
     ];
 
     public function forTask(Task $task, User $viewer, int $page): array
@@ -128,7 +130,7 @@ class TaskHistoryService
     {
         return $this->applyFieldType([
             'id' => $audit->getKey().'-'.$field,
-            'type' => 'updated',
+            'type' => in_array($field, ['subtask', 'subtask_order'], true) ? $audit->event : 'updated',
             'field' => $field,
             'old' => $old,
             'new' => $new,
@@ -184,8 +186,8 @@ class TaskHistoryService
             return false;
         }
 
-        // Completing, reopening, archiving, and restoring are discrete actions.
-        if (in_array($newer['field'], ['completed_at', 'archived_at'], true)) {
+        // Keep discrete actions separate, including consecutive changes to different subtasks.
+        if (in_array($newer['field'], ['completed_at', 'archived_at', 'subtask', 'subtask_order'], true)) {
             return false;
         }
 
@@ -304,7 +306,7 @@ class TaskHistoryService
             $ids = $this->referencedIds($entry);
 
             match ($entry['field']) {
-                'assigned_to_user_id', 'subscribed_users' => $userIds = [...$userIds, ...$ids],
+                'assigned_to_user_id', 'subscribed_users', 'subtask' => $userIds = [...$userIds, ...$ids],
                 'group_id' => $groupIds = [...$groupIds, ...$ids],
                 'priority_id' => $priorityIds = [...$priorityIds, ...$ids],
                 'labels' => $labelIds = [...$labelIds, ...$ids],
@@ -336,6 +338,10 @@ class TaskHistoryService
      */
     private function referencedIds(array $entry): array
     {
+        if ($entry['field'] === 'subtask') {
+            return array_filter([$entry['old']['assignee'] ?? null, $entry['new']['assignee'] ?? null]);
+        }
+
         $values = in_array($entry['field'], ['labels', 'subscribed_users'], true)
             ? [...$entry['old'], ...$entry['new']]
             : [$entry['old'], $entry['new']];
@@ -376,6 +382,10 @@ class TaskHistoryService
         Collection $labels,
     ): mixed {
         return match ($field) {
+            'subtask' => $value === null ? null : [
+                ...$value,
+                'assignee' => $this->presentUser($value['assignee'], $users),
+            ],
             'assigned_to_user_id' => $this->presentUser(is_int($value) ? $value : null, $users),
             'group_id' => $this->presentGroup(is_int($value) ? $value : null, $groups),
             'priority_id' => $this->presentPriority(is_int($value) ? $value : null, $priorities),

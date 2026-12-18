@@ -5,6 +5,7 @@ namespace App\Http\Requests\Task;
 use App\Enums\PricingType;
 use App\Http\Requests\Concerns\SanitizesRichText;
 use App\Services\RichTextSanitizer;
+use App\Services\SubtaskService;
 use App\Services\TaskAttachmentService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -49,6 +50,7 @@ class StoreTaskRequest extends FormRequest
             'hidden_from_clients' => ['required', 'boolean'],
             'billable' => ['required', 'boolean'],
             'subscribed_users' => ['array'],
+            ...SubtaskService::draftRules($this->route('project'), $this->boolean('hidden_from_clients')),
             'labels' => ['array'],
             'attachments' => ['array'],
             'attachments.*' => [TaskAttachmentService::rule()],

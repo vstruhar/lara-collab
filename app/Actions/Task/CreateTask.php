@@ -42,6 +42,15 @@ class CreateTask
                 'completed_at' => null,
             ]);
 
+            foreach ($data['subtasks'] ?? [] as $index => $item) {
+                $task->addSubtask([
+                    'name' => $item['name'],
+                    'assigned_to_user_id' => $item['assigned_to_user_id'] ?? null,
+                    'completed_at' => ! empty($item['completed']) ? now() : null,
+                    'order_column' => $index + 1,
+                ]);
+            }
+
             $task->subscribedUsers()->attach($data['subscribed_users'] ?? []);
 
             $task->labels()->attach($data['labels'] ?? []);

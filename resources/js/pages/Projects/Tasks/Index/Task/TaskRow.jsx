@@ -9,6 +9,7 @@ import { Avatar, Checkbox, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconCalendar, IconFlagFilled, IconGripVertical } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import TaskActions from '../TaskActions';
+import SubtaskCount from '../../SubtaskCount';
 import classes from '../css/TaskList.module.css';
 
 function Assignee({ user }) {
@@ -89,6 +90,7 @@ export default function TaskRow({ task, index }) {
             >
               <span className={classes.number}>#{task.number}</span>
               <span className={classes.name}>{task.name}</span>
+              <SubtaskCount items={task.subtasks} />
             </UnstyledButton>
             {!!task.labels.length && (
               <div className={classes.labels}>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\Task\TaskUpdated;
 use App\Models\Label;
 use App\Models\Task;
 use App\Models\User;
@@ -7,6 +8,7 @@ use App\Notifications\CommentCreatedNotification;
 use App\Services\TaskAttachmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -49,15 +51,18 @@ it('redirects guests opening the connections page to sign in', function () {
     $this->getJson('/account/mcp')->assertUnauthorized()->assertJsonMissingPath('trace');
 });
 
-it('initializes over HTTP, lists eleven tools, and returns scoped task details', function () {
+it('initializes over HTTP, lists all tools, and returns scoped task details', function () {
     mcpRpc('initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => (object) [], 'clientInfo' => ['name' => 'test', 'version' => '1']])
         ->assertOk()->assertJsonPath('result.serverInfo.name', 'Project tasks');
-    mcpRpc('tools/list')->assertOk()->assertJsonCount(11, 'result.tools');
+    $tools = mcpRpc('tools/list')->assertOk()->assertJsonCount(16, 'result.tools')
+        ->assertJsonMissingPath('result.nextCursor')->json('result.tools');
+    $delete = collect($tools)->firstWhere('name', 'delete_subtask');
+    expect($delete['annotations']['destructiveHint'])->toBeTrue();
     expect(mcpCall('list_projects', [])['items'][0]['id'])->toBe($this->project->id);
     expect(mcpCall('get_project', ['project_id' => $this->project->id])['groups'][0]['open'])->toBe(1);
     expect(mcpCall('search_tasks', ['number' => 1])['items'][0]['name'])->toBe('Homepage');
     $task = mcpCall('get_task', $this->ids);
-    expect($task)->toHaveKeys(['version', 'labels', 'comments', 'history', 'attachments'])
+    expect($task)->toHaveKeys(['version', 'labels', 'comments', 'history', 'attachments', 'subtasks'])
         ->not->toHaveKeys(['price', 'time_logs', 'billable']);
     expect(mcpCall('get_activity', ['project_id' => $this->project->id]))->toHaveKey('items');
 });
@@ -137,10 +142,11 @@ it('manages personal connections without showing tokens again or deleting unrela
     mcpRpc('tools/list', [], $secret)->assertJsonCount(6, 'result.tools');
 });
 
-it('denies all five writes with read-only credentials and blocks arbitrary fields', function () {
+it('denies all writes with read-only credentials and blocks arbitrary fields', function () {
     $read = $this->admin->createToken('readonly', ['mcp:read'])->plainTextToken;
     $target = $this->ids + ['request_id' => (string) Str::uuid(), 'version' => mcpCall('get_task', $this->ids, false, $read)['version']];
-    foreach (['start_task', 'submit_for_review', 'add_comment', 'create_task', 'update_task'] as $name) {
+    foreach (['start_task', 'submit_for_review', 'add_comment', 'create_task', 'update_task',
+        'create_subtask', 'update_subtask', 'set_subtask_completion', 'delete_subtask', 'reorder_subtasks'] as $name) {
         mcpRpc('tools/call', ['name' => $name, 'arguments' => $target], $read)->assertJsonPath('error.code', -32602);
         mcpCall($name, $target + ['completed_at' => now()->toJSON()], true);
     }
@@ -280,4 +286,116 @@ it('rejects an untrusted origin and refuses a browser session on the file endpoi
         'Origin' => 'https://invalid.example', 'Authorization' => 'Bearer '.$this->token->plainTextToken,
     ])->assertForbidden();
     $this->get(route('mcp.download', [$this->project->id, $this->task->id, 1]))->assertUnauthorized();
+});
+
+it('manages ordered subtasks over MCP with safe retries, progress and live updates', function () {
+    config(['audit.console' => true]);
+    Event::fake([TaskUpdated::class]);
+    $read = $this->admin->createToken('viewer', ['mcp:read'])->plainTextToken;
+    $version = mcpCall('get_task', $this->ids, false, $read)['version'];
+    $write = function (string $tool, array $fields, bool $retry = false) use (&$version) {
+        $args = $this->ids + ['request_id' => (string) Str::uuid(), 'version' => $version] + $fields;
+        $result = mcpCall($tool, $args);
+        expect($result['task']['version'])->not->toBe($version);
+        $version = $result['task']['version'];
+        if ($retry) {
+            expect(mcpCall($tool, $args)['replayed'])->toBeTrue();
+        }
+
+        return $result;
+    };
+
+    $first = $write('create_subtask', ['name' => 'Draft', 'assigned_to_user_id' => $this->admin->id], true);
+    $a = $first['subtask_id'];
+    expect($first['task']['subtasks'][0]['assignee']['id'])->toBe($this->admin->id);
+    $second = $write('create_subtask', ['name' => 'Publish']);
+    $b = $second['subtask_id'];
+    $target = ['subtask_id' => $a];
+    $edit = $write('update_subtask', $target + ['name' => 'Review', 'assigned_to_user_id' => null]);
+    expect($edit['task']['subtasks'][0]['assignee'])->toBeNull();
+    $write('update_subtask', $target + ['assigned_to_user_id' => $this->admin->id]);
+    $write('reorder_subtasks', ['ids' => [$b, $a]]);
+    $write('set_subtask_completion', $target + ['completed' => true]);
+    $write('set_subtask_completion', ['subtask_id' => $b, 'completed' => true]);
+    $task = mcpCall('get_task', $this->ids, false, $read);
+    expect(array_column($task['subtasks'], 'name'))->toBe(['Publish', 'Review'])
+        ->and($task['subtasks'][1]['completed'])->toBeTrue()
+        ->and($task['subtasks'][1]['assignee']['id'])->toBe($this->admin->id)
+        ->and($task['completed_subtask_count'])->toBe(2)
+        ->and($task['completed_at'])->toBeNull()
+        ->and(mcpCall('search_tasks', [])['items'][0]['version'])->toBe($version);
+
+    $write('set_subtask_completion', $target + ['completed' => false]);
+    $deleted = $write('delete_subtask', ['subtask_id' => $b], true);
+    expect($deleted['task']['subtask_count'])->toBe(1)
+        ->and($deleted['task']['completed_subtask_count'])->toBe(0)
+        ->and($this->task->subtasks()->sole()->id)->toBe($a);
+    Event::assertDispatchedTimes(TaskUpdated::class, 9);
+    Event::assertDispatched(TaskUpdated::class, fn ($e) => $e->property === 'subtasks' && $e->value[0]['id'] === $b);
+    $history = mcpCall('get_task', $this->ids, false, $read)['history']['data'];
+    expect(collect($history)->where('field', 'subtask'))->toHaveCount(8)
+        ->and($history[0]['type'])->toBe('subtask_deleted')
+        ->and($history[0]['old']['name'])->toBe('Publish')
+        ->and($history[0]['user']['id'])->toBe($this->admin->id);
+});
+
+it('rejects stale, cross-task and invalid checklist changes', function () {
+    $other = createProjectWithTask($this->admin)['task'];
+    $foreign = $other->subtasks()->create(['name' => 'Other', 'order_column' => 1]);
+    $item = $this->task->subtasks()->create(['name' => 'First', 'order_column' => 1]);
+    $target = $this->ids + ['request_id' => (string) Str::uuid(), 'version' => mcpCall('get_task', $this->ids)['version']];
+    mcpCall('create_subtask', $target + ['name' => '  '], true);
+    mcpCall('create_subtask', $target + ['name' => 'Outside', 'assigned_to_user_id' => User::factory()->create()->id], true);
+    mcpCall('update_subtask', $target + ['subtask_id' => $item->id], true);
+    mcpCall('update_subtask', $target + ['subtask_id' => $foreign->id, 'name' => 'Wrong'], true);
+    mcpCall('set_subtask_completion', $target + ['subtask_id' => $foreign->id, 'completed' => true], true);
+    mcpCall('delete_subtask', $target + ['subtask_id' => $foreign->id], true);
+    mcpCall('reorder_subtasks', $target + ['ids' => [$foreign->id]], true);
+    mcpCall('reorder_subtasks', $target + ['ids' => [$item->id, $item->id]], true);
+    $item->update(['name' => 'Updated on the board']);
+    mcpCall('delete_subtask', $target + ['subtask_id' => $item->id], true);
+    expect($this->task->subtasks()->sole()->name)->toBe('Updated on the board')
+        ->and($foreign->fresh()->completed_at)->toBeNull();
+});
+
+it('checks current subtask permissions, client visibility and hidden-task assignees', function () {
+    $client = User::factory()->create()->assignRole('client');
+    $editor = User::factory()->create()->givePermissionTo('view project', 'view tasks', 'edit task');
+    $this->project->users()->attach([$client->id, $editor->id]);
+    $secret = $editor->createToken('editor', ['mcp:read', 'mcp:write'])->plainTextToken;
+    $clientToken = $client->createToken('client', ['mcp:read', 'mcp:write'])->plainTextToken;
+    $this->task->update(['hidden_from_clients' => true]);
+    $args = $this->ids + ['request_id' => (string) Str::uuid(), 'version' => mcpCall('get_task', $this->ids)['version'], 'name' => 'Internal'];
+    mcpCall('create_subtask', $args + ['assigned_to_user_id' => $client->id], true);
+    $created = mcpCall('create_subtask', $args, false, $secret);
+    $target = $this->ids + ['request_id' => (string) Str::uuid(), 'version' => $created['task']['version']];
+    $id = $created['subtask_id'];
+    mcpCall('set_subtask_completion', $target + ['subtask_id' => $id, 'completed' => true], true, $secret);
+    mcpCall('reorder_subtasks', $target + ['ids' => [$id]], true, $secret);
+    mcpCall('get_task', $this->ids, true, $clientToken);
+    mcpCall('delete_subtask', $target + ['subtask_id' => $id], true, $clientToken);
+    $editor->revokePermissionTo('edit task');
+    mcpCall('create_subtask', $args, true, $secret);
+    expect($this->task->subtasks()->sole()->completed_at)->toBeNull();
+});
+
+it('creates a task and its checklist together and validates every draft before saving', function () {
+    config(['audit.console' => true]);
+    $args = [
+        'project_id' => $this->project->id, 'group_id' => $this->group->id,
+        'request_id' => (string) Str::uuid(), 'name' => 'Release',
+        'subtasks' => [['name' => 'Review', 'completed' => true], ['name' => 'Ship', 'assigned_to_user_id' => $this->admin->id]],
+    ];
+    mcpCall('create_task', ['subtasks' => [['name' => 'Review'], ['name' => 'Ship', 'task_id' => $this->task->id]]] + $args, true);
+    expect(Task::count())->toBe(1);
+    $result = mcpCall('create_task', $args);
+    expect($result['task']['subtasks'][0]['completed'])->toBeTrue()
+        ->and($result['task']['subtasks'][1]['assignee']['id'])->toBe($this->admin->id)
+        ->and($result['task']['completed_at'])->toBeNull()
+        ->and(mcpCall('create_task', $args)['replayed'])->toBeTrue()
+        ->and(Task::count())->toBe(2);
+    $history = mcpCall('get_task', ['project_id' => $this->project->id, 'task_id' => $result['task_id']])['history']['data'];
+    expect(array_column($history, 'type'))->toBe(['subtask_created', 'subtask_created', 'created'])
+        ->and($history[0]['new']['assignee']['id'])->toBe($this->admin->id)
+        ->and($history[1]['new']['completed'])->toBeTrue();
 });

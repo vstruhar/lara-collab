@@ -48,7 +48,7 @@ abstract class ProjectTool extends Tool
             }
 
             $rules = [];
-            foreach (['project_id', 'task_id', 'attachment_id', 'page'] as $key) {
+            foreach (['project_id', 'task_id', 'subtask_id', 'attachment_id', 'page'] as $key) {
                 if (isset($schema['properties'][$key])) {
                     $rules[$key] = [in_array($key, $schema['required'] ?? []) ? 'required' : 'sometimes', 'integer', 'min:1', 'max:2147483647'];
                 }
