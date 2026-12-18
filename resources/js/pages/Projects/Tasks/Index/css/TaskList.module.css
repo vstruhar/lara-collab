@@ -83,6 +83,7 @@
   grid-column: 7;
 }
 .group {
+  position: relative;
   background: var(--surface);
   border-top: 1px solid var(--line);
 }
@@ -260,7 +261,19 @@
     display: none;
   }
 }
-.target[data-over='true'] {
+.target[data-collapsed='true'] {
+  position: absolute;
+  /* Offset the center to win overlapping drop ties with the full-width task list. */
+  inset: 40% 0 40% 2px;
+  pointer-events: none;
+  /* Keep the drag library's placeholder bounds inside this header. */
+  overflow: auto;
+}
+.target[data-collapsed='true'] > * {
+  max-height: 0;
+}
+.target[data-collapsed='false'][data-over='true'],
+.heading:has(+ .target[data-collapsed='true'][data-over='true']) {
   outline: 2px dashed var(--accent);
   outline-offset: -2px;
 }

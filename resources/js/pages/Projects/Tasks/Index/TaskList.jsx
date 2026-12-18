@@ -95,13 +95,13 @@ function ListGroup({ group, index, tasks, remaining, collapsed, toggle }) {
           <Droppable
             droppableId={`group-${group.id}-tasks`}
             type='task'
-            isDropDisabled={collapsed}
           >
             {(drop, snapshot) => (
               <div
                 ref={drop.innerRef}
                 {...drop.droppableProps}
                 className={classes.target}
+                data-collapsed={collapsed}
                 data-over={snapshot.isDraggingOver}
               >
                 {!collapsed && !tasks.length && !remaining && (

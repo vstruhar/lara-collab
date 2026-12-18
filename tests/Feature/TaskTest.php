@@ -275,6 +275,28 @@ it('reorders and moves a task', function () {
     Event::assertDispatched(TaskGroupChanged::class);
 });
 
+it('keeps an older task dropped first above newer tasks after reload', function () {
+    Event::fake([TaskGroupChanged::class]);
+    $destination = $this->project->taskGroups()->create(['name' => 'Review']);
+    $this->travel(1)->hour();
+    $newer = $this->task->replicate();
+    $newer->group_id = $destination->id;
+    $newer->number = 2;
+    $newer->save();
+
+    $this->postJson(route('projects.tasks.move', $this->project), [
+        'ids' => [$this->task->id, $newer->id],
+        'from_group_id' => $this->group->id,
+        'to_group_id' => $destination->id,
+        'task_id' => $this->task->id,
+    ])->assertOk();
+
+    $this->get(route('projects.tasks', $this->project))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where("groupedTasks.{$destination->id}.0.id", $this->task->id)
+            ->where("groupedTasks.{$destination->id}.1.id", $newer->id));
+});
+
 it('archives and restores a task', function () {
     Event::fake([TaskDeleted::class, TaskRestored::class]);
 
