@@ -108,9 +108,13 @@ Open [the sign-in page](http://127.0.0.1:8000/login). For an empty workspace, co
 | Google sign-in | Create a web OAuth client and register `https://your-domain.example/callback/google` with your own domain. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and the matching `GOOGLE_REDIRECT_URI`. |
 | Background jobs | The default `sync` connection runs jobs immediately. For database queues, set `QUEUE_CONNECTION=database` and supervise `php artisan queue:work --queue=default,email`. |
 
-### Manage subtasks with an AI agent
+### Manage tasks with an AI agent
 
-Open **MCP connections** in the account menu and [connect your agent](docs/mcp.md). A **Read only** connection lets the agent inspect the checklist and report progress. With **Read & write**, it can also [create, rename, assign, unassign, reorder, complete, reopen or delete subtasks](docs/mcp.md#work-with-subtasks) within your permissions. Only people can complete the parent task.
+Open **MCP connections** in the account menu and [connect your agent](docs/mcp.md). Choose **Read only** to let it inspect tasks, checklists, discussions and files within your permissions.
+
+**Read & write** lets the agent perform [task actions](docs/mcp.md#tool-contract) your account allows, including managing [subtasks](docs/mcp.md#work-with-subtasks), moving or completing tasks, changing visibility and billing, tracking time and deleting attachments. Existing write connections gain these capabilities automatically.
+
+Changes take effect immediately. Task history shows each change under your name with **via MCP**. Refresh your client’s tool list after upgrading.
 
 ## Testing
 

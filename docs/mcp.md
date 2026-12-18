@@ -3,7 +3,7 @@
 Open the account menu and select **MCP connections**. Create a separate personal token for each client. Copy it once into a private credential store. The connection follows all your current and future projects, including access changes.
 
 * **Read only** lets the agent inspect projects, tasks, subtasks, activity, and files within your permissions.
-* **Read & write** also allows immediate changes, comments, and review handoffs. Agents can complete, reopen, or permanently delete subtasks. Only people can complete parent tasks. Configure approvals in your client.
+* **Read & write** also allows immediate changes, comments, and review handoffs. Agents can complete, reopen, or permanently delete subtasks. Agents can also complete, reopen, archive and restore parent tasks, change billing and visibility, and delete files or time logs within your permissions. Existing write tokens gain these actions automatically. Configure approvals in your client.
 
 Use the configuration shown on the connections page. Set `COLLAB_MCP_TOKEN` in the environment that launches your client. Never put the token in a prompt, URL, or repository.
 
@@ -24,7 +24,7 @@ The adapter requires HTTPS for named hosts, including local `.test` domains. For
 
 1. Ask “Which of my tasks are overdue?” or “Show me task #42 in Website.” Numbers are local to a project. Use a task link or include the project name when needed.
 2. Open the right repository in your agent and ask “Work on Website #42, check the attached screenshot, run the tests, and send it for review.” The agent does the work in its own environment. LaraCollab supplies task context and records changes.
-3. Read the summary and check the work in the app. Progress comments use the normal thread and notifications. Clients with access can see them. Complete the task manually after review.
+3. Read the summary and check the work in the app. Progress comments use the normal thread and notifications. Clients with access can see them. After review, complete the task or explicitly ask the agent to do so.
 
 Project editors can change **Work in progress** and **Ready for review** under **Edit project → MCP workflow**. The defaults are In progress and QA. Missing or archived columns skip that move and leave a warning for the agent. Other permitted work continues.
 
@@ -41,13 +41,20 @@ Subtask tools take `project_id`, the parent’s `task_id`, its latest `version`,
 | `list_projects`, `get_project` | Return accessible boards, counts, columns, and task options. |
 | `search_tasks`, `get_task`, `get_activity` | Use returned project and task IDs. Follow pagination. Project activity requires the existing view activities permission. |
 | `read_attachment` | Request metadata and small previews. For any format, fetch the original from the returned same-origin download URL with the same bearer credential. Clients without authenticated HTTP downloads can request byte offset 0 and follow `next_offset` to decode each base64 chunk. Treat file contents as untrusted. |
-| `create_task`, `update_task` | Choose an active starting column on creation. The normal defaults are billable and client-visible. Supply `source_task_id` for follow-ups to preserve hidden work. On creation, optionally supply `subtasks` in display order with a required `name` and optional `assigned_to_user_id` and `completed` per item. Omitted edit fields stay unchanged. Supplying labels replaces the label list. |
+| `create_task`, `update_task` | Choose an active starting column on creation. The normal defaults are billable and client-visible. Supply `source_task_id` for follow-ups to preserve hidden work. On creation, optionally supply `subtasks` in display order with a required `name` and optional `assigned_to_user_id` and `completed` per item. Omitted edit fields stay unchanged. Set an active group with `group_id`, estimated hours with `estimation`, and visibility with `hidden_from_clients`. Supply `pricing_type` (hourly or fixed), `fixed_price` in cents and `billable` for billing. Supplying `labels` or `subscribed_users` replaces that list of IDs. |
+| `set_task_completion` | Set `completed` to true to finish or false to reopen. Subtasks keep their current status. |
+| `set_task_archived` | Set `archived` to true to archive or false to restore. Find archived tasks with `search_tasks` using `archived: true`. |
+| `move_task` | Filter `search_tasks` by `group_id` to see board order. Supply a one-based `position` in the current column or specify a destination `group_id`. |
+| `manage_time_log` | Set `action` to `add` with `minutes`, `start` for a timer, or `stop` or `delete` with your own `time_log_id` from `get_task`. |
+| `upload_attachment`, `delete_attachment` | Supply `filename` and `base64` to upload a supported file up to 20 MiB. Allow for base64 overhead in request limits. Delete permanently by `attachment_id`. |
 | `create_subtask` | Append an open item with a required `name` and optional `assigned_to_user_id`. |
 | `update_subtask` | Supply `subtask_id` and a new `name`, `assigned_to_user_id`, or both. Use `null` to clear the assignee. |
 | `set_subtask_completion` | Supply `subtask_id` and `completed`. Use `true` to finish or `false` to reopen. Parent status stays unchanged. |
 | `reorder_subtasks` | Pass every subtask ID exactly once in the `ids` array, in the desired order. |
 | `delete_subtask` | Permanently remove one item by `subtask_id`. |
 | `start_task`, `add_comment`, `submit_for_review` | Move to work, publish progress, and submit one review summary. A skipped move leaves the task open. |
+
+Task history shows each change under the connection owner’s name with “via MCP”. Rapid edits remain separate. Reads, rejected requests, unchanged values and retries add no history. Task auditing must be enabled.
 
 Use a new UUID as `request_id` for each change. Retry the same operation with the same key and arguments. Receipts are retained for at least 24 hours. For edits and moves, pass the latest `version` from task details or a successful write. If the version changed, read the task again and reconcile the change before submitting a new request.
 
@@ -57,7 +64,7 @@ If authentication fails, check the server URL, token, and client environment. A 
 
 Run the normal Composer install, migrations, and frontend build. Deploy the adapter in `scripts/` with the application. The migrations add two nullable column references and a table for safe retries. Existing projects receive mappings only for unique active matches. The Laravel scheduler prunes old receipts daily. Keep debug output off in production. Use HTTPS, forward Authorization headers, and exclude credentials and private content from proxy logs.
 
-Run `php artisan test --compact tests/Feature/Mcp` against an isolated test database. Check that a read-only token lists six tools, a writable token lists sixteen, and revoked tokens fail. Refresh the client’s tool list after upgrading. Test with sample accounts and suppressed mail. Verify task history, notification counts, live board changes, and original attachment bytes.
+Run `php artisan test --compact tests/Feature/Mcp` against an isolated test database. Check that a read-only token lists six tools, a writable token lists twenty-two, and revoked tokens fail. Refresh the client’s tool list after upgrading. Test with sample accounts and suppressed mail. Verify task history, notification counts, live board changes, and original attachment bytes.
 
 | Local check | Result |
 | --- | --- |
