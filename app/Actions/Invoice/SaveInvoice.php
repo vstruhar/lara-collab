@@ -34,6 +34,7 @@ class SaveInvoice
                 ->availableForInvoice($invoice->id)
                 ->whereIn('project_id', $data['projects'])
                 ->whereKey($data['tasks'])
+                ->with('project:id,name')
                 ->withSum('timeLogs AS total_minutes', 'minutes')
                 ->lockForUpdate()
                 ->get();

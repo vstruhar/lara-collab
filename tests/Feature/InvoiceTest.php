@@ -119,6 +119,29 @@ it('creates an invoice and stores its pdf', function () {
     Storage::disk('invoices')->assertExists($invoice->filename);
 });
 
+it('shows project names only when billed tasks span projects', function (string $type) {
+    Storage::fake('invoices');
+    ['project' => $project, 'task' => $task] = createProjectWithTask();
+    $project->update(['client_company_id' => $this->company->id, 'name' => 'Mobile App']);
+    $task->update(['completed_at' => now(), 'pricing_type' => 'fixed', 'fixed_price' => 500]);
+    View::composer('invoices::templates.default', function ($view) use (&$pdf) {
+        $pdf = $view->getData()['invoice'];
+    });
+
+    $payload = invoicePayload('INV-002');
+    $payload['type'] = $type;
+    $payload['fixed_amount'] = 2500;
+    $payload['projects'][] = $project->id;
+    $this->post(route('invoices.store'), $payload)->assertRedirect(route('invoices.index'));
+    $this->view('invoices::templates.default', ['invoice' => $pdf])
+        ->assertDontSee('>Project</th>', false)->assertDontSee($this->project->name);
+
+    $payload['tasks'][] = $task->id;
+    $this->put(route('invoices.update', Invoice::sole()), $payload)->assertRedirect(route('invoices.index'));
+    $this->view('invoices::templates.default', ['invoice' => $pdf])
+        ->assertSee('>Project</th>', false)->assertSee($this->project->name)->assertSee($project->name);
+})->with(['default', 'fixed_amount']);
+
 it('matches combined hours, fixed charges and fractional tax on the invoice and PDF', function () {
     Storage::fake('invoices');
     OwnerCompany::first()->update(['tax' => 825]);

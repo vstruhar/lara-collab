@@ -49,14 +49,15 @@ class InvoiceService
 
         if ($invoice->isFixedAmount()) {
             foreach ($tasks as $index => $task) {
-                $items[] = InvoiceItem::make($task->name)
+                $items[] = InvoiceItem::make($task->name, $task->project->name)
                     ->pricePerUnit($index === 0 ? $invoice->amount / 100 : 0)
                     ->quantity(1);
             }
         } else {
             $lineTotal = 0;
             foreach ($tasks as $task) {
-                $item = InvoiceItem::make($task->name)->pricingType($task->pricing_type->value);
+                $item = InvoiceItem::make($task->name, $task->project->name)
+                    ->pricingType($task->pricing_type->value);
                 if ($task->isFixedPrice()) {
                     $charge = (int) $task->fixed_price;
                     $item->pricePerUnit($charge / 100);
@@ -108,6 +109,7 @@ class InvoiceService
             ->currencyDecimals(max(2, $clientCompany->currency->decimals))
             ->currencyFormat('{SYMBOL}{VALUE}')
             ->setCustomData([
+                'show_project' => $tasks->pluck('project_id')->unique()->count() > 1,
                 'iban' => $ownerCompany->iban,
                 'swift' => $ownerCompany->swift,
                 'tax_rate' => $ownerCompany->tax / 100,

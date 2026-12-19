@@ -7,6 +7,8 @@ use LaravelDaily\Invoices\Classes\InvoiceItem as InvoiceItemBase;
 
 class InvoiceItem extends InvoiceItemBase
 {
+    public ?string $projectName;
+
     protected string $invoiceType;
 
     protected string $pricingType;
@@ -16,9 +18,12 @@ class InvoiceItem extends InvoiceItemBase
         parent::__construct();
     }
 
-    public static function make($title)
+    public static function make($title, ?string $projectName = null)
     {
-        return (new self)->title($title);
+        $item = (new self)->title($title);
+        $item->projectName = $projectName;
+
+        return $item;
     }
 
     public function pricingType(string $pricingType)

@@ -295,10 +295,17 @@
     </table>
 
     {{-- Table --}}
+    @php
+        $showProject = $invoice->getCustomData()['show_project'];
+        $summaryColumns = $invoice->table_columns - 2 + (int) $showProject;
+    @endphp
     <table class="table table-items">
         <thead>
             <tr>
                 <th scope="col" class="border-0 pl-0">Description</th>
+                @if ($showProject)
+                    <th scope="col" class="border-0">Project</th>
+                @endif
                 @if ($invoice->hasItemUnits)
                     <th scope="col" class="text-center border-0">Units</th>
                 @endif
@@ -316,61 +323,47 @@
         <tbody>
             {{-- Items --}}
             @foreach ($invoice->items as $item)
-                @if ($invoice->isFixedAmount())
                 <tr>
                     <td class="pl-0">
                         {{ $item->title }}
-                    </td>
-                    @if ($invoice->hasItemUnits)
-                        <td></td>
-                    @endif
-                    <td></td>
-                    <td></td>
-                    @if ($invoice->hasItemDiscount)
-                        <td></td>
-                    @endif
-                    @if ($invoice->hasItemTax)
-                        <td></td>
-                    @endif
-                    <td></td>
-                </tr>
-                @else
-                    <tr>
-                        <td class="pl-0">
-                        {{ $item->title }}
-
                         @if ($item->description)
                             <p class="cool-gray">{{ $item->description }}</p>
                         @endif
                     </td>
-                    @if ($invoice->hasItemUnits)
-                        <td class="text-center">{{ $item->isFixedPrice() ? '-' : $item->units }}</td>
+                    @if ($showProject)
+                        <td>{{ $item->projectName }}</td>
                     @endif
-                    <td class="text-center">{{ $item->isFixedPrice() ? '-' : $item->quantity }}</td>
-                    <td class="text-right">
-                        {{ $item->isFixedPrice() ? '-' : $invoice->formatCurrency($item->price_per_unit) }}
-                    </td>
-                    @if ($invoice->hasItemDiscount)
+                    @if ($invoice->isFixedAmount())
+                        <td colspan="{{ $invoice->table_columns - 1 }}"></td>
+                    @else
+                        @if ($invoice->hasItemUnits)
+                            <td class="text-center">{{ $item->isFixedPrice() ? '-' : $item->units }}</td>
+                        @endif
+                        <td class="text-center">{{ $item->isFixedPrice() ? '-' : $item->quantity }}</td>
                         <td class="text-right">
-                            {{ $item->isFixedPrice() ? '-' : $invoice->formatCurrency($item->discount) }}
+                            {{ $item->isFixedPrice() ? '-' : $invoice->formatCurrency($item->price_per_unit) }}
                         </td>
-                    @endif
-                    @if ($invoice->hasItemTax)
-                        <td class="text-right">
-                            {{ $item->isFixedPrice() ? '-' : $invoice->formatCurrency($item->tax) }}
-                        </td>
-                    @endif
+                        @if ($invoice->hasItemDiscount)
+                            <td class="text-right">
+                                {{ $item->isFixedPrice() ? '-' : $invoice->formatCurrency($item->discount) }}
+                            </td>
+                        @endif
+                        @if ($invoice->hasItemTax)
+                            <td class="text-right">
+                                {{ $item->isFixedPrice() ? '-' : $invoice->formatCurrency($item->tax) }}
+                            </td>
+                        @endif
 
-                    <td class="text-right pr-0">
-                        {{ $invoice->formatCurrency($item->sub_total_price) }}
-                    </td>
+                        <td class="text-right pr-0">
+                            {{ $invoice->formatCurrency($item->sub_total_price) }}
+                        </td>
+                    @endif
                 </tr>
-                @endif
             @endforeach
             {{-- Summary --}}
             @if ($invoice->hasItemOrInvoiceDiscount())
                 <tr>
-                    <td colspan="{{ $invoice->table_columns - 2 }}" class="border-0"></td>
+                    <td colspan="{{ $summaryColumns }}" class="border-0"></td>
                     <td class="text-right pl-0">Total discount</td>
                     <td class="text-right pr-0">
                         {{ $invoice->formatCurrency($invoice->total_discount) }}
@@ -379,7 +372,7 @@
             @endif
             @if ($invoice->taxable_amount)
                 <tr>
-                    <td colspan="{{ $invoice->table_columns - 2 }}" class="border-0"></td>
+                    <td colspan="{{ $summaryColumns }}" class="border-0"></td>
                     <td class="text-right pl-0">Taxable amount</td>
                     <td class="text-right pr-0">
                         {{ $invoice->formatCurrency($invoice->taxable_amount) }}
@@ -388,7 +381,7 @@
             @endif
             @if ($invoice->getCustomData()['tax_rate'])
                 <tr>
-                    <td colspan="{{ $invoice->table_columns - 2 }}" class="border-0"></td>
+                    <td colspan="{{ $summaryColumns }}" class="border-0"></td>
                     <td class="text-right pl-0">Tax rate</td>
                     <td class="text-right pr-0">
                         {{ $invoice->getCustomData()['tax_rate'] }}%
@@ -397,7 +390,7 @@
             @endif
             @if ($invoice->hasItemOrInvoiceTax())
                 <tr>
-                    <td colspan="{{ $invoice->table_columns - 2 }}" class="border-0"></td>
+                    <td colspan="{{ $summaryColumns }}" class="border-0"></td>
                     <td class="text-right pl-0">Total taxes</td>
                     <td class="text-right pr-0">
                         {{ $invoice->formatCurrency($invoice->total_taxes) }}
@@ -406,7 +399,7 @@
             @endif
             @if ($invoice->shipping_amount)
                 <tr>
-                    <td colspan="{{ $invoice->table_columns - 2 }}" class="border-0"></td>
+                    <td colspan="{{ $summaryColumns }}" class="border-0"></td>
                     <td class="text-right pl-0">Shipping</td>
                     <td class="text-right pr-0">
                         {{ $invoice->formatCurrency($invoice->shipping_amount) }}
@@ -414,7 +407,7 @@
                 </tr>
             @endif
             <tr>
-                <td colspan="{{ $invoice->table_columns - 2 }}" class="border-0"></td>
+                <td colspan="{{ $summaryColumns }}" class="border-0"></td>
                 <td class="text-right pl-0">Total amount</td>
                 <td class="text-right pr-0 total-amount">
                     {{ $invoice->formatCurrency($invoice->total_amount) }}
