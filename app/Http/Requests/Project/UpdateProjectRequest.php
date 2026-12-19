@@ -30,6 +30,7 @@ class UpdateProjectRequest extends FormRequest
         return [
             'mcp_work_group_id' => $group,
             'mcp_review_group_id' => $group,
+            'mcp_done_group_id' => $group,
             'name' => ['required', 'string', Rule::unique('projects', 'name')->ignore($this->route('project')->id)],
             'description' => 'string|nullable',
             'default_pricing_type' => ['required', 'string', Rule::enum(PricingType::class)],

@@ -12,18 +12,34 @@ import {
 } from '@mantine/core';
 import { PricingType } from '@/utils/enums';
 
-const ProjectForm = ({ item, dropdowns: { companies, users, currencies, groups = [] } }) => {
-  const columns = groups.map(group => ({ value: String(group.id), label: group.name }));
+const workflowFields = {
+  mcp_work_group_id: 'Work in progress',
+  mcp_review_group_id: 'Ready for review',
+  mcp_done_group_id: 'Done',
+};
+
+const ProjectForm = ({
+  item,
+  workflowDefaults,
+  dropdowns: { companies, users, currencies, groups },
+}) => {
+  const columns = groups.map(group => ({
+    value: String(group.id ?? group.name),
+    label: group.name,
+  }));
   const mappedColumn = id => columns.find(column => column.value === String(id))?.value ?? null;
   const [form, submit, updateValue] = useForm(
     'post',
     item ? route('projects.update', item.id) : route('projects.store'),
     {
-      ...(item && {
-        _method: 'put',
-        mcp_work_group_id: mappedColumn(item.mcp_work_group_id),
-        mcp_review_group_id: mappedColumn(item.mcp_review_group_id),
-      }),
+      ...(item
+        ? {
+            _method: 'put',
+            mcp_work_group_id: mappedColumn(item.mcp_work_group_id),
+            mcp_review_group_id: mappedColumn(item.mcp_review_group_id),
+            mcp_done_group_id: mappedColumn(item.mcp_done_group_id),
+          }
+        : workflowDefaults),
       name: item?.name ?? '',
       description: item?.description || '',
       default_pricing_type: item?.default_pricing_type || PricingType.HOURLY,
@@ -123,52 +139,51 @@ const ProjectForm = ({ item, dropdowns: { companies, users, currencies, groups =
           error={form.errors.rate}
         />
       </SimpleGrid>
-      {item && (
-        <>
-          <Text
-            mt='lg'
-            fw={600}
-          >
-            MCP workflow
-          </Text>
-          <Text
-            size='sm'
-            c='dimmed'
-          >
-            Choose where agents move tasks. A person still marks work complete.
-          </Text>
-          <SimpleGrid
-            cols={{ base: 1, xs: 2 }}
-            mt='sm'
-          >
-            {['mcp_work_group_id', 'mcp_review_group_id'].map((field, index) => (
-              <Select
-                key={field}
-                label={index === 0 ? 'Work in progress' : 'Ready for review'}
-                data={columns}
-                clearable
-                value={form.data[field]}
-                onChange={value => updateValue(field, value)}
-                placeholder='Skip move'
-                error={form.errors[field]}
-              />
-            ))}
-          </SimpleGrid>
-          {(!form.data.mcp_work_group_id || !form.data.mcp_review_group_id) && (
-            <Text
-              mt='xs'
-              size='sm'
-              c='orange.8'
-            >
-              Agents skip moves for unavailable columns and continue posting updates.
-            </Text>
-          )}
-        </>
+      <Text
+        mt='lg'
+        fw={600}
+      >
+        MCP workflow
+      </Text>
+      <Text
+        size='sm'
+        c='dimmed'
+      >
+        Moving a task to the Done column doesn’t mark it complete.
+      </Text>
+      <SimpleGrid
+        cols={{ base: 1, xs: 3 }}
+        spacing='xs'
+        mt='sm'
+      >
+        {Object.entries(workflowFields).map(([field, label]) => (
+          <Select
+            key={field}
+            label={label}
+            data={columns}
+            clearable
+            value={form.data[field]}
+            onChange={value => updateValue(field, value)}
+            placeholder={field === 'mcp_done_group_id' ? 'Not set' : 'Skip move'}
+            error={form.errors[field]}
+          />
+        ))}
+      </SimpleGrid>
+      {(!form.data.mcp_work_group_id || !form.data.mcp_review_group_id) && (
+        <Text
+          mt='xs'
+          size='sm'
+          c='orange.8'
+        >
+          Agents skip moves for unavailable columns and continue posting updates.
+        </Text>
       )}
     </RecordForm>
   );
 };
 ProjectForm.layout = page => (
-  <Layout title={route().current('projects.edit') ? 'Edit project' : 'Create project'}>{page}</Layout>
+  <Layout title={route().current('projects.edit') ? 'Edit project' : 'Create project'}>
+    {page}
+  </Layout>
 );
 export default ProjectForm;

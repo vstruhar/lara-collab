@@ -20,12 +20,28 @@ class Project extends Model implements AuditableContract
 {
     use Archivable, Auditable, Favoriteable, IsSearchable, IsSortable;
 
+    public const DEFAULT_TASK_GROUPS = [
+        ['name' => 'Backlog'],
+        ['name' => 'Todo'],
+        ['name' => 'In progress'],
+        ['name' => 'QA'],
+        ['name' => 'Done'],
+        ['name' => 'Deployed'],
+    ];
+
+    public const DEFAULT_MCP_GROUPS = [
+        'mcp_work_group_id' => 'In progress',
+        'mcp_review_group_id' => 'QA',
+        'mcp_done_group_id' => 'Done',
+    ];
+
     protected $fillable = [
         'name',
         'description',
         'default_pricing_type',
         'mcp_work_group_id',
         'mcp_review_group_id',
+        'mcp_done_group_id',
         'rate',
         'client_company_id',
     ];

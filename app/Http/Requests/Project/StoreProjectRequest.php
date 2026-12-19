@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Project;
 
 use App\Enums\PricingType;
+use App\Models\Project;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,12 @@ class StoreProjectRequest extends FormRequest
      */
     public function rules(): array
     {
+        $group = ['nullable', 'string', Rule::in(array_column(Project::DEFAULT_TASK_GROUPS, 'name'))];
+
         return [
+            'mcp_work_group_id' => $group,
+            'mcp_review_group_id' => $group,
+            'mcp_done_group_id' => $group,
             'name' => ['required', 'string', Rule::unique('projects', 'name')],
             'description' => 'string|nullable',
             'default_pricing_type' => ['required', 'string', Rule::enum(PricingType::class)],

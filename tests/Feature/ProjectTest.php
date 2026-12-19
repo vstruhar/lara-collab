@@ -29,7 +29,9 @@ it('lists and opens the project forms', function () {
 
     $this->get(route('projects.create'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Projects/Form'));
+        ->assertInertia(fn (Assert $page) => $page->component('Projects/Form')
+            ->where('workflowDefaults.mcp_done_group_id', 'Done')
+            ->where('dropdowns.groups.4.name', 'Done'));
 
     $this->get(route('projects.edit', $this->project))
         ->assertOk()
@@ -98,6 +100,7 @@ it('creates a project with the default task groups', function () {
         ->and($project->rate)->toBe(5000)
         ->and($project->taskGroups()->findOrFail($project->mcp_work_group_id)->name)->toBe('In progress')
         ->and($project->taskGroups()->findOrFail($project->mcp_review_group_id)->name)->toBe('QA')
+        ->and($project->taskGroups()->findOrFail($project->mcp_done_group_id)->name)->toBe('Done')
         ->and($project->taskGroups()->pluck('name')->all())->toEqualCanonicalizing([
             'Backlog',
             'Todo',
@@ -106,6 +109,27 @@ it('creates a project with the default task groups', function () {
             'Done',
             'Deployed',
         ]);
+});
+
+it('maps selected starter columns to the new project and respects cleared selections', function () {
+    $fields = [
+        'name' => 'New Website',
+        'default_pricing_type' => 'hourly',
+        'client_company_id' => $this->company->id,
+        'users' => [],
+        'mcp_work_group_id' => 'Todo',
+        'mcp_review_group_id' => null,
+        'mcp_done_group_id' => 'Deployed',
+    ];
+    $this->postJson(route('projects.store'), ['mcp_done_group_id' => 'Unknown'] + $fields)
+        ->assertUnprocessable()->assertJsonValidationErrors('mcp_done_group_id');
+    $this->post(route('projects.store'), $fields)->assertSessionHasNoErrors();
+
+    $project = Project::where('name', 'New Website')->firstOrFail();
+    $groups = $project->taskGroups()->pluck('id', 'name');
+    expect($project->mcp_work_group_id)->toBe($groups['Todo'])
+        ->and($project->mcp_review_group_id)->toBeNull()
+        ->and($project->mcp_done_group_id)->toBe($groups['Deployed']);
 });
 
 it('updates a project', function () {

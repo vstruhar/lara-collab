@@ -248,19 +248,25 @@ it('selects overdue assigned work, preserves hidden follow-ups and attributes au
 it('accepts only active project columns and preserves mappings on rename and restore', function () {
     $other = createProjectWithTask($this->admin);
     $group = $this->project->taskGroups()->create(['name' => 'Review']);
+    $done = $this->project->taskGroups()->create(['name' => 'Shipped']);
     $url = route('projects.update', $this->project);
     $fields = [
         'name' => 'Website redesign', 'client_company_id' => $this->project->client_company_id,
         'rate' => 0, 'users' => [], 'default_pricing_type' => 'hourly',
         'mcp_review_group_id' => $group->id, 'mcp_work_group_id' => $this->group->id,
+        'mcp_done_group_id' => $done->id,
     ];
-    $this->putJson($url, ['mcp_work_group_id' => $other['group']->id] + $fields)
-        ->assertUnprocessable()->assertJsonValidationErrors('mcp_work_group_id');
+    $this->putJson($url, ['mcp_work_group_id' => $other['group']->id, 'mcp_done_group_id' => $other['group']->id] + $fields)
+        ->assertUnprocessable()->assertJsonValidationErrors(['mcp_work_group_id', 'mcp_done_group_id']);
     $this->put($url, $fields)->assertSessionHasNoErrors();
     $group->update(['name' => 'Final checks']);
     $group->archive();
-    $this->putJson($url, $fields)->assertUnprocessable()->assertJsonValidationErrors('mcp_review_group_id');
+    $done->archive();
+    $this->putJson($url, $fields)->assertUnprocessable()->assertJsonValidationErrors(['mcp_review_group_id', 'mcp_done_group_id']);
+    expect(mcpCall('get_project', ['project_id' => $this->project->id])['done_group_id'])->toBeNull();
     $group->unArchive();
+    $done->unArchive();
+    expect(mcpCall('get_project', ['project_id' => $this->project->id])['done_group_id'])->toBe($done->id);
     $task = mcpCall('get_task', $this->ids);
     $result = mcpCall('submit_for_review', $this->ids + [
         'version' => $task['version'], 'request_id' => (string) Str::uuid(), 'summary' => 'All checks passed.',

@@ -27,6 +27,7 @@ class GetProject extends ProjectTool
             'groups' => $groups,
             'work_group_id' => $groups->find($project->mcp_work_group_id)?->id,
             'review_group_id' => $groups->find($project->mcp_review_group_id)?->id,
+            'done_group_id' => $groups->find($project->mcp_done_group_id)?->id,
             'assignees' => PermissionService::usersWithAccessToProject($project)->map(fn ($u) => ['id' => $u['id'], 'name' => $u['name']]),
             'labels' => Label::orderBy('name')->get(['id', 'name']),
             'priorities' => TaskPriority::orderBy('order')->get(['id', 'label']),

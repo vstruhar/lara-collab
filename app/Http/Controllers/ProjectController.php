@@ -46,7 +46,9 @@ class ProjectController extends Controller
     public function create()
     {
         return Inertia::render('Projects/Form', [
+            'workflowDefaults' => Project::DEFAULT_MCP_GROUPS,
             'dropdowns' => [
+                'groups' => Project::DEFAULT_TASK_GROUPS,
                 'companies' => ClientCompany::dropdownValues(),
                 'users' => User::userDropdownValues(),
                 'currencies' => Currency::dropdownValues(['with' => ['clientCompanies:id,currency_id']]),
@@ -56,7 +58,7 @@ class ProjectController extends Controller
 
     public function store(StoreProjectRequest $request)
     {
-        $data = $request->validated();
+        $data = $request->safe()->except(array_keys(Project::DEFAULT_MCP_GROUPS));
 
         $data['rate'] = (int) round(($data['rate'] ?? 0) * 100);
 
@@ -64,18 +66,11 @@ class ProjectController extends Controller
 
         $project->users()->attach($data['users']);
 
-        $groups = $project->taskGroups()->createMany([
-            ['name' => 'Backlog'],
-            ['name' => 'Todo'],
-            ['name' => 'In progress'],
-            ['name' => 'QA'],
-            ['name' => 'Done'],
-            ['name' => 'Deployed'],
-        ]);
-        $project->update([
-            'mcp_work_group_id' => $groups->firstWhere('name', 'In progress')->id,
-            'mcp_review_group_id' => $groups->firstWhere('name', 'QA')->id,
-        ]);
+        $groupIds = $project->taskGroups()->createMany(Project::DEFAULT_TASK_GROUPS)->pluck('id', 'name');
+        foreach (Project::DEFAULT_MCP_GROUPS as $field => $default) {
+            $project->$field = $groupIds->get($request->validated($field, $default));
+        }
+        $project->save();
 
         DashboardUpdated::forProject($project->id);
 

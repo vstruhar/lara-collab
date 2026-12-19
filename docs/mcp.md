@@ -26,7 +26,7 @@ The adapter requires HTTPS for named hosts, including local `.test` domains. For
 2. Open the right repository in your agent and ask “Work on Website #42, check the attached screenshot, run the tests, and send it for review.” The agent does the work in its own environment. LaraCollab supplies task context and records changes.
 3. Read the summary and check the work in the app. Progress comments use the normal thread and notifications. Clients with access can see them. After review, complete the task or explicitly ask the agent to do so.
 
-Project editors can change **Work in progress** and **Ready for review** under **Edit project → MCP workflow**. The defaults are In progress and QA. Missing or archived columns skip that move and leave a warning for the agent. Other permitted work continues.
+Set **Work in progress**, **Ready for review**, and **Done** under **MCP workflow** when creating or editing a project. The defaults are In progress, QA, and Done. Agents skip moves to missing or archived work and review columns and receive a warning. `get_project` returns the active Done column as `done_group_id`, or `null` if unavailable. Moving a task to Done and marking it complete are separate actions.
 
 ### Work with subtasks
 
@@ -62,7 +62,7 @@ If authentication fails, check the server URL, token, and client environment. A 
 
 ### Deployment and verification
 
-Run the normal Composer install, migrations, and frontend build. Deploy the adapter in `scripts/` with the application. The migrations add two nullable column references and a table for safe retries. Existing projects receive mappings only for unique active matches. The Laravel scheduler prunes old receipts daily. Keep debug output off in production. Use HTTPS, forward Authorization headers, and exclude credentials and private content from proxy logs.
+Run the normal Composer install, migrations, and frontend build. Deploy the adapter in `scripts/` with the application. The migrations add three nullable column references and a table for safe retries. Existing projects receive mappings only for unique active matches. The Laravel scheduler prunes old receipts daily. Keep debug output off in production. Use HTTPS, forward Authorization headers, and exclude credentials and private content from proxy logs.
 
 Run `php artisan test --compact tests/Feature/Mcp` against an isolated test database. Check that a read-only token lists six tools, a writable token lists twenty-two, and revoked tokens fail. Refresh the client’s tool list after upgrading. Test with sample accounts and suppressed mail. Verify task history, notification counts, live board changes, and original attachment bytes.
 
