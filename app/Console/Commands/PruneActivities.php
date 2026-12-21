@@ -25,19 +25,19 @@ class PruneActivities extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): void
     {
-        $skip = 100;
+        $keep = 100;
 
         Project::all()
-            ->each(function (Project $project) use ($skip) {
+            ->each(function (Project $project) use ($keep): void {
                 $count = Activity::where('project_id', $project->id)->count();
 
-                if ($count > $skip) {
+                if ($count > $keep) {
                     Activity::where('project_id', $project->id)
-                        ->latest()
-                        ->skip($skip)
-                        ->take($count - $skip)
+                        ->reorder('created_at')
+                        ->orderBy('id')
+                        ->take($count - $keep)
                         ->delete();
                 }
             });

@@ -24,19 +24,19 @@ class PruneNotifications extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): void
     {
-        $skip = 50;
+        $keep = 50;
 
         User::all()
-            ->each(function (User $user) use ($skip) {
+            ->each(function (User $user) use ($keep): void {
                 $count = $user->notifications()->count();
 
-                if ($count > $skip) {
+                if ($count > $keep) {
                     $user->notifications()
-                        ->latest()
-                        ->skip($skip)
-                        ->take($count - $skip)
+                        ->reorder('created_at')
+                        ->orderBy('id')
+                        ->take($count - $keep)
                         ->delete();
                 }
             });
