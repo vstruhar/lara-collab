@@ -18,6 +18,9 @@ import dayjs from 'dayjs';
 import Timer from './Timer';
 import classes from './css/TaskDrawer.module.css';
 
+// Keep dropdowns from widening the mobile viewport and resetting the drawer scroll.
+const dropdownProps = { floatingStrategy: 'fixed' };
+
 function UserAvatar({ user }) {
   return (
     <Avatar
@@ -67,6 +70,7 @@ export function AssigneeSelect({ people, value, leftSection, readOnly, subtaskNa
   return (
     <Select
       {...props}
+      comboboxProps={{ ...dropdownProps, ...props.comboboxProps }}
       aria-label={subtaskName ? 'Assignee for ' + subtaskName : undefined}
       searchable
       readOnly={readOnly}
@@ -96,6 +100,7 @@ export function TaskSubscribers({ data, updateValue, errors, readOnly }) {
   return (
     <MultiSelect
       label='Subscribers'
+      comboboxProps={dropdownProps}
       value={data.subscribed_users}
       onChange={value => updateValue('subscribed_users', value)}
       error={errors.subscribed_users}
@@ -148,6 +153,7 @@ export default function TaskProperties({
     >
       <Select
         {...field('group_id', 'Task group')}
+        comboboxProps={dropdownProps}
         required={!task}
         error={errors.group_id && !data.group_id ? 'Choose a task group.' : errors.group_id}
         allowDeselect={false}
@@ -162,6 +168,7 @@ export default function TaskProperties({
       />
       <DateInput
         {...field('due_on', 'Due date')}
+        popoverProps={dropdownProps}
         clearable
         clearButtonProps={{ tabIndex: 0, 'aria-hidden': false, 'aria-label': 'Clear due date' }}
         value={data.due_on || null}
@@ -171,6 +178,7 @@ export default function TaskProperties({
       />
       <MultiSelect
         {...field('labels', 'Labels')}
+        comboboxProps={dropdownProps}
         placeholder={data.labels.length ? undefined : 'Select labels'}
         data={labels.map(item => ({ value: item.id, label: item.name, color: item.color }))}
         renderOption={({ option }) => (
@@ -210,6 +218,7 @@ export default function TaskProperties({
       />
       <Select
         {...field('priority_id', 'Priority')}
+        comboboxProps={dropdownProps}
         placeholder='Select priority'
         value={data.priority_id || null}
         clearable
@@ -236,6 +245,7 @@ export default function TaskProperties({
       />
       <Select
         {...field('pricing_type', 'Pricing type')}
+        comboboxProps={dropdownProps}
         required={!task}
         allowDeselect={false}
         data={[
