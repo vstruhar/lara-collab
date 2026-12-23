@@ -10,6 +10,7 @@ use App\Models\ClientCompany;
 use App\Models\Invoice;
 use App\Models\OwnerCompany;
 use App\Models\Project;
+use App\Services\InvoiceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -67,6 +68,26 @@ class InvoiceController extends Controller
         return redirect()->route('invoices.index')->success('Invoice created', 'A new invoice was successfully created.');
     }
 
+    public function preview(StoreInvoiceRequest $request, ?Invoice $invoice = null)
+    {
+        if ($invoice) {
+            $this->authorizeExistingProjects($invoice);
+        }
+
+        $data = $request->validated();
+        if ($request->boolean('sample')) {
+            $pdf = InvoiceService::sample($data + Invoice::DEFAULT_DESIGN);
+        } else {
+            $this->authorizeProjects($data);
+            $invoice ??= new Invoice;
+            [$owner, $tasks] = (new SaveInvoice)->prepare($invoice, $data);
+            $pdf = InvoiceService::build($invoice, $owner, $tasks);
+        }
+
+        return response()->json(['html' => $pdf->calculate()->toHtml()->with('preview', true)->render()])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function edit(Invoice $invoice)
     {
         $this->authorizeExistingProjects($invoice);
@@ -88,6 +109,8 @@ class InvoiceController extends Controller
         $projects = Project::visibleTo(auth()->user())->orderBy('name')->get(['id', 'name', 'client_company_id', 'rate']);
 
         return [
+            'templates' => Invoice::TEMPLATES,
+            'defaultDesign' => Invoice::DEFAULT_DESIGN,
             'taxBasisPoints' => (int) OwnerCompany::value('tax'),
             'projects' => $projects,
             'clientCompanies' => ClientCompany::whereKey($projects->pluck('client_company_id')->unique()->all())

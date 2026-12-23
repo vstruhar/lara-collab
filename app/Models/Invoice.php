@@ -16,7 +16,17 @@ class Invoice extends Model
 
     public const MAX_AMOUNT = 4_294_967_295; // Unsigned integer cents.
 
+    public const TEMPLATES = ['classic', 'modern', 'studio', 'ledger'];
+
+    public const DEFAULT_DESIGN = [
+        'template' => 'classic',
+        'primary_color' => '#193451',
+        'secondary_color' => '#107568',
+    ];
+
     const UPDATED_AT = null;
+
+    protected $attributes = self::DEFAULT_DESIGN;
 
     protected $fillable = [
         'client_company_id',
@@ -30,6 +40,9 @@ class Invoice extends Model
         'due_date',
         'note',
         'filename',
+        'template',
+        'primary_color',
+        'secondary_color',
     ];
 
     protected $searchable = [

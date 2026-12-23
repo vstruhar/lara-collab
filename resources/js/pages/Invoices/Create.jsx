@@ -22,6 +22,7 @@ import { IconArrowLeft, IconCheck, IconFileInvoice, IconReceipt } from '@tabler/
 import axios from 'axios';
 import { useEffect, useRef, useState } from 'react';
 import BillableTasks from './BillableTasks';
+import InvoiceDesign from './InvoiceDesign';
 import { initialSelection, invoiceFormData, invoiceTotals } from './invoiceDraft';
 import classes from './css/Create.module.css';
 
@@ -292,6 +293,12 @@ export function InvoiceForm() {
                 value={data.note}
                 onChange={event => updateValue('note', event.currentTarget.value)}
                 error={errors.note}
+              />
+              <InvoiceDesign
+                data={data}
+                sample={!ready || !data.number.trim() || !data[amountField]}
+                errors={errors}
+                onApply={design => updateValue({ ...data, ...design })}
               />
               {status === 'ready' && !selected.length && (
                 <Text

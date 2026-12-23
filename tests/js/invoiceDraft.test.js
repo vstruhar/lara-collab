@@ -74,3 +74,18 @@ test('hourly work rounds to the nearest cent without losing whole cents', () => 
     assert.equal(totals.subtotal, expected);
   }
 });
+
+test('new invoices use the default design and edits retain the saved template and colors', () => {
+  const defaultDesign = {
+    template: 'classic',
+    primary_color: '#193451',
+    secondary_color: '#107568',
+  };
+  const saved = { template: 'ledger', primary_color: '#faac34', secondary_color: '#142536' };
+  const draft = invoiceFormData({ defaultDesign });
+  const edit = invoiceFormData({ defaultDesign, invoice: { tasks: [], ...saved } });
+  for (const field of Object.keys(defaultDesign)) {
+    assert.equal(draft[field], defaultDesign[field]);
+    assert.equal(edit[field], saved[field]);
+  }
+});

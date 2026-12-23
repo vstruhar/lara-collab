@@ -3,6 +3,7 @@
 use App\Models\Invoice;
 use App\Models\OwnerCompany;
 use App\Models\User;
+use App\Services\InvoiceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -115,6 +116,7 @@ it('creates an invoice and stores its pdf', function () {
     expect($invoice)->not->toBeNull()
         ->and($invoice->filename)->not->toBeNull()
         ->and($invoice->status)->toBe('new')
+        ->and($invoice->only(array_keys(Invoice::DEFAULT_DESIGN)))->toBe(Invoice::DEFAULT_DESIGN)
         ->and($this->task->fresh()->invoice_id)->toBe($invoice->id);
 
     Storage::disk('invoices')->assertExists($invoice->filename);
@@ -435,4 +437,143 @@ it('keeps archived work on its own invoice when only the note changes', function
 
     $payload['tasks'][] = $unbilled->id;
     $this->putJson(route('invoices.update', $invoice), $payload)->assertJsonValidationErrors('tasks');
+});
+
+it('previews every design with sample or draft data without saving', function (string $template) {
+    Storage::fake('invoices');
+    $design = ['template' => $template, 'primary_color' => '#F4EBC6', 'secondary_color' => '#2A4032'];
+    $url = route('invoices.preview');
+    $sample = $this->postJson($url, ['sample' => true] + $design)->assertOk()->json('html');
+    expect($sample)->toContain('Payment reference: <strong>INV-0042</strong>', '<body class="'.$template.'">', '<th scope="col">Description</th>')
+        ->and(substr_count($sample, '$2,052.00'))->toBe(2);
+    if ($template === 'ledger') {
+        expect($sample)->toContain('>Payment reference</div>')->not->toContain('>Currency</div>');
+    }
+    if ($template === 'modern') {
+        expect($sample)->toContain('<div class="notes">');
+    }
+
+    $payload = $design + ['note' => '<b>First</b>'.PHP_EOL.'Second'] + invoicePayload('DRAFT-42');
+    $preview = $this->postJson($url, $payload)->assertOk()->json('html');
+    if ($template === 'modern') {
+        expect($preview)->toContain('<div class="notes panel">');
+    }
+    expect($preview)
+        ->toContain('<body class="'.$template.'">', '#F4EBC6', '#2A4032', 'DRAFT-42', $this->task->name, '$1.00', '&lt;b&gt;First&lt;/b&gt;')
+        ->not->toContain('<b>First</b>', 'INV-0042')
+        ->and(Invoice::count())->toBe(0)
+        ->and($this->task->refresh()->invoice_id)->toBeNull()
+        ->and(Storage::disk('invoices')->allFiles())->toBe([]);
+})->with(['classic', 'modern', 'studio', 'ledger']);
+
+it('renders the saved design and keeps the original PDF until edits are submitted', function () {
+    Storage::fake('invoices');
+    View::composer('invoices::templates.default', function ($view) use (&$pdf) {
+        $pdf = $view->getData()['invoice'];
+    });
+    $design = ['template' => 'modern', 'primary_color' => '#173325', 'secondary_color' => '#ffaa00'];
+    $payload = $design + invoicePayload('INV-DESIGN');
+    $this->post(route('invoices.store'), $payload)->assertRedirect(route('invoices.index'));
+    $invoice = Invoice::sole();
+    $original = Storage::disk('invoices')->get($invoice->filename);
+    expect($original)->toStartWith('%PDF')
+        ->and($invoice->only(array_keys($design)))->toBe($design)
+        ->and($pdf->getCustomData())->toMatchArray($design);
+    $this->get(route('invoices.edit', $invoice))->assertInertia(fn (Assert $page) => $page
+        ->where('invoice.template', 'modern')
+        ->where('invoice.primary_color', '#173325')
+        ->where('invoice.secondary_color', '#ffaa00'));
+
+    $payload['template'] = 'studio';
+    $payload['secondary_color'] = '#000000';
+    $preview = $this->postJson(route('invoices.preview', $invoice), $payload)->assertOk()->json('html');
+    expect($preview)->toContain('<body class="studio">', '#000000')
+        ->and($invoice->refresh()->template)->toBe('modern')
+        ->and(Storage::disk('invoices')->get($invoice->filename))->toBe($original);
+
+    $this->put(route('invoices.update', $invoice), $payload)->assertRedirect(route('invoices.index'));
+    expect($invoice->refresh()->template)->toBe('studio')
+        ->and($invoice->secondary_color)->toBe('#000000')
+        ->and($pdf->getCustomData()['template'])->toBe('studio')
+        ->and(Storage::disk('invoices')->get($invoice->filename))->not->toBe($original);
+});
+
+it('validates template names and both colors for preview and save', function () {
+    $invalid = ['template' => '../default', 'primary_color' => '#fff', 'secondary_color' => '#000000;'];
+    foreach (['invoices.preview', 'invoices.store'] as $route) {
+        $this->postJson(route($route), $invalid + invoicePayload('INVALID'))
+            ->assertJsonValidationErrors(array_keys($invalid));
+    }
+    $this->postJson(route('invoices.preview'), ['sample' => true] + $invalid)
+        ->assertJsonValidationErrors(array_keys($invalid));
+    $this->postJson(route('invoices.store'), ['sample' => true])->assertJsonValidationErrors('tasks');
+});
+
+it('requires invoice and project access before previewing a draft', function () {
+    Storage::fake('invoices');
+    $payload = invoicePayload('INV-PRIVATE');
+    $this->post(route('invoices.store'), $payload)->assertRedirect();
+    $invoice = Invoice::sole();
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $this->postJson(route('invoices.preview'), ['sample' => true])->assertForbidden();
+    $user->givePermissionTo('create invoice');
+    $this->postJson(route('invoices.preview', $invoice), $payload)->assertForbidden();
+    $user->givePermissionTo('edit invoice');
+    resetPermissionServiceCache();
+    $this->postJson(route('invoices.preview', $invoice), $payload)->assertForbidden();
+    $this->postJson(route('invoices.preview'), $payload)->assertForbidden();
+});
+
+it('tags invoice headings and item columns and repeats payment context across PDF pages', function () {
+    $pdf = InvoiceService::sample(Invoice::DEFAULT_DESIGN);
+    for ($index = 0; $index < 30; $index++) {
+        $pdf->addItem(clone $pdf->items->first());
+    }
+
+    $pdf->render();
+    expect($pdf->output)->toContain('/Lang (en)', '/Marked true', '/StructTreeRoot', '/ParentTree',
+        '/S /H1 ', '/S /Table ', '/S /TR ', '/S /TH ', '/Scope /Column', '/S /TD ');
+
+    $objects = $pdf->pdf->getDomPDF()->getCanvas()->get_cpdf()->objects;
+    $pages = collect($objects)->filter(fn ($object) => isset($object['onPage']))->values();
+    expect($pages->count())->toBeGreaterThan(1);
+    foreach ($pages as $index => $page) {
+        $stream = $page['c'];
+        expect($stream)->toContain('/MCID 0', mb_convert_encoding('Northline Studio', 'UTF-16BE'),
+            mb_convert_encoding('INV-0042', 'UTF-16BE'), mb_convert_encoding('Due '.$pdf->getPayUntilDate(), 'UTF-16BE'),
+            mb_convert_encoding('Page '.($index + 1).' / '.$pages->count(), 'UTF-16BE'))
+            ->and(substr_count($stream, 'EMC'))->toBe(substr_count($stream, 'BDC') + substr_count($stream, 'BMC'));
+    }
+});
+
+it('keeps project rows together and identifies continuation pages', function (string $template) {
+    $pdf = InvoiceService::sample(['template' => $template, 'show_project' => true] + Invoice::DEFAULT_DESIGN);
+    $item = $pdf->items->first();
+    $pdf->items = collect();
+    foreach (['Storefront', 'Operations'] as $project) {
+        for ($i = 0; $i < 5; $i++) {
+            $row = clone $item;
+            $row->projectName = $project;
+            $row->title('Customer research and usability testing');
+            $pdf->addItem($row);
+        }
+    }
+
+    $canvas = $pdf->render()->pdf->getDomPDF()->getCanvas();
+    $pages = collect($canvas->get_cpdf()->objects)->whereNotNull('onPage')->pluck('c');
+    expect($pages)->toHaveCount(2)
+        ->and(substr_count($pages[0], mb_convert_encoding('Storefront', 'UTF-16BE')))->toBe(5)
+        ->and(substr_count($pages[1], mb_convert_encoding('Operations', 'UTF-16BE')))->toBe(5)
+        ->and($pages[1])->toContain(mb_convert_encoding('Page 2 / 2', 'UTF-16BE'));
+})->with(Invoice::TEMPLATES);
+
+it('keeps a long invoice reference intact in a wrapped footer', function () {
+    $number = str_repeat('W', 115);
+    $pdf = InvoiceService::sample(Invoice::DEFAULT_DESIGN)->series($number);
+    $lines = $pdf->footerLines();
+    expect(array_shift($lines))->toBe('Northline Studio')
+        ->and(implode('', $lines))->toBe($number);
+    $ledger = InvoiceService::sample(['template' => 'ledger'] + Invoice::DEFAULT_DESIGN)->series($number);
+    expect($ledger->calculate()->toHtml()->render())->toContain('colspan="2"', $number);
 });

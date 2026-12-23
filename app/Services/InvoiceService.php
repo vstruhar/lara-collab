@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PricingType;
+use App\Models\ClientCompany;
 use App\Models\Invoice;
 use App\Models\OwnerCompany;
 use App\Services\Invoice\Invoice as InvoiceGenerator;
@@ -22,12 +23,21 @@ class InvoiceService
 
     public static function generate(Invoice $invoice, OwnerCompany $ownerCompany, Collection $tasks): void
     {
+        $name = str_replace(['/', '\\'], '-', $invoice->number.' - '.trim($invoice->clientCompany->name));
+        $filename = $invoice->created_at->year.'/'.$invoice->id.'/'.mb_strcut($name, 0, 220);
+
+        self::build($invoice, $ownerCompany, $tasks)->filename($filename)->save('invoices');
+        $invoice->update(['filename' => $filename.'.pdf']);
+    }
+
+    public static function build(Invoice $invoice, OwnerCompany $ownerCompany, Collection $tasks): InvoiceGenerator
+    {
         $clientCompany = $invoice->clientCompany;
 
         $owner = new Party([
             'name' => $ownerCompany->name,
             'phone' => $ownerCompany->phone,
-            'address' => "$ownerCompany->address, $ownerCompany->postal_code $ownerCompany->city, {$ownerCompany->country?->name}",
+            'address' => self::address($ownerCompany),
             'custom_fields' => [
                 'business id' => $ownerCompany->business_id,
                 'tax id' => $ownerCompany->tax_id,
@@ -37,7 +47,7 @@ class InvoiceService
 
         $client = new Party([
             'name' => $clientCompany->name,
-            'address' => "$clientCompany->address, $clientCompany->postal_code $clientCompany->city, {$clientCompany->country?->name}",
+            'address' => self::address($clientCompany),
             'custom_fields' => [
                 'business id' => $clientCompany->business_id,
                 'tax id' => $clientCompany->tax_id,
@@ -45,6 +55,8 @@ class InvoiceService
             ],
         ]);
 
+        $projects = $tasks->groupBy('project_id');
+        $tasks = $projects->collapse();
         $items = [];
 
         if ($invoice->isFixedAmount()) {
@@ -78,9 +90,6 @@ class InvoiceService
             }
         }
 
-        $name = str_replace(['/', '\\'], '-', $invoice->number.' - '.trim($client->name));
-        $filename = $invoice->created_at->year.'/'.$invoice->id.'/'.mb_strcut($name, 0, 220);
-
         $pdf = InvoiceGenerator::make('invoice');
 
         if ($ownerCompany->tax > 0) {
@@ -93,7 +102,7 @@ class InvoiceService
             $pdf->notes($invoice->note);
         }
 
-        $pdf->series($invoice->number)
+        return $pdf->series($invoice->number)
             ->serialNumberFormat('{SERIES}')
             ->totalAmount($invoice->amount / 100)
             ->type($invoice->type)
@@ -109,15 +118,49 @@ class InvoiceService
             ->currencyDecimals(max(2, $clientCompany->currency->decimals))
             ->currencyFormat('{SYMBOL}{VALUE}')
             ->setCustomData([
-                'show_project' => $tasks->pluck('project_id')->unique()->count() > 1,
+                ...$invoice->only(array_keys(Invoice::DEFAULT_DESIGN)),
+                'show_project' => $projects->count() > 1,
                 'iban' => $ownerCompany->iban,
                 'swift' => $ownerCompany->swift,
                 'tax_rate' => $ownerCompany->tax / 100,
             ])
-            ->filename($filename)
-            ->addItems($items)
-            ->save('invoices');
+            ->addItems($items);
+    }
 
-        $invoice->update(['filename' => $filename.'.pdf']);
+    private static function address(OwnerCompany|ClientCompany $company): string
+    {
+        return implode(', ', array_filter([
+            $company->address,
+            trim("$company->postal_code $company->city"),
+            $company->country?->name,
+        ]));
+    }
+
+    public static function sample(array $design): InvoiceGenerator
+    {
+        $pdf = InvoiceGenerator::make('invoice')
+            ->type('default')
+            ->series('INV-0042')
+            ->serialNumberFormat('{SERIES}')
+            ->dateFormat('F j, Y')
+            ->payUntilDays(14)
+            ->currencySymbol('$')->currencyCode('USD')->currencyFormat('{SYMBOL}{VALUE}')
+            ->seller(new Party(['name' => 'Northline Studio', 'address' => 'Pearl District, Portland, OR']))
+            ->buyer(new Party(['name' => 'Alder & Co.', 'address' => 'Capitol Hill, Seattle, WA']))
+            ->totalTaxes(152)
+            ->notes('Thank you for your business.')
+            ->setCustomData($design + [
+                'show_project' => false,
+                'iban' => 'XX00 0000 0000 0000 0000',
+                'swift' => 'DEMOXXXX',
+                'tax_rate' => 8,
+            ]);
+
+        foreach (['Discovery workshop' => 3, 'Interface design' => 12, 'Prototype review' => 4] as $title => $hours) {
+            $pdf->addItem(InvoiceItem::make($title)->pricingType(PricingType::HOURLY->value)
+                ->units('hours')->quantity($hours)->pricePerUnit(100));
+        }
+
+        return $pdf;
     }
 }

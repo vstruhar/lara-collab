@@ -127,6 +127,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
     // Invoices
     Route::resource('invoices', InvoiceController::class)->except(['show']);
     Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
+        Route::post('preview/{invoice?}', [InvoiceController::class, 'preview'])->name('preview');
         Route::get('tasks', [InvoiceTasksController::class, 'index'])->name('tasks');
         Route::put('{invoice}/status', [InvoiceController::class, 'setStatus'])->name('status');
         Route::post('{invoice}/restore', [InvoiceController::class, 'restore'])->name('restore');

@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Invoice\Invoice;
 use App\Services\InvoiceService;
 
 it('rounds minutes to hundredths of an hour before rounding the charge to cents', function (int $minutes, int $rate, int $amount) {
@@ -11,3 +12,8 @@ it('rounds minutes to hundredths of an hour before rounding the charge to cents'
     'one hour plus a minute' => [61, 5000, 5100],
     'maximum rate' => [60, 4294967295, 4294967295],
 ]);
+
+it('keeps text legible against light and dark invoice colors', function () {
+    expect(Invoice::inkOn('#ffff00'))->toBe('#000000')
+        ->and(Invoice::inkOn('#0000ff'))->toBe('#ffffff');
+});

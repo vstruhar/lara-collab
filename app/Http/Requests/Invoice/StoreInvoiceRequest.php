@@ -15,7 +15,13 @@ class StoreInvoiceRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        if (! $this->routeIs('invoices.preview')) {
+            return true;
+        }
+
+        $invoice = $this->route('invoice');
+
+        return $invoice ? $this->user()->can('update', $invoice) : $this->user()->can('create', Invoice::class);
     }
 
     /**
@@ -25,10 +31,22 @@ class StoreInvoiceRequest extends FormRequest
      */
     public function rules(): array
     {
+        $color = ['sometimes', 'required', 'string', 'regex:/^#[a-fA-F0-9]{6}$/D'];
+        $design = [
+            'template' => ['sometimes', 'required', 'string', Rule::in(Invoice::TEMPLATES)],
+            'primary_color' => $color,
+            'secondary_color' => $color,
+        ];
+
+        if ($this->routeIs('invoices.preview') && $this->boolean('sample')) {
+            return $design;
+        }
+
         $amount = ['required', 'integer', 'between:1,'.Invoice::MAX_AMOUNT];
         $fixed = $this->type === InvoiceEnum::TYPE_FIXED_AMOUNT->value;
 
         return [
+            ...$design,
             'number' => ['required', 'string', 'max:255'],
             'client_company_id' => ['required', 'integer', 'exists:client_companies,id'],
             'projects' => ['required', 'array', 'list', 'min:1'],

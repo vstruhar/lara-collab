@@ -1,7 +1,10 @@
 import { PricingType } from '../../utils/enums.js';
 
-export function invoiceFormData({ invoice, selectedProjects = [], nextNumber }) {
+export function invoiceFormData({ invoice, selectedProjects = [], nextNumber, defaultDesign }) {
   return {
+    template: invoice?.template ?? defaultDesign?.template,
+    primary_color: invoice?.primary_color ?? defaultDesign?.primary_color,
+    secondary_color: invoice?.secondary_color ?? defaultDesign?.secondary_color,
     number: invoice?.number ?? nextNumber,
     client_company_id: invoice ? String(invoice.client_company_id) : '',
     projects: selectedProjects.map(String),
