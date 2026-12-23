@@ -28,6 +28,14 @@ class SaveInvoice
             }
             Task::whereKey($tasks->modelKeys())->update(['invoice_id' => $invoice->id]);
 
+            $user = auth()->user();
+            $design = $invoice->design();
+            $designChanged = $invoice->wasRecentlyCreated || $invoice->wasChanged(array_keys($design));
+            if ($designChanged && $design != $user->defaultInvoiceDesign()) {
+                $user->invoice_design = $design;
+                $user->save();
+            }
+
             InvoiceService::generate($invoice, $owner, $tasks);
 
             return $invoice;

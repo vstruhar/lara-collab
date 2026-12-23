@@ -49,12 +49,19 @@ class User extends Authenticatable implements AuditableContract, CanResetPasswor
     protected $hidden = [
         'password',
         'remember_token',
+        'invoice_design',
     ];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'invoice_design' => 'array',
     ];
+
+    public function defaultInvoiceDesign(): array
+    {
+        return $this->invoice_design ?? Invoice::DEFAULT_DESIGN;
+    }
 
     public function getFirstName(): string
     {

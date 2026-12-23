@@ -118,7 +118,7 @@ class InvoiceService
             ->currencyDecimals(max(2, $clientCompany->currency->decimals))
             ->currencyFormat('{SYMBOL}{VALUE}')
             ->setCustomData([
-                ...$invoice->only(array_keys(Invoice::DEFAULT_DESIGN)),
+                ...$invoice->design(),
                 'show_project' => $projects->count() > 1,
                 'iban' => $ownerCompany->iban,
                 'swift' => $ownerCompany->swift,

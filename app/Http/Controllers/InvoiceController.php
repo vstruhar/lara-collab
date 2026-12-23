@@ -63,7 +63,7 @@ class InvoiceController extends Controller
     {
         $data = $request->validated();
         $this->authorizeProjects($data);
-        (new SaveInvoice)->save(new Invoice, $data);
+        (new SaveInvoice)->save(new Invoice($request->user()->defaultInvoiceDesign()), $data);
 
         return redirect()->route('invoices.index')->success('Invoice created', 'A new invoice was successfully created.');
     }
@@ -72,14 +72,15 @@ class InvoiceController extends Controller
     {
         if ($invoice) {
             $this->authorizeExistingProjects($invoice);
+        } else {
+            $invoice = new Invoice($request->user()->defaultInvoiceDesign());
         }
 
         $data = $request->validated();
         if ($request->boolean('sample')) {
-            $pdf = InvoiceService::sample($data + Invoice::DEFAULT_DESIGN);
+            $pdf = InvoiceService::sample($data + $invoice->design());
         } else {
             $this->authorizeProjects($data);
-            $invoice ??= new Invoice;
             [$owner, $tasks] = (new SaveInvoice)->prepare($invoice, $data);
             $pdf = InvoiceService::build($invoice, $owner, $tasks);
         }
@@ -110,7 +111,7 @@ class InvoiceController extends Controller
 
         return [
             'templates' => Invoice::TEMPLATES,
-            'defaultDesign' => Invoice::DEFAULT_DESIGN,
+            'defaultDesign' => auth()->user()->defaultInvoiceDesign(),
             'taxBasisPoints' => (int) OwnerCompany::value('tax'),
             'projects' => $projects,
             'clientCompanies' => ClientCompany::whereKey($projects->pluck('client_company_id')->unique()->all())

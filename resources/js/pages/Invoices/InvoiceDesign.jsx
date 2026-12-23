@@ -301,6 +301,12 @@ export default function InvoiceDesign({ data, sample, onApply, errors }) {
                   );
                 })}
               </div>
+              <Text
+                size='sm'
+                c='dimmed'
+              >
+                Save the invoice to use your design changes on future invoices.
+              </Text>
               {sample && (
                 <Text
                   size='sm'

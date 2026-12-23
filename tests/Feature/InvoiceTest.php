@@ -466,6 +466,36 @@ it('previews every design with sample or draft data without saving', function (s
         ->and(Storage::disk('invoices')->allFiles())->toBe([]);
 })->with(['classic', 'modern', 'studio', 'ledger']);
 
+it('remembers invoice designs per user and ignores unrelated edits to older invoices', function () {
+    Storage::fake('invoices');
+    $design = ['template' => 'ledger', 'primary_color' => '#174865', 'secondary_color' => '#762328'];
+    $first = invoicePayload('INV-FIRST') + $design;
+    $this->post(route('invoices.store'), $first)->assertRedirect(route('invoices.index'));
+    $invoice = Invoice::sole();
+
+    $this->actingAs(createAdmin())->get(route('invoices.create'))
+        ->assertInertia(fn (Assert $page) => $page->where('defaultDesign', Invoice::DEFAULT_DESIGN));
+    $this->actingAs($this->admin->fresh())->get(route('invoices.create'))
+        ->assertInertia(fn (Assert $page) => $page->where('defaultDesign', $design));
+    $sample = $this->postJson(route('invoices.preview'), ['sample' => true])->assertOk()->json('html');
+    expect($sample)->toContain('<body class="ledger">', '#174865', '#762328');
+
+    $task = $this->task->replicate();
+    $task->number = 2;
+    $task->save();
+    $second = ['tasks' => [$task->id], 'type' => 'fixed_amount', 'fixed_amount' => 1200] + invoicePayload('INV-NEXT');
+    $this->post(route('invoices.store'), $second)->assertRedirect(route('invoices.index'));
+    $next = Invoice::whereNumber('INV-NEXT')->sole();
+    expect($next->design())->toBe($design);
+
+    $this->put(route('invoices.update', $next), ['primary_color' => '#332211'] + $second)
+        ->assertRedirect(route('invoices.index'));
+    $this->put(route('invoices.update', $invoice), ['note' => 'Revised'] + $first)
+        ->assertRedirect(route('invoices.index'));
+    expect($invoice->refresh()->design())->toBe($design)
+        ->and($this->admin->fresh()->defaultInvoiceDesign())->toMatchArray(['primary_color' => '#332211'] + $design);
+});
+
 it('renders the saved design and keeps the original PDF until edits are submitted', function () {
     Storage::fake('invoices');
     View::composer('invoices::templates.default', function ($view) use (&$pdf) {
@@ -489,11 +519,13 @@ it('renders the saved design and keeps the original PDF until edits are submitte
     $preview = $this->postJson(route('invoices.preview', $invoice), $payload)->assertOk()->json('html');
     expect($preview)->toContain('<body class="studio">', '#000000')
         ->and($invoice->refresh()->template)->toBe('modern')
+        ->and($this->admin->fresh()->defaultInvoiceDesign())->toMatchArray($design)
         ->and(Storage::disk('invoices')->get($invoice->filename))->toBe($original);
 
     $this->put(route('invoices.update', $invoice), $payload)->assertRedirect(route('invoices.index'));
     expect($invoice->refresh()->template)->toBe('studio')
         ->and($invoice->secondary_color)->toBe('#000000')
+        ->and($this->admin->fresh()->defaultInvoiceDesign())->toMatchArray($invoice->design())
         ->and($pdf->getCustomData()['template'])->toBe('studio')
         ->and(Storage::disk('invoices')->get($invoice->filename))->not->toBe($original);
 });

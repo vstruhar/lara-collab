@@ -78,6 +78,11 @@ class Invoice extends Model
         return $this->hasMany(Task::class)->withArchived();
     }
 
+    public function design(): array
+    {
+        return $this->only(array_keys(self::DEFAULT_DESIGN));
+    }
+
     public function isFixedAmount(): bool
     {
         return $this->type === InvoiceEnum::TYPE_FIXED_AMOUNT->value;
