@@ -6,6 +6,7 @@ use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -71,16 +72,27 @@ class Handler extends ExceptionHandler
             ], $response->status());
         }
 
-        if (! app()->environment(['local', 'testing']) && in_array($response->status(), [500, 503, 404])) {
-            return Inertia::render('Error', ['status' => $response->status()])
-                ->toResponse($request)
-                ->setStatusCode($response->status());
-        } elseif ($response->status() === 419) {
+        $status = $response->getStatusCode();
+        if ($status < 400 || $request->expectsJson() || ($status === 500 && config('app.debug'))) {
+            return $response;
+        }
+
+        if (! $request->isMethod('GET') && $status === 419) {
             return back()->error('The page has expired', 'Please refresh your page and try again.');
-        } elseif ($response->status() === 403) {
+        }
+
+        if (! $request->isMethod('GET') && $status === 403) {
             return back()->error('Unauthorized', 'You do not have the necessary permissions to perform this action.');
         }
 
-        return $response;
+        // The database may be unavailable, so skip the shared role and inbox queries.
+        Inertia::flushShared();
+
+        return Inertia::render('Error', [
+            'status' => $status,
+            'canRetry' => $request->isMethod('GET') && ($status >= 500 || in_array($status, [419, 429])),
+        ])->toResponse($request)
+            ->withHeaders($e instanceof HttpExceptionInterface ? $e->getHeaders() : [])
+            ->setStatusCode($status);
     }
 }
