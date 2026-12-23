@@ -25,11 +25,11 @@ class UpdateTask
         }
 
         if (! in_array($updateField, ['subscribed_users', 'labels'])) {
-            $task->update($data);
-
-            if ($updateField === 'group_id') {
-                $task->update(['order_column' => 0]);
+            if (isset($data['group_id']) && (int) $data['group_id'] !== $task->group_id) {
+                $task->ordered_at = now();
+                $task->order_column = 0;
             }
+            $task->update($data);
         }
 
         if ($updateField === 'subscribed_users') {

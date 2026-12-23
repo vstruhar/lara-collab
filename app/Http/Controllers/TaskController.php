@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -41,7 +42,7 @@ class TaskController extends Controller
 
         $groupedTasks = [];
         $remainingTasks = [];
-        $taskGroups = $request->has('archived') ? $project->taskGroups()->get() : $groups;
+        $taskGroups = $request->has('archived') ? $project->taskGroups()->withArchived()->get() : $groups;
 
         foreach ($taskGroups as $group) {
             $query = $this->groupTasks($request, $project, $group);
@@ -147,47 +148,63 @@ class TaskController extends Controller
     {
         $this->authorize('reorder', [Task::class, $project]);
 
-        $taskIds = $this->taskIdsInProject($project, $request->input('ids', []));
+        $groupId = $request->integer('group_id');
+        $ids = $this->orderIds($request);
+        $taskIds = DB::transaction(fn () => $this->saveGroupOrder($project, $groupId, $ids));
+        $taskId = $request->integer('task_id');
+        TaskOrderChanged::dispatch($project->id, $groupId, $taskIds, in_array($taskId, $taskIds, true) ? $taskId : 0);
 
-        if ($taskIds !== []) {
-            Task::saveTaskOrder($taskIds);
-        }
-
-        TaskOrderChanged::dispatch(
-            $project->id,
-            $request->integer('group_id'),
-            $taskIds,
-            $this->movedTaskId($project, $request->input('task_id'), $taskIds),
-        );
-
-        return response()->json();
+        return response()->json(['stale' => count($ids) !== count($taskIds)]);
     }
 
     public function move(Request $request, Project $project): JsonResponse
     {
         $this->authorize('reorder', [Task::class, $project]);
 
-        $taskIds = $this->taskIdsInProject($project, $request->input('ids', []));
-        $toGroupId = $request->integer('to_group_id');
-        $fromGroupId = $request->integer('from_group_id');
-        $groupIds = array_unique([$fromGroupId, $toGroupId]);
+        $from = $request->integer('from_group_id');
+        $to = $request->integer('to_group_id');
+        $ids = $this->orderIds($request);
+        $taskId = $request->integer('task_id', count($ids) === 1 ? $ids[0] : 0);
 
-        abort_unless($project->taskGroups()->whereKey($groupIds)->count() === count($groupIds), 404);
+        $taskIds = DB::transaction(function () use ($project, $from, $to, $ids, $taskId) {
+            $groups = $project->taskGroups()->whereKey([$from, $to])->lockForUpdate()->get();
+            abort_unless($groups->count() === 2, 404);
+            abort_unless(in_array($taskId, $ids, true), 422);
 
-        if ($taskIds !== []) {
-            Task::saveTaskOrder($taskIds);
-            $this->moveTasksToGroup($project, $taskIds, $toGroupId);
+            // Only the dragged card changes columns. The other IDs describe a possibly stale order.
+            $task = $project->tasks()->visibleTo(auth()->user())->lockForUpdate()->findOrFail($taskId);
+            abort_unless($task->group_id === $from, 409, 'The task has already moved.');
+            $task->update(['group_id' => $to]);
+
+            return $this->saveGroupOrder($project, $to, $ids);
+        });
+
+        TaskGroupChanged::dispatch($project->id, $from, $to, $taskIds, $taskId);
+
+        return response()->json(['stale' => count($ids) !== count($taskIds)]);
+    }
+
+    private function orderIds(Request $request): array
+    {
+        $data = $request->validate([
+            'ids' => ['present', 'array', 'list'],
+            'ids.*' => ['integer', 'distinct'],
+            'task_id' => ['sometimes', 'integer'],
+        ]);
+
+        return array_map('intval', $data['ids']);
+    }
+
+    private function saveGroupOrder(Project $project, int $groupId, array $ids): array
+    {
+        $current = $project->tasks()->visibleTo(auth()->user())->where('group_id', $groupId)
+            ->whereKey($ids)->lockForUpdate()->pluck('id')->all();
+        $order = array_values(array_intersect($ids, $current));
+        if ($order !== []) {
+            Task::saveTaskOrder($order);
         }
 
-        TaskGroupChanged::dispatch(
-            $project->id,
-            $fromGroupId,
-            $toGroupId,
-            $taskIds,
-            $this->movedTaskId($project, $request->input('task_id'), $taskIds),
-        );
-
-        return response()->json();
+        return $order;
     }
 
     public function complete(Request $request, Project $project, Task $task): JsonResponse
@@ -214,85 +231,15 @@ class TaskController extends Controller
 
     public function restore(Project $project, Task $task)
     {
-
         $this->authorize('restore', [$task, $project]);
+
+        if (! $task->taskGroup()->exists()) {
+            return redirect()->back()->warning('Task still archived', 'Restore its task group first.');
+        }
 
         $task->unArchive();
         TaskRestored::dispatch($task);
 
         return redirect()->back()->success('Task restored', 'The restoring of the Task was completed successfully.');
-    }
-
-    /**
-     * @param  array<int, int>  $taskIds
-     */
-    private function moveTasksToGroup(Project $project, array $taskIds, int $toGroupId): void
-    {
-        $tasks = Task::query()
-            ->whereBelongsTo($project)
-            ->whereIn('id', $taskIds)
-            ->get();
-
-        $movedTasks = $tasks->filter(
-            fn (Task $task): bool => (int) $task->group_id !== $toGroupId,
-        );
-        $unchangedIds = $tasks
-            ->reject(fn (Task $task): bool => (int) $task->group_id !== $toGroupId)
-            ->modelKeys();
-
-        foreach ($movedTasks as $movedTask) {
-            $movedTask->update(['group_id' => $toGroupId]);
-        }
-
-        if ($unchangedIds === []) {
-            return;
-        }
-
-        Task::query()
-            ->whereBelongsTo($project)
-            ->whereIn('id', $unchangedIds)
-            ->update(['group_id' => $toGroupId]);
-    }
-
-    /**
-     * @param  array<int, mixed>  $ids
-     * @return array<int, int>
-     */
-    private function taskIdsInProject(Project $project, array $ids): array
-    {
-        $requestedIds = collect($ids)->map(fn ($id) => (int) $id)->filter()->values();
-
-        if ($requestedIds->isEmpty()) {
-            return [];
-        }
-
-        $projectTaskIds = Task::query()
-            ->whereBelongsTo($project)
-            ->whereIn('id', $requestedIds)
-            ->pluck('id');
-
-        return $requestedIds
-            ->filter(fn (int $id) => $projectTaskIds->contains($id))
-            ->values()
-            ->all();
-    }
-
-    /**
-     * @param  array<int, int>  $taskIds
-     */
-    private function movedTaskId(Project $project, mixed $taskId, array $taskIds): int
-    {
-        $movedTaskId = (int) $taskId;
-
-        if (in_array($movedTaskId, $taskIds, true)) {
-            return $movedTaskId;
-        }
-
-        $taskBelongsToProject = Task::query()
-            ->whereBelongsTo($project)
-            ->whereKey($movedTaskId)
-            ->exists();
-
-        return $taskBelongsToProject ? $movedTaskId : 0;
     }
 }

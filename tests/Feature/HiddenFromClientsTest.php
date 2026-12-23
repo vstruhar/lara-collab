@@ -397,10 +397,11 @@ it('does not reorder or move tasks from another project', function () {
         return $event->fromGroupId === $groupId
             && $event->toGroupId === $destinationGroup->id
             && $event->taskId === $this->publicTask->id
-            && $event->taskIds === [$this->publicTask->id, $this->hiddenTask->id];
+            && $event->taskIds === [$this->publicTask->id];
     });
 
-    expect($this->publicTask->fresh()->group_id)->toBe($destinationGroup->id);
+    expect($this->publicTask->fresh()->group_id)->toBe($destinationGroup->id)
+        ->and($this->hiddenTask->fresh()->group_id)->toBe($groupId);
 });
 
 it('broadcasts comments and deletes for hidden tasks on the staff channel only', function () {

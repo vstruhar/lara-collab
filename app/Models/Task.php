@@ -33,6 +33,7 @@ class Task extends Model implements AuditableContract, Sortable
 
     protected $auditExclude = [
         'order_column',
+        'ordered_at',
         'assigned_at',
         'number',
     ];
@@ -182,9 +183,10 @@ class Task extends Model implements AuditableContract, Sortable
 
     public function scopeAvailableForInvoice(Builder $query, ?int $invoiceId = null): void
     {
-        $query->whereNotNull('completed_at')
+        $query->withArchived()
+            ->whereNotNull('completed_at')
             ->where('billable', true)
-            ->where(fn ($tasks) => $tasks->whereNull('invoice_id')
+            ->where(fn ($tasks) => $tasks->whereNull('archived_at')->whereNull('invoice_id')
                 ->when($invoiceId, fn ($tasks) => $tasks->orWhere('invoice_id', $invoiceId)));
     }
 

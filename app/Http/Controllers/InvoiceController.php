@@ -110,7 +110,7 @@ class InvoiceController extends Controller
     private function authorizeExistingProjects(Invoice $invoice): void
     {
         // Updating an invoice also detaches its previous tasks.
-        $existingProjectIds = $invoice->tasks()->withArchived()->withoutGlobalScope('ordered')->distinct()->pluck('project_id');
+        $existingProjectIds = $invoice->tasks()->withoutGlobalScope('ordered')->distinct()->pluck('project_id');
         foreach (Project::withArchived()->whereKey($existingProjectIds->all())->get() as $project) {
             $this->authorize('view', $project);
         }

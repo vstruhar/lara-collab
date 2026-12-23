@@ -36,7 +36,7 @@ class StoreTaskRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string:255'],
+            'name' => ['required', 'string', 'max:255'],
             'group_id' => ['required', 'integer', Rule::exists('task_groups', 'id')
                 ->where('project_id', $this->route('project')->id)
                 ->whereNull('archived_at')],

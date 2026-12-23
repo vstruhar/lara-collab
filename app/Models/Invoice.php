@@ -62,7 +62,7 @@ class Invoice extends Model
 
     public function tasks(): HasMany
     {
-        return $this->hasMany(Task::class);
+        return $this->hasMany(Task::class)->withArchived();
     }
 
     public function isFixedAmount(): bool

@@ -63,17 +63,19 @@ it('shows the logged time sum report', function () {
 });
 
 it('shows the daily logged time report', function () {
+    $this->admin->update(['name' => "Pat O'Reilly"]);
     $this->get(route('reports.logged-time.daily'))
         ->assertOk()
-        ->assertSee($this->admin->name)
-        ->assertInertia(fn (Assert $page) => $page->component('Reports/DailyLoggedTime'));
+        ->assertInertia(fn (Assert $page) => $page->component('Reports/DailyLoggedTime')
+            ->where('users.0.user_name', $this->admin->name));
 });
 
 it('shows the fixed price sum report', function () {
+    $this->admin->update(['name' => "Pat O'Reilly"]);
     $this->get(route('reports.fixed-price.sum'))
         ->assertOk()
-        ->assertSee($this->admin->name)
-        ->assertInertia(fn (Assert $page) => $page->component('Reports/FixedPriceSum'));
+        ->assertInertia(fn (Assert $page) => $page->component('Reports/FixedPriceSum')
+            ->where('users.0.user_name', $this->admin->name));
 });
 
 it('keeps logged minutes and rates with the person who logged them', function () {

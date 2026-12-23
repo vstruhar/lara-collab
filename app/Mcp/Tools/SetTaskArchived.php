@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\Task;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
@@ -36,6 +37,9 @@ class SetTaskArchived extends WriteTool
             $task->archive();
             TaskDeleted::dispatch($task);
         } elseif (! $archive && $task->isArchived()) {
+            if (! $task->taskGroup()->exists()) {
+                throw ValidationException::withMessages(['archived' => 'Restore the task group first.']);
+            }
             $task->unArchive();
             TaskRestored::dispatch($task);
         }

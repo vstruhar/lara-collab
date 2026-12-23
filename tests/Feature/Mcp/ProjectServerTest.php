@@ -631,3 +631,12 @@ it('scopes searches to accessible projects and refuses client visibility changes
     ], true, $secret);
     expect($this->task->fresh()->hidden_from_clients)->toBeFalse();
 });
+
+it('keeps a task archived until its column is restored', function () {
+    $result = mcpChange('set_task_archived', ['archived' => true]);
+    $this->group->archive();
+    mcpCall('set_task_archived', $this->ids + [
+        'archived' => false, 'version' => $result['task']['version'], 'request_id' => (string) Str::uuid(),
+    ], true);
+    expect($this->task->fresh()->isArchived())->toBeTrue();
+});

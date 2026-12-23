@@ -176,6 +176,7 @@ test('invoice bulk selection applies to visible tasks and preserves hidden selec
     project_id: 1,
     name: 'Task ' + (index + 1),
     labels: [],
+    archived_at: index === 1 ? '2026-02-01' : null,
     completed_at: '2026-01-01',
     pricing_type: 'hourly',
     total_minutes: 90,
@@ -189,6 +190,8 @@ test('invoice bulk selection applies to visible tasks and preserves hidden selec
     format: cents => '$' + cents / 100,
     onChange,
   });
+  assert.match(document.body.textContent, /Task 2 \(archived\)/);
+  assert.equal(document.querySelectorAll('a[href="/task"]').length, 8);
   const search = document.querySelector('[aria-label="Search tasks"]');
   enter(search, '#7');
   assert.equal(document.querySelectorAll('[aria-label^="Include "]').length, 1);

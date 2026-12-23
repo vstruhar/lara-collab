@@ -57,13 +57,17 @@ function TaskGroup({ project, tasks, selected, onChange, format, rate, fixed }) 
               onChange={event => toggle([task], event.currentTarget.checked)}
             />
             <div>
-              <a
-                href={route('projects.tasks.open', [task.project_id, task.id])}
-                target='_blank'
-                rel='noreferrer'
-              >
-                <span>#{task.number}</span> {task.name}
-              </a>
+              {task.archived_at ? (
+                <span>#{task.number} {task.name} (archived)</span>
+              ) : (
+                <a
+                  href={route('projects.tasks.open', [task.project_id, task.id])}
+                  target='_blank'
+                  rel='noreferrer'
+                >
+                  <span>#{task.number}</span> {task.name}
+                </a>
+              )}
               <Group
                 gap={12}
                 mt={3}

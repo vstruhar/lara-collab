@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { beforeEach, test } from 'node:test';
 import axios from 'axios';
-import { act, h, mount } from './dom.js';
+import { act, h, mount, router } from './dom.js';
 import { load } from './vite.js';
 
 const { default: useWebSockets } = await load('hooks/useWebSockets.js');
@@ -137,7 +137,7 @@ test('user notifications subscribe and disconnect on the signed-in user’s own 
 test('dragging persists task IDs in destination order and ignores stale source positions', t => {
   const tasks = store.getState();
   tasks.setTasks({ 2: [task, { ...task, id: 8 }], 3: [{ ...task, id: 9, group_id: 3 }] });
-  const post = t.mock.method(axios, 'post', async () => {});
+  const post = t.mock.method(axios, 'post', async () => ({ data: { stale: false } }));
   const position = (group, index) => ({ droppableId: 'group-' + group + '-tasks', index });
   tasks.reorderTask(position(2, 0), position(2, 1));
   tasks.moveTask(position(2, 1), position(3, 0));
@@ -159,6 +159,19 @@ test('dragging persists task IDs in destination order and ignores stale source p
   );
   assert.equal(tasks.findTask(7).group_id, 3);
   assert.equal(task.group_id, 2);
+});
+
+test('a stale drag refreshes the board after the server discards outdated positions', async t => {
+  const tasks = store.getState();
+  tasks.setTasks({ 2: [task], 3: [{ ...task, id: 9, group_id: 3 }] });
+  const reload = t.mock.method(router, 'reload', () => {});
+  t.mock.method(axios, 'post', async () => ({ data: { stale: true } }));
+  await tasks.moveTask(
+    { droppableId: 'group-2-tasks', index: 0 },
+    { droppableId: 'group-3-tasks', index: 0 }
+  );
+  assert.equal(reload.mock.callCount(), 1);
+  assert.ok(reload.mock.calls[0].arguments[0].only.includes('groupedTasks'));
 });
 
 test('group changes ignore duplicate or missing records and persist the visible order', t => {

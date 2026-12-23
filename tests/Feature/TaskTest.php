@@ -278,7 +278,7 @@ it('reorders and moves a task', function () {
     Event::assertDispatched(TaskGroupChanged::class);
 });
 
-it('keeps an older task dropped first above newer tasks after reload', function () {
+it('keeps an older task moved to the top above newer tasks after reload', function (string $source) {
     Event::fake([TaskGroupChanged::class]);
     $destination = $this->project->taskGroups()->create(['name' => 'Review']);
     $this->travel(1)->hour();
@@ -287,18 +287,24 @@ it('keeps an older task dropped first above newer tasks after reload', function 
     $newer->number = 2;
     $newer->save();
 
-    $this->postJson(route('projects.tasks.move', $this->project), [
-        'ids' => [$this->task->id, $newer->id],
-        'from_group_id' => $this->group->id,
-        'to_group_id' => $destination->id,
-        'task_id' => $this->task->id,
-    ])->assertOk();
+    if ($source === 'drawer') {
+        $this->putJson(route('projects.tasks.update', [$this->project, $this->task]), [
+            'group_id' => (string) $destination->id,
+        ])->assertOk();
+    } else {
+        $this->postJson(route('projects.tasks.move', $this->project), [
+            'ids' => [$this->task->id, $newer->id],
+            'from_group_id' => $this->group->id,
+            'to_group_id' => $destination->id,
+            'task_id' => $this->task->id,
+        ])->assertOk();
+    }
 
     $this->get(route('projects.tasks', $this->project))
         ->assertInertia(fn (Assert $page) => $page
             ->where("groupedTasks.{$destination->id}.0.id", $this->task->id)
             ->where("groupedTasks.{$destination->id}.1.id", $newer->id));
-});
+})->with(['drawer', 'drag']);
 
 it('archives and restores a task', function () {
     Event::fake([TaskDeleted::class, TaskRestored::class]);
@@ -431,4 +437,66 @@ it('keeps existing positions when the board sends an empty reorder', function ()
     ])->assertOk();
     expect($this->task->refresh()->order_column)->toBe($before)
         ->and($this->task->ordered_at)->toBeNull();
+});
+
+it('rejects oversized task names and records a rename between two full-length names', function () {
+    $name = str_repeat('a', 255);
+    $payload = [
+        'group_id' => $this->group->id, 'name' => $name.'x', 'pricing_type' => 'hourly',
+        'hidden_from_clients' => false, 'billable' => true,
+    ];
+    $this->postJson(route('projects.tasks.store', $this->project), $payload)->assertJsonValidationErrors('name');
+    $payload['name'] = $name;
+    $this->post(route('projects.tasks.store', $this->project), $payload)->assertRedirect(route('projects.tasks', $this->project));
+    $task = Task::whereName($name)->sole();
+    $url = route('projects.tasks.update', [$this->project, $task]);
+    $this->putJson($url, ['name' => $name.'x'])->assertJsonValidationErrors('name');
+    $newName = str_repeat('b', 255);
+    $this->putJson($url, ['name' => $newName])->assertOk();
+    expect($task->fresh()->name)->toBe($newName)
+        ->and($task->activities()->where('title', 'Task name was changed')->sole()->subtitle)
+        ->toContain($name, $newName);
+});
+
+it('keeps archived tasks visible but waits for their group to be restored', function () {
+    $this->task->archive();
+    $this->delete(route('projects.task-groups.destroy', [$this->project, $this->group]))->assertRedirect();
+    $url = route('projects.tasks', [$this->project, 'archived' => 1]);
+    $this->get($url)->assertInertia(fn (Assert $page) => $page
+        ->where("groupedTasks.{$this->group->id}.0.id", $this->task->id));
+    $restore = route('projects.tasks.restore', [$this->project, $this->task]);
+    $this->from($url)->post($restore)->assertRedirect($url)->assertSessionHas('flash.type', 'warning');
+    expect($this->task->fresh()->isArchived())->toBeTrue();
+
+    $this->post(route('projects.task-groups.restore', [$this->project, $this->group]))->assertRedirect();
+    $this->post($restore)->assertRedirect();
+    expect($this->task->fresh()->isArchived())->toBeFalse();
+});
+
+it('ignores cards that left the destination before a drag was saved', function () {
+    Event::fake([TaskGroupChanged::class]);
+    $destination = $this->project->taskGroups()->create(['name' => 'Review']);
+    $other = $this->project->taskGroups()->create(['name' => 'Done']);
+    $second = $this->task->replicate();
+    $second->fill(['number' => 2, 'group_id' => $destination->id])->save();
+    $url = route('projects.tasks.move', $this->project);
+    $this->postJson($url, [
+        'from_group_id' => $destination->id, 'to_group_id' => $other->id,
+        'task_id' => $second->id, 'ids' => [$second->id],
+    ])->assertOk();
+    $before = $second->fresh();
+    $this->travel(1)->minute();
+    $this->postJson($url, [
+        'from_group_id' => $this->group->id, 'to_group_id' => $destination->id,
+        'task_id' => $this->task->id, 'ids' => [$this->task->id, $second->id],
+    ])->assertOk()->assertJsonPath('stale', true);
+    $this->postJson($url, [
+        'from_group_id' => $destination->id, 'to_group_id' => $this->group->id,
+        'task_id' => $second->id, 'ids' => [$second->id],
+    ])->assertConflict();
+
+    expect($this->task->fresh()->group_id)->toBe($destination->id)
+        ->and($second->fresh()->only('group_id', 'order_column', 'ordered_at'))
+        ->toBe($before->only('group_id', 'order_column', 'ordered_at'));
+    Event::assertDispatched(TaskGroupChanged::class, fn ($event) => $event->taskIds === [$this->task->id]);
 });

@@ -172,6 +172,7 @@ export default function TaskDrawer({
             <TextInput
               label='Name'
               aria-label='Task name'
+              maxLength={255}
               placeholder='Task name'
               required={!task}
               data-autofocus={task ? undefined : true}

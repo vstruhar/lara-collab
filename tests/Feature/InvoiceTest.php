@@ -403,3 +403,36 @@ it('validates status and enforces separate invoice permissions before serving fi
     $this->getJson(route('invoices.download', $invoice))->assertForbidden();
     expect($invoice->fresh()->status)->toBe('sent');
 });
+
+it('keeps archived work on its own invoice when only the note changes', function () {
+    Storage::fake('invoices');
+    $other = $this->task->replicate();
+    $other->fill(['name' => 'Second', 'number' => 2])->save();
+    $other->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 60]);
+    $payload = invoicePayload('INV-ARCHIVE');
+    $payload['hourly_rate'] = 10000;
+    $payload['tasks'][] = $other->id;
+    $this->post(route('invoices.store'), $payload)->assertRedirect(route('invoices.index'));
+    $invoice = Invoice::sole();
+    expect($invoice->amount)->toBe(20000);
+
+    $other->archive();
+    $unbilled = $this->task->replicate();
+    $unbilled->fill(['number' => 3, 'invoice_id' => null])->save();
+    $unbilled->archive();
+
+    $edit = $this->get(route('invoices.edit', $invoice))->assertOk();
+    $ids = array_column($edit->inertiaProps('invoice.tasks'), 'id');
+    expect($ids)->toEqualCanonicalizing($payload['tasks'])
+        ->and(array_column($edit->inertiaProps('projectTasks.0.tasks'), 'id'))->toEqualCanonicalizing($ids);
+
+    $payload['tasks'] = $ids;
+    $payload['note'] = 'Updated payment instructions';
+    $this->put(route('invoices.update', $invoice), $payload)->assertRedirect(route('invoices.index'));
+    expect($invoice->refresh()->amount)->toBe(20000)
+        ->and($other->fresh()->invoice_id)->toBe($invoice->id)
+        ->and($other->fresh()->isArchived())->toBeTrue();
+
+    $payload['tasks'][] = $unbilled->id;
+    $this->putJson(route('invoices.update', $invoice), $payload)->assertJsonValidationErrors('tasks');
+});

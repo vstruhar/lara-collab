@@ -69,7 +69,7 @@ class SaveInvoice
             $invoice->save();
 
             if (! $invoice->wasRecentlyCreated) {
-                $invoice->tasks()->withArchived()->whereKeyNot($tasks->modelKeys())->update(['invoice_id' => null]);
+                $invoice->tasks()->whereKeyNot($tasks->modelKeys())->update(['invoice_id' => null]);
             }
             Task::whereKey($tasks->modelKeys())->update(['invoice_id' => $invoice->id]);
 

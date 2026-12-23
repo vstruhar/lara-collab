@@ -4,9 +4,22 @@ import createTaskHistorySlice from '@/hooks/store/tasks/TaskHistorySlice';
 import createTaskTimeLogsSlice from '@/hooks/store/tasks/TaskTimeLogsSlice';
 import createTaskWebSocketUpdatesSlice from '@/hooks/store/tasks/TaskWebSocketUpdatesSlice';
 import { move, reorder } from '@/utils/reorder';
+import { router } from '@inertiajs/react';
 import axios from 'axios';
 import { produce } from "immer";
 import { create } from 'zustand';
+
+async function saveTaskOrder(action, data) {
+  try {
+    const response = await axios.post(route('projects.tasks.' + action, [route().params.project]), data, {
+      progress: false,
+    });
+    if (!response.data.stale) return;
+  } catch (error) {
+    alert(error.response?.status === 409 ? 'This task has already moved.' : 'Failed to save task order.');
+  }
+  router.reload({ only: ['taskGroups', 'groupedTasks', 'remainingTasks', 'openedTask'] });
+}
 
 const useTasksStore = create((set, get) => ({
   ...createTaskAttachmentsSlice(set, get),
@@ -91,11 +104,8 @@ const useTasksStore = create((set, get) => ({
       task_id: movedTask.id,
     };
 
-    axios
-      .post(route("projects.tasks.reorder", [route().params.project]), data, { progress: false })
-      .catch(() => alert("Failed to save task reorder action"));
-
-    return set(produce(state => { state.tasks[sourceGroupId] = result }));
+    set(produce(state => { state.tasks[sourceGroupId] = result }));
+    return saveTaskOrder('reorder', data);
   },
   moveTask: (source, destination) => {
     const sourceGroupId = +source.droppableId.split("-")[1];
@@ -115,14 +125,11 @@ const useTasksStore = create((set, get) => ({
       task_id: movedTask.id,
     };
 
-    axios
-      .post(route("projects.tasks.move", [route().params.project]), data, { progress: false })
-      .catch(() => alert("Failed to save task move action"));
-
-    return set(produce(state => {
+    set(produce(state => {
       state.tasks[sourceGroupId] = result[sourceGroupId];
       state.tasks[destinationGroupId] = result[destinationGroupId];
     }));
+    return saveTaskOrder('move', data);
   },
 }));
 
