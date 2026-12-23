@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Note;
+use App\Services\NoteEncryption;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -235,4 +236,51 @@ it('shares the note passcode limit across lock removal, unlocking and editing', 
 
     $this->travel(61)->seconds();
     $this->post($remove, ['passcode' => '1234'])->assertSessionHas('flash.title', 'Lock removed');
+});
+
+it('redacts locked notes and preserves their original data after rejected edits or a second lock', function () {
+    $note = $this->project->notes()->create(['title' => 'Private', 'content' => 'Original']);
+    $params = [$this->project, $note];
+    $lock = route('projects.notes.lock', $params);
+    $this->post($lock, ['passcode' => '1234', 'content' => 'Confidential'])->assertSessionHasNoErrors();
+    $original = $note->refresh()->only('title', 'content', 'passcode_salt', 'is_locked');
+
+    $this->get(route('projects.notes', $this->project))->assertInertia(fn (Assert $page) => $page
+        ->where('notes.0.is_locked', true)
+        ->where('notes.0.content', null)
+        ->missing('notes.0.passcode_salt'));
+
+    $changes = ['title' => 'Replacement', 'content' => 'Changed'];
+    $this->putJson(route('projects.notes.update', $params), $changes)->assertJsonValidationErrors('passcode');
+    $changes['passcode'] = '9999';
+    $this->post($lock, $changes)->assertSessionHas('flash.title', 'Note is already locked');
+    $this->put(route('projects.notes.update', $params), $changes)->assertSessionHas('flash.title', 'Incorrect passcode');
+    $this->post(route('projects.notes.remove-lock', $params), $changes)->assertSessionHas('flash.title', 'Incorrect passcode');
+
+    expect($note->refresh()->only(array_keys($original)))->toBe($original);
+});
+
+it('binds note reads and writes to the project in the URL', function () {
+    $note = $this->project->notes()->create(['title' => 'Local']);
+    $params = [createProjectWithTask()['project'], $note];
+    $this->putJson(route('projects.notes.update', $params), ['title' => 'Changed'])->assertNotFound();
+    $this->postJson(route('projects.notes.unlock', $params), ['passcode' => '1234'])->assertNotFound();
+    $this->deleteJson(route('projects.notes.destroy', $params))->assertNotFound();
+    expect($note->fresh()->title)->toBe('Local');
+});
+
+it('fails closed on blank or unreadable encrypted note data', function () {
+    expect(NoteEncryption::isValidPasscode('1234', '', 'unknown'))->toBeFalse()
+        ->and(NoteEncryption::isValidPasscode('1234', 'salt', null))->toBeFalse()
+        ->and(NoteEncryption::isValidPasscode('1234', 'salt', 'malformed'))->toBeFalse();
+});
+
+it('rejects stale unlock and remove-lock requests when the note is already unlocked', function () {
+    $note = $this->project->notes()->create(['title' => 'Draft', 'content' => 'Plain text']);
+    $params = [$this->project, $note];
+    $this->postJson(route('projects.notes.unlock', $params), ['passcode' => '1234'])
+        ->assertUnprocessable()->assertJsonMissingPath('content');
+    $this->post(route('projects.notes.remove-lock', $params), ['passcode' => '1234'])
+        ->assertSessionHas('flash.type', 'error');
+    expect($note->fresh()->content)->toBe('Plain text');
 });

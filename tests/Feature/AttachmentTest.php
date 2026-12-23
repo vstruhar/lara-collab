@@ -9,6 +9,7 @@ use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\User;
 use App\Services\TaskAttachmentService;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
@@ -295,3 +296,112 @@ function attachmentTaskPayload(array $overrides = []): array
         'attachments' => [],
     ], $overrides);
 }
+
+it('stores the initial task attachments once without sending a separate upload event', function () {
+    Event::fake([AttachmentsUploaded::class]);
+    $this->post(route('projects.tasks.store', $this->project), attachmentTaskPayload([
+        'name' => 'With documents',
+        'attachments' => [
+            UploadedFile::fake()->createWithContent('notes.txt', 'Project brief'),
+            UploadedFile::fake()->createWithContent('guide.pdf', '%PDF-1.4 guide'),
+        ],
+    ]))->assertSessionHasNoErrors();
+
+    $task = Task::where('name', 'With documents')->sole();
+    expect($task->attachments->pluck('name')->all())->toEqualCanonicalizing(['notes.txt', 'guide.pdf']);
+    Storage::disk('attachments')->assertExists($task->attachments->pluck('path')->all());
+    Event::assertNotDispatched(AttachmentsUploaded::class);
+});
+
+it('rejects an entire batch if a file exceeds the upload limit', function () {
+    $this->postJson(route('projects.tasks.attachments.upload', [$this->project, $this->task]), [
+        'attachments' => [
+            UploadedFile::fake()->create('small.pdf', 1),
+            UploadedFile::fake()->create('large.pdf', TaskAttachmentService::MAX_KILOBYTES + 1),
+        ],
+    ])->assertJsonValidationErrors('attachments.1');
+
+    expect($this->task->attachments()->count())->toBe(0)
+        ->and(Storage::disk('attachments')->allFiles())->toBe([]);
+});
+
+it('prefers private files and only falls back to legacy public files under tasks', function () {
+    $path = "tasks/{$this->task->id}/brief.txt";
+    $file = $this->task->attachments()->create([
+        'path' => '/storage/'.$path, 'name' => 'brief.txt', 'user_id' => $this->admin->id,
+        'type' => 'text/plain', 'size' => 6, 'thumb' => "tasks/{$this->task->id}/thumbs/lost.png",
+    ]);
+    $url = route('task-attachments.download', $file);
+    $this->get($url)->assertNotFound();
+    $this->get(route('task-attachments.thumb', $file))->assertNotFound();
+
+    Storage::disk('public')->put($path, 'legacy');
+    expect($this->get($url)->streamedContent())->toBe('legacy');
+    Storage::disk('attachments')->put($path, 'private');
+    expect($this->get($url)->streamedContent())->toBe('private');
+
+    Storage::disk('public')->put('company/logo.png', 'logo');
+    $file->update(['path' => '/storage/company/logo.png', 'thumb' => 'company/logo.png']);
+    $this->get($url)->assertNotFound();
+    $this->get(route('task-attachments.thumb', $file))->assertNotFound();
+    $this->deleteJson(route('projects.tasks.attachments.destroy', [$this->project, $this->task, $file]))->assertOk();
+    Storage::disk('public')->assertExists('company/logo.png');
+});
+
+it('keeps Office document extensions when detected as zip archives', function () {
+    $service = new TaskAttachmentService;
+    foreach (['docx', 'xlsx', 'pptx'] as $extension) {
+        $file = UploadedFile::fake()->create('report.'.$extension, 1, 'application/zip');
+        expect($service->storedExtension($file))->toBe($extension);
+    }
+});
+
+it('reports a failed disk write without adding a file or broadcasting success', function () {
+    Event::fake([AttachmentsUploaded::class]);
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('putFileAs')->once()->andReturn(false);
+    Storage::set('attachments', $disk);
+
+    $this->postJson(route('projects.tasks.attachments.upload', [$this->project, $this->task]), [
+        'attachments' => [UploadedFile::fake()->createWithContent('guide.pdf', '%PDF-1.4 example')],
+    ])->assertJsonValidationErrors('attachments');
+    expect($this->task->attachments()->count())->toBe(0);
+    Event::assertNotDispatched(AttachmentsUploaded::class);
+});
+
+it('keeps the public copy and legacy reference when migration cannot save the private file', function () {
+    $path = "tasks/{$this->task->id}/manual.pdf";
+    $file = $this->task->attachments()->create([
+        'path' => '/storage/'.$path, 'name' => 'manual.pdf', 'type' => 'application/pdf',
+        'size' => 5, 'user_id' => $this->admin->id,
+    ]);
+    Storage::disk('public')->put($path, 'guide');
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('exists')->with($path)->andReturnFalse();
+    $disk->shouldReceive('put')->andReturnFalse();
+    Storage::set('attachments', $disk);
+    app(TaskAttachmentService::class)->moveLegacyPublicFiles();
+
+    expect(Storage::disk('public')->get($path))->toBe('guide')
+        ->and($file->fresh()->path)->toBe('/storage/'.$path);
+});
+
+it('keeps an uploaded original if a corrupt image cannot be thumbnailed', function () {
+    $image = UploadedFile::fake()->createWithContent('broken.png', 'not an image')->mimeType('image/png');
+    $stored = app(TaskAttachmentService::class)->storeUploadedFile($this->task, $image);
+
+    expect($stored['thumb'])->toBeNull()
+        ->and(Storage::disk('attachments')->get($stored['path']))->toBe('not an image');
+});
+
+it('leaves unrelated files in place when migrating legacy attachments', function () {
+    Storage::disk('public')->put('company/brand.png', 'company logo');
+    $file = $this->task->attachments()->create([
+        'path' => '/storage/company/brand.png', 'user_id' => $this->admin->id,
+        'name' => 'brand.png', 'size' => 12, 'type' => 'image/png',
+    ]);
+    app(TaskAttachmentService::class)->moveLegacyPublicFiles();
+    expect($file->fresh()->path)->toBe('/storage/company/brand.png')
+        ->and(Storage::disk('public')->get('company/brand.png'))->toBe('company logo');
+    Storage::disk('attachments')->assertMissing('company/brand.png');
+});

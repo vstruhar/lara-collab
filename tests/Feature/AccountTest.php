@@ -11,6 +11,10 @@ use Inertia\Testing\AssertableInertia as Assert;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    // HTTP sink paths use storage_path() directly, even with a fake response.
+    $storage = Storage::fake('profile');
+    $storage->makeDirectory('app/public/avatars');
+    $this->app->useStoragePath($storage->path(''));
     resetPermissionServiceCache();
     seedAccessControl();
     createOwnerCompany();
@@ -160,3 +164,17 @@ it('counts unread notifications beyond the six shown in the header and uses the 
         ->has('inbox.items', 6)
         ->has('inbox.unreadIds', 0));
 });
+
+it('saves profile changes with or without a remote avatar', function (bool $offline) {
+    $this->admin->update(['avatar' => null]);
+    Http::fake(['unavatar.io/*' => $offline ? Http::failedConnection() : Http::response('avatar')]);
+
+    $this->put(route('account.profile.update'), [
+        'name' => 'Alex Parker', 'job_title' => 'Designer', 'phone' => null,
+        'email' => $this->admin->email, 'avatar' => null,
+    ])->assertSessionHasNoErrors();
+
+    Http::assertSentCount(1);
+    expect($this->admin->refresh()->name)->toBe('Alex Parker')
+        ->and($this->admin->avatar)->toBe($offline ? null : "/storage/avatars/{$this->admin->id}.jpg");
+})->with(['available' => false, 'offline' => true]);

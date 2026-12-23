@@ -4,6 +4,7 @@ use App\Models\Invoice;
 use App\Models\OwnerCompany;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
@@ -117,6 +118,22 @@ it('creates an invoice and stores its pdf', function () {
         ->and($this->task->fresh()->invoice_id)->toBe($invoice->id);
 
     Storage::disk('invoices')->assertExists($invoice->filename);
+});
+
+it('embeds the owner company logo in the invoice PDF template', function () {
+    Storage::fake('invoices');
+    $public = Storage::fake('invoice-public');
+    $this->app->usePublicPath($public->path(''));
+    $logo = UploadedFile::fake()->image('logo.png', 150, 40)->get();
+    $public->put('storage/company/logo.png', $logo);
+    OwnerCompany::sole()->update(['logo' => '/storage/company/logo.png']);
+    View::composer('invoices::templates.default', function ($view) use (&$pdf) {
+        $pdf = $view->getData()['invoice'];
+    });
+
+    $this->post(route('invoices.store'), invoicePayload('INV-LOGO'))->assertRedirect(route('invoices.index'));
+    $this->view('invoices::templates.default', ['invoice' => $pdf])
+        ->assertSee('data:image/png;base64,'.base64_encode($logo), false);
 });
 
 it('shows project names only when billed tasks span projects', function (string $type) {
@@ -352,4 +369,37 @@ it('checks project access and task membership on invoice writes', function () {
     expect($foreignTask->fresh()->invoice_id)->toBeNull()
         ->and($this->task->fresh()->invoice_id)->toBe($invoice->id)
         ->and($invoice->fresh()->number)->toBe('20260001');
+});
+
+it('rejects duplicate work, unavailable projects and clients without currency before claiming tasks', function () {
+    Storage::fake('invoices');
+    $url = route('invoices.store');
+    $data = invoicePayload('INV-INVALID');
+    $this->postJson($url, ['tasks' => [$this->task->id, $this->task->id]] + $data)
+        ->assertJsonValidationErrors('tasks.1');
+    $this->postJson($url, ['projects' => [999999]] + $data)->assertJsonValidationErrors('projects');
+    $this->company->update(['currency_id' => null]);
+    $this->postJson($url, $data)->assertJsonValidationErrors('client_company_id');
+
+    expect($this->task->fresh()->invoice_id)->toBeNull()
+        ->and(Invoice::count())->toBe(0)
+        ->and(Storage::disk('invoices')->allFiles())->toBe([]);
+});
+
+it('validates status and enforces separate invoice permissions before serving files', function () {
+    Storage::fake('invoices');
+    $invoice = Invoice::create([
+        'client_company_id' => $this->company->id, 'created_by_user_id' => $this->admin->id,
+        'number' => 'INV-STATUS', 'type' => 'fixed_amount', 'amount' => 1200,
+        'status' => 'sent', 'filename' => 'missing.pdf',
+    ]);
+    $url = route('invoices.status', $invoice);
+    $this->putJson($url, ['status' => 'pending'])->assertJsonValidationErrors('status');
+    $this->get(route('invoices.pdf', $invoice))->assertNotFound();
+
+    $this->actingAs(User::factory()->create()->givePermissionTo('view invoices'));
+    $this->putJson($url, ['status' => 'paid'])->assertForbidden();
+    $this->getJson(route('invoices.pdf', $invoice))->assertForbidden();
+    $this->getJson(route('invoices.download', $invoice))->assertForbidden();
+    expect($invoice->fresh()->status)->toBe('sent');
 });

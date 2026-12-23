@@ -6,9 +6,12 @@ use App\Events\Task\TaskGroupChanged;
 use App\Events\Task\TaskOrderChanged;
 use App\Events\Task\TaskRestored;
 use App\Events\Task\TaskUpdated;
+use App\Models\Label;
 use App\Models\Task;
 use App\Models\TaskGroup;
+use App\Models\TaskPriority;
 use App\Models\User;
+use App\Services\RichTextSanitizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -330,4 +333,102 @@ it('requires the task to belong to the project on task and comment routes', func
     $this->putJson(route('projects.tasks.update', $target), ['name' => 'Changed'])->assertNotFound();
     $this->getJson(route('projects.tasks.comments', $target))->assertNotFound();
     $this->postJson(route('projects.tasks.comments.store', $target))->assertNotFound();
+});
+
+it('distinguishes overdue, due today, undated and completed tasks on the board', function () {
+    $this->freezeTime();
+    $this->task->update(['due_on' => today()->subDay()]);
+    foreach ([today(), null, today()->subDay()] as $index => $date) {
+        $copy = $this->task->replicate();
+        $copy->fill(['number' => $index + 2, 'due_on' => $date, 'completed_at' => $index === 2 ? now() : null])->save();
+    }
+
+    foreach (['overdue' => [true, 1], 'not_set' => [true, 3], 'status' => ['completed', 4]] as $filter => [$value, $number]) {
+        $tasks = $this->get(route('projects.tasks', [$this->project, $filter => $value]))
+            ->assertOk()->inertiaProps("groupedTasks.{$this->group->id}");
+        expect(array_column($tasks, 'number'))->toBe([$number]);
+    }
+});
+
+it('combines group, assignee, label and search filters when loading more tasks', function () {
+    $label = Label::create(['name' => 'Bug', 'color' => 'red']);
+    $this->task->update(['assigned_to_user_id' => $this->admin->id]);
+    $this->task->labels()->attach($label);
+    $withoutLabel = $this->task->replicate();
+    $withoutLabel->number = 2;
+    $withoutLabel->save();
+    $filters = [
+        'groups' => [$this->group->id], 'assignees' => [$this->admin->id],
+        'labels' => [$label->id], 'search' => 'Home',
+    ];
+    $url = fn ($filters) => route('projects.tasks.more', [$this->project, $this->group, ...$filters]);
+    $this->postJson($url($filters), ['loaded' => []])->assertOk()
+        ->assertJsonCount(1, 'tasks')->assertJsonPath('tasks.0.id', $this->task->id);
+
+    foreach (['groups' => [99999], 'assignees' => [99999], 'search' => 'Missing'] as $field => $value) {
+        $this->postJson($url([$field => $value] + $filters), ['loaded' => []])->assertOk()->assertJsonCount(0, 'tasks');
+    }
+});
+
+it('sorts both priority directions with unprioritized tasks last', function () {
+    foreach ([1, 2] as $order) {
+        $priority = TaskPriority::create(['label' => "Level $order", 'order' => $order, 'color' => '#ff0000']);
+        $copy = $this->task->replicate();
+        $copy->fill(['priority_id' => $priority->id, 'number' => $order + 1])->save();
+    }
+
+    foreach (['asc' => [2, 3, 1], 'desc' => [3, 2, 1]] as $direction => $expected) {
+        $items = $this->get(route('projects.tasks', [$this->project, 'sort' => ['priority' => $direction]]))
+            ->assertOk()->inertiaProps("groupedTasks.{$this->group->id}");
+        expect(array_column($items, 'number'))->toBe($expected);
+    }
+});
+
+it('lists archived tasks separately and omits them after restoration', function () {
+    $this->task->archive();
+    $url = route('projects.tasks', [$this->project, 'archived' => 1]);
+    $key = "groupedTasks.{$this->group->id}";
+    $this->get($url)->assertInertia(fn (Assert $page) => $page
+        ->where("$key.0.id", $this->task->id)->has('remainingTasks', 0));
+    $this->post(route('projects.tasks.restore', [$this->project, $this->task]))->assertRedirect();
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->has($key, 0));
+});
+
+it('clears fixed charges when switching a task back to hourly pricing', function () {
+    $this->task->update(['pricing_type' => 'fixed', 'fixed_price' => 1299]);
+    $this->putJson(route('projects.tasks.update', [$this->project, $this->task]), ['pricing_type' => 'hourly'])
+        ->assertOk()->assertJsonPath('value', 'hourly');
+    expect($this->task->fresh()->fixed_price)->toBeNull();
+});
+
+it('rejects oversized rich text before changing tasks, discussions or notes', function () {
+    $long = str_repeat('x', RichTextSanitizer::MAX_LENGTH + 1);
+    $params = [$this->project, $this->task];
+    $this->putJson(route('projects.tasks.update', $params), ['description' => $long])
+        ->assertJsonValidationErrors('description');
+    $this->postJson(route('projects.tasks.comments.store', $params), ['content' => $long])
+        ->assertJsonValidationErrors('content');
+    $this->postJson(route('projects.notes.store', $this->project), ['title' => 'Long note', 'content' => $long])
+        ->assertJsonValidationErrors('content');
+    expect($this->task->fresh()->description)->toBeNull()
+        ->and($this->task->comments()->count())->toBe(0)
+        ->and($this->project->notes()->count())->toBe(0);
+});
+
+it('requires a list of integer task IDs when requesting the next page', function () {
+    $url = route('projects.tasks.more', [$this->project, $this->group]);
+    $this->postJson($url, [])->assertJsonValidationErrors('loaded');
+    $this->postJson($url, ['loaded' => ['bad']])->assertJsonValidationErrors('loaded.0');
+    $this->postJson($url, ['loaded' => ['key' => 1]])->assertJsonValidationErrors('loaded');
+    $this->postJson($url, ['loaded' => []])->assertOk()->assertJsonPath('tasks.0.id', $this->task->id);
+});
+
+it('keeps existing positions when the board sends an empty reorder', function () {
+    Event::fake([TaskOrderChanged::class]);
+    $before = $this->task->refresh()->order_column;
+    $this->postJson(route('projects.tasks.reorder', $this->project), [
+        'group_id' => $this->group->id, 'ids' => [],
+    ])->assertOk();
+    expect($this->task->refresh()->order_column)->toBe($before)
+        ->and($this->task->ordered_at)->toBeNull();
 });

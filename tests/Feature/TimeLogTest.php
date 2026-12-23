@@ -95,3 +95,29 @@ it('rejects manual minutes outside the storage range', function () {
             ->assertUnprocessable()->assertJsonValidationErrors('minutes');
     }
 });
+
+it('does not allow even an admin to stop or delete another user’s timer', function () {
+    $other = createAdmin();
+    $log = $this->task->timeLogs()->create(['user_id' => $other->id, 'timer_start' => now()->timestamp]);
+    $params = [$this->project, $this->task, $log];
+    $this->postJson(route('projects.tasks.time-logs.timer.stop', $params))->assertForbidden();
+    $this->deleteJson(route('projects.tasks.time-logs.destroy', $params))->assertForbidden();
+
+    expect($log->fresh()->timer_stop)->toBeNull()
+        ->and($log->fresh()->minutes)->toBeNull();
+});
+
+it('leaves a timer running when its elapsed minutes cannot be stored', function (int $minutes) {
+    Event::fake([TimeLogCreated::class]);
+    $log = $this->task->timeLogs()->create([
+        'user_id' => $this->admin->id,
+        'timer_start' => now()->subMinutes($minutes)->timestamp,
+    ]);
+
+    $this->postJson(route('projects.tasks.time-logs.timer.stop', [$this->project, $this->task, $log]))
+        ->assertUnprocessable();
+
+    expect($log->fresh()->timer_stop)->toBeNull()
+        ->and($log->fresh()->minutes)->toBeNull();
+    Event::assertNotDispatched(TimeLogCreated::class);
+})->with(['future start' => -2, 'overflow' => 65536]);

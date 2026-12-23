@@ -39,7 +39,7 @@ abstract class ProjectTool extends Tool
         return ['items' => $rows->getCollection()->map($map), 'next_page' => $rows->hasMorePages() ? $page + 1 : null];
     }
 
-    final public function handle(Request $request): Response|ResponseFactory|array
+    final public function handle(Request $request): Response|ResponseFactory
     {
         try {
             $schema = $this->toArray()['inputSchema'];
@@ -59,7 +59,12 @@ abstract class ProjectTool extends Tool
             $request->validate($rules);
             $result = $this->execute($request);
 
-            return is_array($result) && ! array_is_list($result) ? Response::structured($result) : $result;
+            if ($result instanceof Response) {
+                return $result;
+            }
+
+            // Plain response lists trigger SSE, which the stdio adapter cannot read.
+            return array_is_list($result) ? Response::make($result) : Response::structured($result);
         } catch (ModelNotFoundException|AuthorizationException) {
             Log::notice('MCP access denied', ['tool' => $this->name(), 'user_id' => $request->user()->id]);
 

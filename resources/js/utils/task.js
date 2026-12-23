@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 
 export const isOverdue = (task) => {
-  return dayjs().isAfter(task.due_on);
+  return !!task.due_on && task.due_on.slice(0, 10) < dayjs().format('YYYY-MM-DD');
 };
 
 export const completedSubtasks = items => items.filter(item => item.completed_at || item.completed).length;

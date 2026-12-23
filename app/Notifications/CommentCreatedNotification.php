@@ -58,7 +58,7 @@ class CommentCreatedNotification extends Notification implements ShouldQueue
         if ($channel === 'mail') {
             return $notifiable
                 ->unreadNotifications()
-                ->whereJsonContains('data->id', $this->comment->id)
+                ->whereKey($this->id)
                 ->exists();
         }
 

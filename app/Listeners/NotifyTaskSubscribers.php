@@ -32,7 +32,7 @@ class NotifyTaskSubscribers
 
         // First handle notification for mentioned users
         if (UserMentionService::hasMentions($task->description)) {
-            $mentionedUsers = UserMentionService::getUsersFromMentions($task->description, $task->project)
+            $mentionedUsers = UserMentionService::getUsersFromMentions($task->description, $task->project()->firstOrFail())
                 ->reject(fn (User $user) => $task->isHiddenFrom($user));
 
             $mentionedUsers->each(function (User $user) use ($task) {

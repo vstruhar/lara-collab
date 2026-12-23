@@ -185,3 +185,62 @@ it('replaces project user access', function () {
 
     expect($this->project->users()->pluck('users.id')->all())->toBe([$member->id]);
 });
+
+it('prevents a manager outside the project from viewing, sharing or changing its work', function () {
+    $manager = User::factory()->create()->assignRole('manager');
+    $task = $this->project->tasks()->sole();
+    $params = [$this->project, $task];
+    $this->actingAs($manager);
+
+    $this->getJson(route('projects.tasks', $this->project))->assertForbidden();
+    $this->getJson(route('projects.notes', $this->project))->assertForbidden();
+    $this->getJson(route('projects.tasks.comments', $params))->assertForbidden();
+    $this->putJson(route('projects.favorite.toggle', $this->project))->assertForbidden();
+    $this->postJson(route('projects.user_access', $this->project), ['users' => [$manager->id]])->assertForbidden();
+    $this->putJson(route('projects.tasks.update', $params), ['name' => 'Changed'])->assertForbidden();
+    $this->postJson(route('projects.tasks.complete', $params), ['completed' => true])->assertForbidden();
+    $this->deleteJson(route('projects.tasks.destroy', $params))->assertForbidden();
+    $this->deleteJson(route('projects.destroy', $this->project))->assertForbidden();
+
+    expect($this->project->users()->count())->toBe(0)
+        ->and($this->project->refresh()->archived_at)->toBeNull()
+        ->and($task->refresh()->archived_at)->toBeNull()
+        ->and($task->completed_at)->toBeNull()
+        ->and($task->name)->toBe('Homepage');
+});
+
+it('lets administrators inspect an archived board without reopening it for members', function () {
+    $member = User::factory()->create()->assignRole('developer');
+    $this->project->users()->attach($member);
+    $this->project->archive();
+    $url = route('projects.tasks', $this->project);
+
+    $this->get($url)->assertOk()->assertSee('Homepage');
+    $this->actingAs($member)->getJson($url)->assertNotFound();
+});
+
+it('keeps task work, files, subscribers, notes and invoices connected to the right project', function () {
+    $task = $this->project->tasks()->sole();
+    $other = createProjectWithTask();
+    $member = User::factory()->create()->assignRole('developer');
+    $task->subscribedUsers()->attach($member);
+    $log = $task->timeLogs()->create(['minutes' => 17, 'user_id' => $member->id]);
+    $file = $task->attachments()->make([
+        'name' => 'notes.txt', 'type' => 'text/plain', 'size' => 7, 'user_id' => $member->id, 'path' => 'tasks/notes.txt',
+    ]);
+    expect($file->url)->toBeNull();
+    $file->save();
+    $note = $this->project->notes()->create(['title' => 'Kickoff']);
+    $invoice = $this->company->invoices()->create([
+        'created_by_user_id' => $this->admin->id, 'type' => 'fixed_amount',
+        'status' => 'new', 'amount' => 2000, 'number' => 'INV-1',
+    ]);
+    $invoice->tasks()->save($task);
+
+    expect($member->subscribedToTasks->modelKeys())->toBe([$task->id])
+        ->and($note->project->is($this->project))->toBeTrue()
+        ->and($log->task->taskGroup->project->is($this->project))->toBeTrue()
+        ->and($file->user->is($member))->toBeTrue()
+        ->and($file->task->invoice->is($invoice))->toBeTrue()
+        ->and($other['company']->invoices)->toBeEmpty();
+});

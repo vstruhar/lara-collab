@@ -43,7 +43,8 @@ function Assignee({ user }) {
 export default function TaskRow({ task, index }) {
   const complete = useTasksStore(state => state.complete);
   const openEditTask = useTaskDrawerStore(state => state.openEditTask);
-  const { assigned_to_user: user, priority, due_on: due } = task;
+  const { assigned_to_user: user, priority } = task;
+  const due = task.due_on?.slice(0, 10);
   const done = task.completed_at !== null;
   const canMove = can('reorder task');
   const today = dayjs();

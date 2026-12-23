@@ -6,8 +6,12 @@ use App\Models\Task;
 use App\Models\User;
 use App\Notifications\CommentCreatedNotification;
 use App\Services\TaskAttachmentService;
+use Illuminate\Console\Scheduling\CallbackEvent;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -496,4 +500,134 @@ it('reorders a column and returns its new board order', function () {
     mcpChange('move_task', ['position' => $before[0] === $this->task->id ? 2 : 1]);
     expect(array_column(mcpCall('search_tasks', $column)['items'], 'task_id'))->toBe(array_reverse($before))
         ->and(mcpCall('get_task', $this->ids)['history']['data'][0]['type'])->toBe('reordered');
+});
+
+it('serves the adapter and validates connection details without creating a token', function () {
+    $this->get(route('account.mcp.adapter'))->assertOk()->assertDownload('mcp-stdio.mjs');
+    $this->postJson(route('account.mcp.store'), ['name' => str_repeat('x', 81), 'mode' => 'admin'])
+        ->assertJsonValidationErrors(['name', 'mode'])->assertJsonMissingPath('trace');
+    expect($this->admin->tokens()->count())->toBe(1);
+});
+
+it('filters archived work separately and includes both inclusive date boundaries', function () {
+    $this->freezeTime();
+    $day = today()->toDateString();
+    $this->task->update(['due_on' => $day]);
+    $other = $this->task->replicate();
+    $other->fill(['due_on' => today()->subDay(), 'number' => 2])->save();
+    $filters = ['due_from' => $day, 'due_to' => $day, 'overdue' => false, 'completed' => false];
+
+    expect(array_column(mcpCall('search_tasks', $filters)['items'], 'task_id'))->toBe([$this->task->id]);
+    $this->task->archive();
+    expect(mcpCall('search_tasks', $filters)['items'])->toBeEmpty()
+        ->and(array_column(mcpCall('search_tasks', $filters + ['archived' => true])['items'], 'task_id'))
+        ->toBe([$this->task->id]);
+});
+
+it('withholds comment activity from a project viewer without comment permission', function () {
+    $viewer = User::factory()->create()->givePermissionTo('view projects', 'view project', 'view tasks', 'view activities');
+    $this->project->users()->attach($viewer);
+    $secret = $viewer->createToken('reader', ['mcp:read'])->plainTextToken;
+    $this->freezeTime();
+    $comment = $this->task->comments()->create(['user_id' => $this->admin->id, 'content' => 'Review pending']);
+    $entry = $comment->activities()->create([
+        'project_id' => $this->project->id, 'user_id' => $this->admin->id,
+        'title' => 'Comment added', 'subtitle' => 'Review pending',
+    ]);
+    $args = ['project_id' => $this->project->id, 'from' => today()->toDateString(), 'to' => today()->toDateString()];
+    expect(array_column(mcpCall('get_activity', $args)['items'], 'id'))->toContain($entry->id)
+        ->and(array_column(mcpCall('get_activity', $args, false, $secret)['items'], 'id'))->not->toContain($entry->id);
+});
+
+it('rejects invalid edits and moves without changing the task or consuming the request ID', function () {
+    $this->task->update(['pricing_type' => 'hourly']);
+    $version = mcpCall('get_task', $this->ids)['version'];
+    $args = $this->ids + ['version' => $version, 'request_id' => (string) Str::uuid()];
+    foreach ([[], ['fixed_price' => 1500], ['description' => '<p> </p>'], ['due_on' => 'tomorrow']] as $fields) {
+        mcpCall('update_task', $args + $fields, true);
+    }
+    mcpCall('move_task', $args + ['position' => 2], true);
+    expect(mcpCall('get_task', $this->ids)['version'])->toBe($version);
+    $result = mcpCall('update_task', $args + ['group_id' => $this->group->id, 'name' => 'Corrected']);
+    expect($result['replayed'])->toBeFalse()->and($this->task->fresh()->name)->toBe('Corrected');
+});
+
+it('does not duplicate history when starting work in the configured column or moving to the same position', function () {
+    $this->project->update(['mcp_work_group_id' => $this->group->id]);
+    $before = $this->task->audits()->count();
+    expect(mcpChange('start_task', [])['move'])->toBe('already_in_column');
+    mcpChange('move_task', ['position' => 1]);
+    expect($this->task->audits()->count())->toBe($before);
+});
+
+it('rejects stopping manual entries and malformed uploads without writing data', function () {
+    Storage::fake('attachments');
+    $log = $this->task->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 40]);
+    $args = $this->ids + [
+        'version' => mcpCall('get_task', $this->ids)['version'], 'request_id' => (string) Str::uuid(),
+    ];
+    mcpCall('manage_time_log', $args + ['action' => 'stop', 'time_log_id' => $log->id], true);
+    mcpCall('upload_attachment', $args + ['filename' => 'work.txt', 'base64' => 'invalid!'], true);
+    expect($log->fresh()->minutes)->toBe(40)
+        ->and($log->fresh()->timer_stop)->toBeNull()
+        ->and($this->task->attachments()->count())->toBe(0)
+        ->and(Storage::disk('attachments')->allFiles())->toBe([]);
+});
+
+it('previews small attachments, detects missing bytes and rejects offsets beyond the file', function (string $mime, string $type) {
+    Storage::fake('attachments');
+    Storage::fake('public');
+    $bytes = match ($type) {
+        'image' => UploadedFile::fake()->image('pixel.png', 1, 1)->get(),
+        'resource' => '%PDF-1.4 example',
+        'text' => 'A short note ✨',
+    };
+    $path = "tasks/{$this->task->id}/sample";
+    $file = $this->task->attachments()->create([
+        'user_id' => $this->admin->id, 'name' => 'sample', 'path' => $path,
+        'type' => $mime, 'size' => strlen($bytes),
+    ]);
+    $args = $this->ids + ['attachment_id' => $file->id];
+    mcpCall('read_attachment', $args, true);
+    Storage::disk('attachments')->put($path, $bytes);
+    mcpCall('read_attachment', $args + ['offset' => strlen($bytes)], true);
+    $preview = mcpCall('read_attachment', $args);
+    if ($type === 'text') {
+        expect($preview['text'])->toBe($bytes);
+    } else {
+        expect($preview[1]['type'])->toBe($type)
+            ->and($type === 'image' ? $preview[1]['data'] : $preview[1]['resource']['blob'])->toBe(base64_encode($bytes));
+    }
+})->with([['text/plain', 'text'], ['image/png', 'image'], ['application/pdf', 'resource']]);
+
+it('prunes only expired retry receipts during daily maintenance', function () {
+    $this->freezeTime();
+    mcpChange('update_task', ['name' => 'First change']);
+    $this->travel(1)->hour();
+    mcpChange('update_task', ['name' => 'Second change']);
+    $this->travel(23)->hours();
+    $receipts = DB::table('mcp_write_receipts')->orderBy('expires_at');
+    $ids = $receipts->pluck('request_id');
+    expect($ids)->toHaveCount(2);
+
+    $schedule = app(Schedule::class);
+    $cleanup = collect($schedule->events())->sole(fn ($event) => $event instanceof CallbackEvent);
+    $cleanup->run(app());
+
+    expect($receipts->pluck('request_id')->all())->toBe([$ids->last()]);
+});
+
+it('scopes searches to accessible projects and refuses client visibility changes', function () {
+    $client = User::factory()->create()->assignRole('client')->givePermissionTo('edit task');
+    $this->project->users()->attach($client);
+    $foreign = createProjectWithTask();
+    $secret = $client->createToken('client', ['mcp:read', 'mcp:write'])->plainTextToken;
+    mcpCall('search_tasks', ['project_id' => $foreign['project']->id], true, $secret);
+    $page = mcpCall('search_tasks', ['project_id' => $this->project->id], false, $secret);
+    expect(array_column($page['items'], 'task_id'))->toBe([$this->task->id]);
+
+    mcpCall('update_task', $this->ids + [
+        'request_id' => (string) Str::uuid(), 'version' => $page['items'][0]['version'], 'hidden_from_clients' => true,
+    ], true, $secret);
+    expect($this->task->fresh()->hidden_from_clients)->toBeFalse();
 });

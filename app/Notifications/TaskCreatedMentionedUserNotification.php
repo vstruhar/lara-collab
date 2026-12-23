@@ -58,7 +58,7 @@ class TaskCreatedMentionedUserNotification extends Notification implements Shoul
         if ($channel === 'mail') {
             return $notifiable
                 ->unreadNotifications()
-                ->whereJsonContains('data->id', $this->task->id)
+                ->whereKey($this->id)
                 ->exists();
         }
 

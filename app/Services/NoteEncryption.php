@@ -28,7 +28,7 @@ class NoteEncryption
         return self::encrypter($passcode, $salt)->decryptString($payload);
     }
 
-    public static function isValidPasscode(string $passcode, string $salt, ?string $payload): bool
+    public static function isValidPasscode(string $passcode, ?string $salt, ?string $payload): bool
     {
         if (blank($payload) || blank($salt)) {
             return false;

@@ -1,21 +1,16 @@
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
-import { createServer } from 'vite';
+import { beforeEach, test } from 'node:test';
+import { load } from './vite.js';
 import axios from 'axios';
 import { completedSubtasks, subtaskChange } from '../../resources/js/utils/task.js';
 import { convertToMinutes, isTimeValueValid, runningTimerFor } from '../../resources/js/utils/timer.js';
 
-const server = await createServer({
-  configFile: false,
-  resolve: { alias: { '@': process.cwd() + '/resources/js' } },
-  server: { middlewareMode: true, ws: false, watch: null },
-  optimizeDeps: { noDiscovery: true },
-});
-after(() => server.close());
-const { default: store } = await server.ssrLoadModule('/resources/js/hooks/store/useTasksStore.js');
+const { default: store } = await load('hooks/store/useTasksStore.js');
 const tasks = store.getState();
 globalThis.route = () => '/tasks/1';
 globalThis.alert = assert.fail;
+
+beforeEach(() => store.setState(store.getInitialState()));
 
 test('subtask history describes combined edits and preserves the deleted title', () => {
   const draft = { name: 'Draft', assignee: null };
@@ -149,4 +144,114 @@ test('loading a group keeps the opened task, other groups and local edits intact
   assert.equal(tasks.findTask(1).name, 'Edited');
   assert.equal(tasks.findTask(3).completed_at, linked.completed_at);
   assert.deepEqual(store.getState().remaining, { 2: 0, 5: 3 });
+});
+
+test('a replayed move keeps the destination task and merges partially loaded order', () => {
+  const item = { id: 1, group_id: 2 };
+  tasks.setTasks({ 2: [item], 3: [{ id: 7, group_id: 3 }, { id: 8, group_id: 3 }] });
+  for (let delivery = 0; delivery < 2; delivery++) {
+    tasks.moveTaskLocally(2, 3, ['8', '1', '1', '999'], 1);
+    assert.deepEqual(store.getState().tasks[3].map(task => task.id), [8, 1, 7]);
+    assert.deepEqual(store.getState().tasks[2], []);
+  }
+});
+
+test('upload responses follow a moved task and deduplicate an earlier broadcast', async t => {
+  const saved = { id: 4, task_id: 1 };
+  const task = { id: 1, group_id: 2, project_id: 3, attachments: [saved] };
+  const next = { ...task, id: 2, attachments: [] };
+  const file = { name: 'paper.pdf' };
+  const uploaded = [{ id: 5, task_id: 1 }, { id: 6, task_id: 1 }];
+  tasks.setTasks({ 2: [task, next] });
+  const post = t.mock.method(axios, 'postForm', async () => ({ data: { files: uploaded } }));
+  const saving = tasks.uploadAttachments(task, [saved, file]);
+  tasks.moveTaskLocally(2, 3, [1], 1);
+  tasks.addAttachmentsLocally([uploaded[0]]);
+  await saving;
+  assert.deepEqual(post.mock.calls[0].arguments[1], { attachments: [file] });
+  assert.deepEqual(tasks.findTask(1).attachments, [saved, ...uploaded]);
+  assert.deepEqual(tasks.findTask(2).attachments, []);
+});
+
+test('removing a file after a move updates the original task by ID', async t => {
+  const task = { id: 1, group_id: 2, project_id: 3, attachments: [{ id: 4 }, { id: 5 }] };
+  tasks.setTasks({ 2: [task, { ...task, id: 2, attachments: [] }] });
+  t.mock.method(axios, 'delete', async () => {});
+  const removing = tasks.deleteAttachment(task, 0);
+  tasks.moveTaskLocally(2, 3, [1], 1);
+  await removing;
+  assert.deepEqual(tasks.findTask(1).attachments, [{ id: 5 }]);
+});
+
+test('history ignores stale responses and appends only subsequent pages', async t => {
+  const first = Promise.withResolvers();
+  const finish = t.mock.fn();
+  const current = { id: 2, project_id: 1 };
+  const get = t.mock.method(axios, 'get', async (_, { params }) => ({
+    data: { data: [{ id: params.page }], has_more: params.page === 1 },
+  }));
+  get.mock.mockImplementationOnce(() => first.promise);
+  const stale = tasks.fetchHistory({ id: 1, project_id: 1 }, 1, finish);
+  await tasks.fetchHistory(current, 1);
+  assert.equal(store.getState().historyHasMore, true);
+  first.resolve({ data: { data: [{ id: 99 }] } });
+  await stale;
+  assert.equal(finish.mock.callCount(), 0);
+  await tasks.fetchHistory(current, 2, finish);
+  assert.equal(finish.mock.callCount(), 1);
+  assert.deepEqual(store.getState().history, [{ id: 1 }, { id: 2 }]);
+  assert.equal(store.getState().historyHasMore, false);
+});
+
+test('a late discussion response cannot overwrite comments for the newly opened task', async t => {
+  const first = Promise.withResolvers();
+  const get = t.mock.method(axios, 'get', async () => ({ data: [{ id: 2, task_id: 2 }] }));
+  get.mock.mockImplementationOnce(() => first.promise);
+  const finish = t.mock.fn();
+  const old = tasks.fetchComments({ id: 1 }, finish);
+  await tasks.fetchComments({ id: 2 }, finish);
+  first.resolve({ data: [{ id: 1, task_id: 1 }] });
+  await old;
+  assert.deepEqual(store.getState().comments, [{ id: 2, task_id: 2 }]);
+});
+
+test('timer start, stop and delete stay in sync with live updates', async t => {
+  const task = { id: 1, group_id: 2, project_id: 9, time_logs: [] };
+  const running = { id: 7, task_id: 1, timer_start: 10, minutes: null };
+  const stopped = { ...running, minutes: 5, timer_stop: 310 };
+  tasks.setTasks({ 2: [task] });
+  const post = t.mock.method(axios, 'post', async () => ({ data: { timeLog: stopped } }));
+  post.mock.mockImplementationOnce(async () => ({ data: { timeLog: running } }));
+  t.mock.method(axios, 'delete', async () => {});
+  await tasks.startTimer(task);
+  assert.deepEqual(tasks.findTask(1).time_logs, [running]);
+  await tasks.stopTimer(task, 7);
+  tasks.addTimeLogLocally(running);
+  assert.deepEqual(tasks.findTask(1).time_logs, [stopped]);
+  await tasks.deleteTimerLog(task, 7);
+  assert.deepEqual(tasks.findTask(1).time_logs, []);
+});
+
+test('discussion loading preserves live arrivals without repeating overlapping comments', async t => {
+  const comment = { id: 1, task_id: 7 };
+  const latest = { id: 2, task_id: 7 };
+  t.mock.method(axios, 'get', async () => ({ data: [comment] }));
+  const loading = tasks.fetchComments({ id: 7 }, () => {});
+  tasks.addCommentLocally(comment);
+  tasks.addCommentLocally(latest);
+  await loading;
+  assert.deepEqual(store.getState().comments, [latest, comment]);
+});
+
+test('a delayed comment save never appears in a different discussion', async t => {
+  const request = Promise.withResolvers();
+  t.mock.method(axios, 'post', () => request.promise);
+  t.mock.method(axios, 'get', async () => ({ data: [] }));
+  const clearing = t.mock.fn();
+  const saving = tasks.saveComment({ id: 1 }, 'Old task', clearing);
+  await tasks.fetchComments({ id: 2 }, () => {});
+  request.resolve({ data: { comment: { id: 1, task_id: 1 } } });
+  await saving;
+  assert.deepEqual(store.getState().comments, []);
+  assert.equal(clearing.mock.callCount(), 0);
 });

@@ -5,6 +5,7 @@ use App\Models\User;
 use App\Notifications\UserCreatedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -223,4 +224,40 @@ it('offers the company form with the new client selected without leaving the lis
 
     $this->get(route('clients.companies.create', ['client_id' => $client->id]))
         ->assertInertia(fn (Assert $page) => $page->where('clientId', (string) $client->id));
+});
+
+it('offers company creation for a standalone client created outside a modal', function () {
+    Notification::fake();
+    Storage::fake();
+    $response = $this->post(route('clients.users.store'), [
+        'name' => 'Ada Client', 'phone' => null, 'email' => 'ada.client@gmail.com',
+        'password' => 'password', 'password_confirmation' => 'password',
+        'avatar' => UploadedFile::fake()->image('avatar.jpg'),
+    ])->assertSessionHasNoErrors();
+    $client = User::where('email', 'ada.client@gmail.com')->sole();
+    $response->assertRedirect(route('clients.companies.create', ['client_id' => $client->id]));
+});
+
+it('updates a client password and avatar while replacing company membership', function () {
+    Storage::fake();
+    $client = User::factory()->create()->assignRole('client');
+    $client->clientCompanies()->attach($this->company);
+    $new = ClientCompany::create(['name' => 'New company']);
+
+    $this->put(route('clients.users.update', $client), [
+        'name' => $client->name, 'email' => $client->email, 'phone' => null,
+        'password' => 'new-password', 'password_confirmation' => 'new-password',
+        'avatar' => UploadedFile::fake()->image('avatar.png'), 'companies' => [$new->id],
+    ])->assertSessionHasNoErrors();
+
+    expect($client->refresh()->clientCompanies->modelKeys())->toBe([$new->id])
+        ->and(Hash::check('new-password', $client->password))->toBeTrue();
+    Storage::assertExists("public/avatars/{$client->id}.png");
+});
+
+it('prevents client administrators from archiving their own account', function () {
+    $client = User::factory()->create()->assignRole('client')->givePermissionTo('archive client user');
+    $this->actingAs($client)->delete(route('clients.users.destroy', $client))
+        ->assertRedirect(route('clients.users.index'))->assertSessionHas('flash.type', 'warning');
+    expect(User::findOrFail($client->id)->archived_at)->toBeNull();
 });

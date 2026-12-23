@@ -1,6 +1,6 @@
 import { useForm as useInertiaForm } from '@inertiajs/react';
 import { useScrollIntoView } from '@mantine/hooks';
-import { isObject } from 'lodash';
+import isObject from 'lodash/isObject';
 
 export default function useForm(method, url, data) {
   const form = useInertiaForm(method, url, data ?? {});

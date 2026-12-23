@@ -58,7 +58,7 @@ class TaskCreatedNotification extends Notification implements ShouldQueue
         if ($channel === 'mail') {
             return $notifiable
                 ->unreadNotifications()
-                ->whereJsonContains('data->id', $this->task->id)
+                ->whereKey($this->id)
                 ->exists();
         }
 

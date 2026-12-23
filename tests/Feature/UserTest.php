@@ -4,6 +4,7 @@ use App\Models\User;
 use App\Notifications\UserCreatedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -129,4 +130,45 @@ it('archives and restores a user', function () {
         ->assertSessionHas('flash.title', 'User restored');
 
     expect(User::find($user->id))->not->toBeNull();
+});
+
+it('keeps the current account active when archiving oneself', function () {
+    $this->delete(route('users.destroy', $this->admin))
+        ->assertRedirect(route('users.index'))->assertSessionHas('flash.type', 'warning');
+    expect(User::findOrFail($this->admin->id)->archived_at)->toBeNull();
+});
+
+it('filters team members without roles and excludes credentials from the directory', function () {
+    $user = User::factory()->create();
+    User::factory()->create()->assignRole('client');
+    $this->get(route('users.index', ['role' => 'none']))->assertInertia(fn (Assert $page) => $page
+        ->has('items.data', 1)->where('items.data.0.id', $user->id)
+        ->missing('items.data.0.password')->missing('items.data.0.remember_token'));
+});
+
+it('updates a team password and replacement avatar while retaining the existing rate', function () {
+    Storage::fake();
+    $user = User::factory()->create(['rate' => 4567, 'avatar' => '/storage/avatars/old.png']);
+    $this->put(route('users.update', $user), [
+        'name' => $user->name, 'email' => 'replace.avatar@gmail.com', 'phone' => null,
+        'job_title' => 'QA', 'roles' => ['developer'],
+        'password' => 'new-password', 'password_confirmation' => 'new-password',
+        'avatar' => UploadedFile::fake()->image('photo.png'),
+    ])->assertSessionHasNoErrors();
+
+    expect($user->refresh()->rate)->toBe(4567)
+        ->and($user->avatar)->toStartWith("/storage/avatars/{$user->id}.png?v=")
+        ->and(Hash::check('new-password', $user->password))->toBeTrue();
+    Storage::assertExists("public/avatars/{$user->id}.png");
+});
+
+it('addresses the welcome email to the new user and links to their login', function () {
+    $user = new User(['name' => 'Grace Hopper', 'email' => 'grace@example.test']);
+    $notification = new UserCreatedNotification('initial-password');
+    $mail = $notification->toMail($user);
+
+    expect($notification->via($user))->toBe(['mail'])
+        ->and($mail->greeting)->toContain('Grace')
+        ->and($mail->actionUrl)->toBe(route('auth.login.form', ['email' => $user->email]))
+        ->and($mail->actionUrl)->not->toContain('initial-password');
 });

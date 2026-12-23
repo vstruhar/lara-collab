@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\Role;
 use App\Models\Task;
 use App\Models\TaskGroup;
+use App\Models\TaskPriority;
 use App\Models\User;
 use App\Services\PermissionService;
 use Database\Seeders\PermissionSeeder;
@@ -362,3 +363,59 @@ function resetTaskHistoryPermissionCache(): void
     (new ReflectionProperty(PermissionService::class, 'projectsThatUserCanAccess'))->setValue(null, []);
     (new ReflectionProperty(PermissionService::class, 'usersWithAccessToProject'))->setValue(null, []);
 }
+
+it('preserves priority details after archival and normalizes estimates and due dates', function () {
+    $priority = TaskPriority::create(['label' => 'Urgent', 'color' => '#cc0000', 'order' => 1]);
+    $this->task->update(['priority_id' => $priority->id, 'estimation' => '2.50', 'due_on' => '2027-04-15']);
+    $priority->archive();
+    $fields = collect(taskHistory($this->project, $this->task)['data'])->keyBy('field');
+
+    expect($fields['priority_id']['old'])->toBeNull()
+        ->and($fields['priority_id']['new'])->toBe(['id' => $priority->id, 'label' => 'Urgent', 'color' => '#cc0000'])
+        ->and($fields['estimation']['new'])->toBe(2.5)
+        ->and($fields['due_on']['new'])->toBe('2027-04-15');
+});
+
+it('drops undone edits but keeps separate authors and completion events', function () {
+    $this->task->update(['name' => 'Temporary']);
+    $this->task->update(['name' => 'Original title']);
+    $this->task->update(['completed_at' => now()]);
+    $this->task->update(['completed_at' => null]);
+    $this->task->update(['name' => 'First author']);
+    $editor = createAdmin();
+    $this->actingAs($editor);
+    $this->task->update(['name' => 'Second author']);
+
+    $entries = collect(taskHistory($this->project, $this->task)['data']);
+    expect($entries->where('field', 'name')->pluck('user.id')->all())->toBe([$editor->id, $this->admin->id])
+        ->and($entries->where('field', 'completed_at'))->toHaveCount(2);
+});
+
+it('keeps legacy history readable when an actor or priority is missing', function () {
+    Audit::create([
+        'user_type' => User::class, 'user_id' => 999999,
+        'event' => 'updated', 'auditable_type' => Task::class, 'auditable_id' => $this->task->id,
+        'old_values' => ['priority_id' => 999999, 'due_on' => 'unscheduled'],
+        'new_values' => ['priority_id' => null, 'due_on' => '2027-01-02'],
+    ]);
+
+    $fields = collect(taskHistory($this->project, $this->task)['data'])->keyBy('field');
+    expect($fields['priority_id']['old']['label'])->toBe('Deleted priority')
+        ->and($fields['due_on']['user']['name'])->toBe('Deleted user')
+        ->and($fields['due_on']['old'])->toBe('unscheduled');
+});
+
+it('reads older system changes with single labels and empty field values', function () {
+    $label = Label::create(['name' => 'Bug', 'color' => '#e03131']);
+    Audit::create([
+        'event' => 'updated', 'auditable_type' => Task::class, 'auditable_id' => $this->task->id,
+        'old_values' => ['group_id' => null, 'billable' => '', 'labels' => []],
+        'new_values' => ['group_id' => $this->group->id, 'billable' => 'yes', 'labels' => ['id' => $label->id]],
+    ]);
+    $fields = collect(taskHistory($this->project, $this->task)['data'])->keyBy('field');
+    expect($fields['group_id']['old'])->toBeNull()
+        ->and($fields['group_id']['user'])->toBeNull()
+        ->and($fields['billable']['old'])->toBeNull()
+        ->and($fields['billable']['new'])->toBeTrue()
+        ->and($fields['labels']['new'][0]['name'])->toBe('Bug');
+});

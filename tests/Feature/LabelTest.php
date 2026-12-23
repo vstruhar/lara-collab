@@ -78,3 +78,13 @@ it('returns to the filtered list after a modal submission', function () {
         ->assertRedirect($url)
         ->assertSessionHas('flash.title', 'Label created');
 });
+
+it('discards external modal return URLs and rejects invalid label colors', function () {
+    $this->postJson(route('settings.labels.store'), ['name' => 'Bug', 'color' => 'red'])
+        ->assertJsonValidationErrors('color');
+    expect(Label::count())->toBe(0);
+
+    $this->from('https://other.example/labels')->withHeader('X-Modal-Form', 'true')
+        ->post(route('settings.labels.store'), ['name' => 'Bug', 'color' => '#123456'])
+        ->assertRedirect(route('settings.labels.index'));
+});

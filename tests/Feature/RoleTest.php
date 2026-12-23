@@ -69,3 +69,27 @@ it('archives and restores an unused role', function () {
 
     expect(Role::find($role->id))->not->toBeNull();
 });
+
+it('protects the administrator role even from administrators', function () {
+    $role = Role::where('name', 'admin')->firstOrFail();
+    $this->get(route('settings.roles.edit', $role))
+        ->assertForbidden()
+        ->assertInertia(fn (Assert $page) => $page->component('Error')->where('status', 403));
+    $this->putJson(route('settings.roles.update', $role), [
+        'name' => 'renamed', 'permissions' => [$this->permission],
+    ])->assertForbidden();
+    $this->deleteJson(route('settings.roles.destroy', $role))->assertForbidden();
+
+    expect(Role::findOrFail($role->id)->name)->toBe('admin');
+});
+
+it('keeps assigned roles active when an administrator tries to archive them', function () {
+    $role = Role::where('name', 'developer')->firstOrFail();
+    $this->admin->assignRole($role);
+    $this->delete(route('settings.roles.destroy', $role))
+        ->assertRedirect(route('settings.roles.index'))
+        ->assertSessionHas('flash.type', 'warning');
+
+    expect(Role::findOrFail($role->id)->archived_at)->toBeNull()
+        ->and($this->admin->fresh()->hasRole('developer'))->toBeTrue();
+});

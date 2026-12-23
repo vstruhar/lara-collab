@@ -13,7 +13,8 @@ import classes from './css/TaskCard.module.css';
 
 export default function TaskCard({ task, index }) {
   const { openEditTask } = useTaskDrawerStore();
-  const { assigned_to_user: user, priority, due_on: due } = task;
+  const { assigned_to_user: user, priority } = task;
+  const due = task.due_on?.slice(0, 10);
   const done = task.completed_at !== null;
   const overdue = due && !done && isOverdue(task);
 

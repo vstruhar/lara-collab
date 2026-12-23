@@ -58,7 +58,7 @@ class CommentCreatedMentionedUserNotification extends Notification implements Sh
         if ($channel === 'mail') {
             return $notifiable
                 ->unreadNotifications()
-                ->whereJsonContains('data->id', $this->comment->id)
+                ->whereKey($this->id)
                 ->exists();
         }
 

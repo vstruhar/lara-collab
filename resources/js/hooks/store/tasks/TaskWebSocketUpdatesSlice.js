@@ -219,8 +219,9 @@ const createTaskWebSocketUpdatesSlice = (set, get) => ({
         state.tasks[fromGroupId] = sourceTasks.filter((task) => !sameId(task.id, taskId));
       }
 
-      const remainingDestination = destinationTasks.filter((task) => !sameId(task.id, taskId));
-      const pool = movedTask ? [...remainingDestination, movedTask] : remainingDestination;
+      const pool = movedTask
+        ? [...destinationTasks.filter((task) => !sameId(task.id, taskId)), movedTask]
+        : destinationTasks;
 
       if (pool.length === 0 && state.tasks[toGroupId] === undefined) {
         return;

@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { beforeEach, test } from 'node:test';
+import axios from 'axios';
+import { act, h, mount } from './dom.js';
+import { load } from './vite.js';
+
+const { default: useWebSockets } = await load('hooks/useWebSockets.js');
+const { default: store } = await load('hooks/store/useTasksStore.js');
+const { default: groups } = await load('hooks/store/useTaskGroupsStore.js');
+const { default: drawer } = await load('hooks/store/useTaskDrawerStore.js');
+const { default: inbox } = await load('hooks/store/useNotificationsStore.js');
+const { default: Header } = await load('pages/Projects/Tasks/Index/Header.jsx');
+const { default: TaskCard } = await load('pages/Projects/Tasks/Index/Task/TaskCard.jsx');
+const { default: TaskRow } = await load('pages/Projects/Tasks/Index/Task/TaskRow.jsx');
+const { DragDropContext, Droppable } = await import('@hello-pangea/dnd');
+
+const task = { id: 7, project_id: 1, group_id: 2, name: 'Review', order_column: 2 };
+const channel = 'App.Models.Project.1';
+
+beforeEach(() => {
+  for (const state of [store, groups, drawer, inbox]) state.setState(state.getInitialState());
+  store.getState().setTasks({ 2: [task] });
+  groups.getState().setGroups([{ id: 2, order_column: 2 }]);
+  globalThis.route = (name, ids) =>
+    name ? '/' + name + '/' + [ids].flat().join('/') : { params: { project: 1 } };
+});
+
+function connect(t, roles) {
+  const channels = {};
+  const leave = t.mock.fn();
+  window.Echo = {
+    private(name) {
+      const events = new EventEmitter();
+      events.listen = events.on;
+      events.notification = callback => events.on('notification', callback);
+      channels[name] = events;
+      return events;
+    },
+    leave,
+  };
+  let sockets;
+  mount(
+    t,
+    () => {
+      sockets = useWebSockets();
+      return null;
+    },
+    { auth: { user: { id: 3, roles } } }
+  );
+  return { sockets, channels, leave };
+}
+
+test('clients lose the open task and keep board filters when it becomes hidden', t => {
+  const { sockets, channels, leave } = connect(t, ['client']);
+  const disconnect = sockets.initProjectWebSocket({ id: 1 });
+  assert.deepEqual(Object.keys(channels), [channel]);
+  window.history.replaceState({}, '', '/board?overdue=true');
+  act(() => drawer.getState().openEditTask(task));
+  assert.equal(location.pathname + location.search, '/projects.tasks.open/1/7?overdue=true');
+  act(() => {
+    channels[channel].emit('Task\\TaskVisibilityChanged', { hidden: true, taskId: 7 });
+  });
+  assert.equal(store.getState().findTask(7), null);
+  assert.equal(drawer.getState().edit.opened, false);
+  assert.equal(location.pathname + location.search, '/projects.tasks/1?overdue=true');
+  act(() => {
+    channels[channel].emit('Task\\TaskVisibilityChanged', { hidden: false, task });
+  });
+  assert.deepEqual(store.getState().findTask(7), task);
+  disconnect();
+  assert.deepEqual(
+    leave.mock.calls.map(call => call.arguments[0]),
+    [channel]
+  );
+});
+
+test('staff receive private changes and only the open task’s comments, once per ID', t => {
+  const { sockets, channels, leave } = connect(t, ['developer']);
+  const disconnect = sockets.initProjectWebSocket({ id: 1 });
+  const internal = channels[channel + '.internal'];
+  const comment = { id: 4, task_id: 7, content: 'Ready' };
+  act(() => {
+    internal.emit('Task\\CommentCreated', { comment: { ...comment, id: 1 } });
+    drawer.getState().openEditTask(task);
+    internal.emit('Task\\CommentCreated', { comment: { id: 2, task_id: 8 } });
+    internal.emit('Task\\CommentCreated', { comment });
+    channels[channel].emit('Task\\CommentCreated', { comment: { ...comment, id: '4' } });
+    internal.emit('Task\\TaskUpdated', { taskId: 7, property: 'name', value: 'Done' });
+  });
+  assert.deepEqual(store.getState().comments, [comment]);
+  assert.equal(store.getState().findTask(7).name, 'Done');
+  disconnect();
+  assert.deepEqual(
+    leave.mock.calls.map(call => call.arguments[0]),
+    [channel, channel + '.internal']
+  );
+});
+
+test('restored groups merge loaded work in column order and disappear from the archive', t => {
+  const { sockets, channels } = connect(t, [{ name: 'client' }]);
+  sockets.initProjectWebSocket({ id: 1 });
+  const group = { id: 1, order_column: 1, name: 'First' };
+  const other = { ...task, group_id: 1, id: 9, order_column: 1 };
+  const restored = { taskGroup: group, tasks: [other] };
+  act(() => {
+    channels[channel].emit('TaskGroup\\TaskGroupRestored', restored);
+    channels[channel].emit('TaskGroup\\TaskGroupRestored', restored);
+  });
+  assert.deepEqual(
+    groups.getState().groups.map(group => group.id),
+    [1, 2]
+  );
+  assert.deepEqual(store.getState().tasks, { 1: [other], 2: [task] });
+  globalThis.route = () => ({ params: { archived: 1 } });
+  act(() => {
+    channels[channel].emit('TaskGroup\\TaskGroupRestored', restored);
+  });
+  assert.deepEqual(
+    groups.getState().groups.map(group => group.id),
+    [2]
+  );
+});
+
+test('user notifications subscribe and disconnect on the signed-in user’s own channel', t => {
+  const { sockets, channels, leave } = connect(t, ['admin']);
+  const disconnect = sockets.initUserWebSocket();
+  const name = 'App.Models.User.3';
+  act(() => {
+    channels[name].emit('notification', { id: 'n', title: 'New task' });
+  });
+  assert.equal(inbox.getState().incoming[0].title, 'New task');
+  disconnect();
+  assert.deepEqual(leave.mock.calls[0].arguments, [name]);
+});
+
+test('dragging persists task IDs in destination order and ignores stale source positions', t => {
+  const tasks = store.getState();
+  tasks.setTasks({ 2: [task, { ...task, id: 8 }], 3: [{ ...task, id: 9, group_id: 3 }] });
+  const post = t.mock.method(axios, 'post', async () => {});
+  const position = (group, index) => ({ droppableId: 'group-' + group + '-tasks', index });
+  tasks.reorderTask(position(2, 0), position(2, 1));
+  tasks.moveTask(position(2, 1), position(3, 0));
+  tasks.moveTask(position(2, 1), position(3, 1));
+  assert.deepEqual(
+    post.mock.calls.map(call => call.arguments[1]),
+    [
+      { ids: [8, 7], group_id: 2, task_id: 7 },
+      { ids: [7, 9], from_group_id: 2, to_group_id: 3, task_id: 7 },
+    ]
+  );
+  assert.deepEqual(
+    store.getState().tasks[2].map(item => item.id),
+    [8]
+  );
+  assert.deepEqual(
+    store.getState().tasks[3].map(item => item.id),
+    [7, 9]
+  );
+  assert.equal(tasks.findTask(7).group_id, 3);
+  assert.equal(task.group_id, 2);
+});
+
+test('group changes ignore duplicate or missing records and persist the visible order', t => {
+  const actions = groups.getState();
+  const post = t.mock.method(axios, 'post', async () => {});
+  actions.addTaskGroupLocally({ id: 3 });
+  actions.addTaskGroupLocally({ id: 3 });
+  actions.updateTaskGroupLocally({ id: 9 });
+  actions.updateTaskGroupLocally({ id: 3, name: 'Review' });
+  assert.equal(actions.findTaskGroup(3).name, 'Review');
+  actions.reorderGroup(1, 0);
+  assert.deepEqual(post.mock.calls[0].arguments[1], { ids: [3, 2] });
+  actions.reorderTaskGroupLocally([2, 3]);
+  assert.deepEqual(
+    groups.getState().groups.map(item => item.id),
+    [2, 3]
+  );
+});
+
+test('board header counts filters and opens the creation drawer with no preselected group', t => {
+  globalThis.can = permission => permission === 'create task';
+  window.history.replaceState({}, '', '/board?labels[0]=1&labels[1]=2&overdue=true');
+  const openDrawer = t.mock.fn();
+  mount(t, Header, { project: { name: 'Website' }, openDrawer });
+  const filters = document.querySelector('[aria-label="Filters"]');
+  assert.equal(filters.textContent, 'Filters3');
+  act(() => filters.click());
+  assert.equal(openDrawer.mock.callCount(), 1);
+  assert.equal(document.querySelector('[aria-label="Notes"]'), null);
+  const create = [...document.querySelectorAll('button')].find(
+    button => button.textContent === 'Add task'
+  );
+  act(() => create.click());
+  assert.deepEqual(drawer.getState().create, { opened: true, group_id: null });
+  act(() => drawer.getState().closeCreateTask());
+  assert.equal(drawer.getState().create.opened, false);
+});
+
+for (const [view, Component] of [
+  ['list', TaskRow],
+  ['Kanban', TaskCard],
+]) {
+  test(view + ' keeps today’s deadline, honors read-only access and opens the selected task', t => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 0, 5, 18).getTime() });
+    globalThis.can = () => false;
+    const item = {
+      ...task,
+      number: 4,
+      labels: [],
+      completed_at: null,
+      due_on: '2026-01-05T00:00:00.000000Z',
+    };
+    mount(t, () =>
+      h(
+        DragDropContext,
+        { onDragEnd: assert.fail },
+        h(Droppable, { droppableId: 'group-2-tasks' }, provided =>
+          h(
+            'div',
+            { ...provided.droppableProps, ref: provided.innerRef },
+            h(Component, { task: item, index: 0 }),
+            provided.placeholder
+          )
+        )
+      )
+    );
+    const due = document.querySelector('time');
+    assert.equal(due.getAttribute('aria-label'), 'Due 5. Jan 2026');
+    assert.equal(due.dataset.overdue, 'false');
+    assert.equal(document.querySelector('[aria-label="Task actions"]'), null);
+    assert.equal(document.querySelector('[aria-label="Move task #4"]'), null);
+    if (view === 'list')
+      assert.equal(document.querySelector('[aria-label="Complete Review"]').disabled, true);
+    const open = [...document.querySelectorAll('button')].find(button =>
+      button.textContent.includes('Review')
+    );
+    act(() => open.click());
+    assert.equal(drawer.getState().edit.task.id, 7);
+  });
+}
