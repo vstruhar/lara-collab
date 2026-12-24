@@ -6,7 +6,6 @@
   overflow: hidden;
   gap: 12px;
   min-height: 2.625rem;
-  margin-block: 3px;
   color: var(--secondary);
   text-decoration: none;
   font-size: 0.9375rem;
@@ -19,6 +18,7 @@
 
 .control {
   width: 100%;
+  margin-block: 3px;
 }
 
 .control > svg {
@@ -41,6 +41,10 @@
   border-inline-start: 1px solid var(--strong-line);
   border-start-start-radius: 0;
   border-end-start-radius: 0;
+}
+
+.link + .link {
+  margin-block-start: 3px;
 }
 
 @media (hover: hover) {
