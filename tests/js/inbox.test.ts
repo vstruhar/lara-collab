@@ -65,6 +65,7 @@ test('mentions take precedence over the task and comment icons', () => {
     );
     assert.equal(notificationKind(source + 'CreatedNotification'), source.toLowerCase());
   }
+  assert.equal(notificationKind('TaskDeadlineNotification'), 'deadline');
   assert.equal(notificationKind(), 'other');
 });
 

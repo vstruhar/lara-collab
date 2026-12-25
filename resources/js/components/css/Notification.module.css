@@ -34,6 +34,10 @@
   background: var(--subtle);
   color: var(--secondary);
 }
+.icon[data-kind='deadline'] {
+  color: var(--mantine-color-orange-light-color);
+  background: var(--mantine-color-orange-light);
+}
 .icon[data-kind='mention'] {
   color: var(--accent);
   background: var(--accent-soft);

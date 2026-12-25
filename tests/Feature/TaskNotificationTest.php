@@ -96,3 +96,38 @@ it('isolates the inbox and both read operations by account', function () {
     expect($mine->fresh()->read_at)->not->toBeNull()
         ->and($other->fresh()->read_at)->toBeNull();
 });
+
+it('reminds the current assignee once before and once after the deadline', function () {
+    $this->freezeTime();
+    $this->subscriber->assignRole('developer');
+    $this->task->update(['assigned_to_user_id' => $this->subscriber->id, 'due_on' => today()->addDay()]);
+    $this->artisan('tasks:remind')->assertSuccessful();
+    $this->artisan('tasks:remind')->assertSuccessful();
+    $notice = $this->subscriber->notifications()->sole();
+    expect($notice->data['title'])->toContain('Due tomorrow', $this->task->name)
+        ->and($notice->data['link'])->toBe(route('projects.tasks.open', [$this->project, $this->task]));
+    $this->travel(1)->day();
+    $this->artisan('tasks:remind')->assertSuccessful();
+    expect($this->subscriber->notifications()->count())->toBe(1);
+    $this->travel(1)->day();
+    $this->artisan('tasks:remind')->assertSuccessful();
+    $this->artisan('tasks:remind')->assertSuccessful();
+    expect($this->subscriber->notifications()->count())->toBe(2)
+        ->and($this->subscriber->notifications()->first()->data['title'])->toContain('Overdue')
+        ->and($this->mentioned->notifications()->count())->toBe(0);
+});
+
+it('skips completed, inaccessible, private and archived work when sending reminders', function () {
+    $this->subscriber->assignRole('client');
+    $this->task->update(['assigned_to_user_id' => $this->subscriber->id, 'due_on' => today()->subDay(), 'hidden_from_clients' => true]);
+    $this->artisan('tasks:remind')->assertSuccessful();
+    $this->task->update(['hidden_from_clients' => false, 'completed_at' => now()]);
+    $this->artisan('tasks:remind')->assertSuccessful();
+    $this->task->update(['completed_at' => null]);
+    $this->project->users()->detach($this->subscriber);
+    $this->artisan('tasks:remind')->assertSuccessful();
+    $this->project->users()->attach($this->subscriber);
+    $this->task->archive();
+    $this->artisan('tasks:remind')->assertSuccessful();
+    expect($this->subscriber->notifications()->count())->toBe(0);
+});

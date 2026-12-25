@@ -142,7 +142,7 @@ php artisan migrate --force
 
 On the **first deployment only**, run `php artisan db:seed --force` and answer **no** to development data. Run `php artisan optimize` after configuration and migrations. Restart any queue workers with `php artisan queue:restart`.
 
-Add this cron entry with the actual project path so Laravel can clear expired password resets and prune old activity and notifications.
+Add this cron entry with the actual project path to run scheduled jobs. At 09:00 in the application timezone, `tasks:remind` sends inbox notifications to assignees of open tasks due tomorrow or due yesterday. The scheduler also clears expired password resets and prunes old activity and notifications.
 
 ```cron
 * * * * * cd /path/to/lara-collab && php artisan schedule:run >> /dev/null 2>&1

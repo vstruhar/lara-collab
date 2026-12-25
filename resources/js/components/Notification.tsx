@@ -5,6 +5,7 @@ import { ActionIcon, Button, Tooltip, VisuallyHidden } from '@mantine/core';
 import {
   IconAt,
   IconBell,
+  IconCalendarClock,
   IconCheck,
   IconCheckbox,
   IconChecks,
@@ -16,7 +17,13 @@ import { useRef } from 'react';
 import classes from './css/Notification.module.css';
 
 type Inbox = ReturnType<typeof useInbox>;
-const icons = { other: IconBell, mention: IconAt, comment: IconMessageCircle, task: IconCheckbox };
+const icons = {
+  deadline: IconCalendarClock,
+  other: IconBell,
+  mention: IconAt,
+  comment: IconMessageCircle,
+  task: IconCheckbox,
+};
 
 function shortTime(value: string) {
   const date = dayjs(value);
@@ -31,6 +38,7 @@ function shortTime(value: string) {
 export function notificationKind(type = '') {
   if (type.endsWith('MentionedUserNotification')) return 'mention';
   if (type.endsWith('CommentCreatedNotification')) return 'comment';
+  if (type.endsWith('TaskDeadlineNotification')) return 'deadline';
   if (type.endsWith('TaskCreatedNotification')) return 'task';
   return 'other';
 }
