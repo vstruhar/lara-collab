@@ -114,6 +114,7 @@ export type Subtask = Named & {
 };
 
 export type Task = Named & {
+  recurrence: { frequency: 'weekly' | 'monthly'; next_on: string } | null;
   number: number;
   project_id: number;
   group_id: number;
@@ -152,6 +153,7 @@ export type Board = {
 };
 
 export type TaskForm = {
+  recurrence?: Task['recurrence'];
   group_id: string | number | null;
   assigned_to_user_id: string | number | null;
   name: string;

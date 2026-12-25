@@ -39,6 +39,7 @@ class Kernel extends ConsoleKernel
         $schedule->call(fn () => DB::table('mcp_write_receipts')
             ->where('expires_at', '<=', now())->delete())->daily();
 
+        $schedule->command('tasks:repeat')->dailyAt('00:05');
         $schedule->command('project:prune-activities')->dailyAt('03:00');
         $schedule->command('user:prune-notifications')->dailyAt('03:05');
         $schedule->command('tasks:remind')->dailyAt('09:00')->withoutOverlapping();

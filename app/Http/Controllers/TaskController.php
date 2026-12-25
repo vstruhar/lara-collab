@@ -18,6 +18,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\TaskPriority;
+use App\Models\TaskRecurrence;
 use App\Services\PermissionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -162,6 +163,19 @@ class TaskController extends Controller
         $this->authorize('update', [$task, $project]);
 
         return response()->json((new UpdateTask)->update($task, $request->validated()));
+    }
+
+    public function recurrence(Request $request, Project $project, Task $task): JsonResponse
+    {
+        $this->authorize('update', [$task, $project]);
+        $this->authorize('create', [Task::class, $project]);
+
+        $data = $request->validate(TaskRecurrence::rules());
+        abort_unless(array_key_exists('recurrence', $data), 422);
+        TaskRecurrence::schedule($task, $data['recurrence']);
+        TaskUpdated::dispatch($task, 'recurrence');
+
+        return response()->json(['recurrence' => $task->recurrence]);
     }
 
     public function reorder(Request $request, Project $project): JsonResponse

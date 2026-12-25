@@ -88,6 +88,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
         Route::post('{project}/notes/{note}/remove-lock', [NoteController::class, 'removeLock'])->name('notes.remove-lock')->middleware('throttle:note-passcode')->scopeBindings();
 
         Route::prefix('{project}/tasks/{task}')->name('tasks.')->middleware('task.visible')->scopeBindings()->group(function () {
+            Route::put('recurrence', [TaskController::class, 'recurrence'])->name('recurrence');
             Route::get('dependencies', [DependencyController::class, 'index'])->name('dependencies');
             Route::put('dependencies', [DependencyController::class, 'update'])->name('dependencies.update');
 

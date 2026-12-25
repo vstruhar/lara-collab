@@ -20,6 +20,7 @@ import {
 import { DateInput } from '@mantine/dates';
 import dayjs from 'dayjs';
 import Timer from './Timer';
+import Recurrence from './Recurrence';
 import classes from './css/TaskDrawer.module.css';
 
 // Mantine keeps custom option fields at runtime but only exposes the base item type.
@@ -196,6 +197,14 @@ export default function TaskProperties({
         minDate={dayjs().format('YYYY-MM-DD')}
         placeholder='Pick task due date'
       />
+      {can('edit task') && can('create task') && (
+        <Recurrence
+          task={task}
+          data={data}
+          updateValue={updateValue}
+          errors={errors}
+        />
+      )}
       <MultiSelect
         {...field('labels', 'Labels')}
         comboboxProps={dropdownProps}

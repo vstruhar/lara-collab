@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\Event;
 use Lacodix\LaravelModelFilter\Traits\HasFilters;
@@ -101,6 +102,7 @@ class Task extends Model implements AuditableContract, Sortable
         'priority:id,label,color,order',
         'attachments',
         'subtasks',
+        'recurrence',
         'timeLogs.user:id,name',
     ];
 
@@ -247,6 +249,11 @@ class Task extends Model implements AuditableContract, Sortable
     public function attachments(): HasMany
     {
         return $this->hasMany(Attachment::class);
+    }
+
+    public function recurrence(): HasOne
+    {
+        return $this->hasOne(TaskRecurrence::class);
     }
 
     public function subtasks(): HasMany

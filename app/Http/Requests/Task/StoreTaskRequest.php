@@ -4,6 +4,7 @@ namespace App\Http\Requests\Task;
 
 use App\Enums\PricingType;
 use App\Http\Requests\Concerns\SanitizesRichText;
+use App\Models\TaskRecurrence;
 use App\Services\RichTextSanitizer;
 use App\Services\SubtaskService;
 use App\Services\TaskAttachmentService;
@@ -36,6 +37,7 @@ class StoreTaskRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...TaskRecurrence::rules(),
             'name' => ['required', 'string', 'max:255'],
             'group_id' => ['required', 'integer', Rule::exists('task_groups', 'id')
                 ->where('project_id', $this->route('project')->id)

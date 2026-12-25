@@ -27,6 +27,8 @@ Switch between a list and a Kanban board. Open a task to set its priority, assig
 
 Select **Add subtask** below the description to break work into steps. Type a title and press Enter to add another step, or select **Add** to finish. Assign each step to a teammate, drag it into order and check it off when it’s done.
 
+Choose **Repeat** on a task to schedule weekly or monthly copies. The original task controls the schedule. Each copy is due on its creation date and starts with an unchecked checklist. If a run is missed, the next run creates one catch-up copy with its original due date.
+
 Track progress in the task’s progress bar or check the completed count in the list and on Kanban cards. Completing the last subtask leaves the parent task’s status unchanged. Open **History** to see who added, renamed, reassigned, reordered, completed, reopened or deleted subtasks.
 
 | Light | Dark |
@@ -142,7 +144,7 @@ php artisan migrate --force
 
 On the **first deployment only**, run `php artisan db:seed --force` and answer **no** to development data. Run `php artisan optimize` after configuration and migrations. Restart any queue workers with `php artisan queue:restart`.
 
-Add this cron entry with the actual project path to run scheduled jobs. At 09:00 in the application timezone, `tasks:remind` sends inbox notifications to assignees of open tasks due tomorrow or due yesterday. The scheduler also clears expired password resets and prunes old activity and notifications.
+Add this cron entry with the actual project path to run scheduled jobs. At 00:05 in the application timezone, `tasks:repeat` creates scheduled copies. At 09:00, `tasks:remind` sends inbox notifications to assignees of open tasks due tomorrow or due yesterday. The scheduler also clears expired password resets and prunes old activity and notifications.
 
 ```cron
 * * * * * cd /path/to/lara-collab && php artisan schedule:run >> /dev/null 2>&1

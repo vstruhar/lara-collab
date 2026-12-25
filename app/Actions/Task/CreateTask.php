@@ -7,6 +7,7 @@ use App\Events\Task\AttachmentsUploaded;
 use App\Events\Task\TaskCreated;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskRecurrence;
 use App\Services\PermissionService;
 use App\Services\TaskAttachmentService;
 use Illuminate\Http\UploadedFile;
@@ -42,6 +43,8 @@ class CreateTask
                 $data['fixed_price'] = (int) round($data['fixed_price'] * 100);
             }
 
+            // Scheduled and interactive creates share the same per-project task numbers.
+            Project::withArchived()->lockForUpdate()->findOrFail($project->id);
             $priorityId = $data['priority_id'] ?? null;
 
             $task = $project->tasks()->create([
@@ -76,6 +79,10 @@ class CreateTask
 
             if (! empty($data['attachments'])) {
                 $this->uploadAttachments($task, $data['attachments'], false);
+            }
+
+            if (! empty($data['recurrence'])) {
+                TaskRecurrence::schedule($task, $data['recurrence']);
             }
 
             TaskCreated::dispatch($task);
