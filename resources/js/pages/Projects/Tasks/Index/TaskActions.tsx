@@ -1,8 +1,9 @@
 import type { Task as TaskRecord } from '@/types';
 import type { GroupProps } from '@mantine/core';
+import useTaskDrawerStore from '@/hooks/store/useTaskDrawerStore';
 import { openConfirmModal } from '@/components/ConfirmModal';
 import { ActionIcon, Group, Menu, rem } from '@mantine/core';
-import { IconArchive, IconArchiveOff, IconDots } from '@tabler/icons-react';
+import { IconArchive, IconArchiveOff, IconCopy, IconDots } from '@tabler/icons-react';
 import { useForm } from '@inertiajs/react';
 
 export default function TaskActions({ task, ...props }: { task: TaskRecord } & GroupProps) {
@@ -43,7 +44,7 @@ export default function TaskActions({ task, ...props }: { task: TaskRecord } & G
       justify='flex-end'
       {...props}
     >
-      {((can('archive task') && !route().params.archived) ||
+      {(((can('archive task') || can('create task')) && !route().params.archived) ||
         (can('restore task') && route().params.archived)) && (
         <Menu
           withArrow
@@ -66,6 +67,19 @@ export default function TaskActions({ task, ...props }: { task: TaskRecord } & G
             </ActionIcon>
           </Menu.Target>
           <Menu.Dropdown>
+            {can('create task') && !route().params.archived && (
+              <Menu.Item
+                leftSection={
+                  <IconCopy
+                    size={16}
+                    stroke={1.5}
+                  />
+                }
+                onClick={() => useTaskDrawerStore.getState().openCreateTask(task.group_id, task.id)}
+              >
+                Duplicate task
+              </Menu.Item>
+            )}
             {can('restore task') && route().params.archived && (
               <Menu.Item
                 leftSection={

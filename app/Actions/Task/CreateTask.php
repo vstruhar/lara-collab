@@ -7,6 +7,7 @@ use App\Events\Task\AttachmentsUploaded;
 use App\Events\Task\TaskCreated;
 use App\Models\Project;
 use App\Models\Task;
+use App\Services\PermissionService;
 use App\Services\TaskAttachmentService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -14,6 +15,24 @@ use Illuminate\Support\Facades\DB;
 
 class CreateTask
 {
+    public function template(Project $project, Task $task): array
+    {
+        $people = PermissionService::subtaskAssigneeIds($project, $task->hidden_from_clients);
+        $assignee = fn ($id) => $people->containsStrict($id) ? $id : null;
+
+        return $task->only(['name', 'description', 'group_id', 'estimation', 'hidden_from_clients', 'billable']) + [
+            'pricing_type' => $task->pricing_type->value,
+            'fixed_price' => $task->fixed_price === null ? null : $task->fixed_price / 100,
+            'assigned_to_user_id' => $assignee($task->assigned_to_user_id),
+            'priority_id' => $task->priority?->id,
+            'labels' => $task->labels->modelKeys(),
+            'subtasks' => auth()->user()->can('edit task') ? $task->subtasks->map(fn ($item) => [
+                'name' => $item->name,
+                'assigned_to_user_id' => $assignee($item->assigned_to_user_id),
+            ])->all() : [],
+        ];
+    }
+
     public function create(Project $project, array $data): Task
     {
         return DB::transaction(function () use ($project, $data) {

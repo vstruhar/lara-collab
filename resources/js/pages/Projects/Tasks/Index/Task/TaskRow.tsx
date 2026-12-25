@@ -181,7 +181,7 @@ export default function TaskRow({ task, index }: { task: TaskRecord; index: numb
               <Assignee user={user} />
             </div>
           </div>
-          {can('archive task') && (
+          {(can('archive task') || can('create task')) && (
             <TaskActions
               task={task}
               className={classes.actions}

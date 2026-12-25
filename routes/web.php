@@ -51,6 +51,8 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
         Route::post('{project}/task-groups/reorder', [GroupController::class, 'reorder'])->name('task-groups.reorder');
 
         // TASKS
+        Route::get('{project}/tasks/options', [TaskController::class, 'options'])->name('tasks.options');
+        Route::get('{project}/tasks/{task}/template', [TaskController::class, 'template'])->name('tasks.template')->middleware('task.visible')->scopeBindings();
         Route::get('{project}/tasks', [TaskController::class, 'index'])->name('tasks');
         Route::post('{project}/task-groups/{taskGroupId}/tasks/more', [TaskController::class, 'more'])->name('tasks.more');
         Route::post('{project}/tasks', [TaskController::class, 'store'])->name('tasks.store');

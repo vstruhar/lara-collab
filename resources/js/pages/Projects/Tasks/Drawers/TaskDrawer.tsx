@@ -42,6 +42,7 @@ type DrawerProps = Omit<TaskFields, 'errors'> & {
   opened: boolean;
   onClose: () => void;
   processing?: boolean;
+  templatePicker?: React.ReactNode;
   onSubmit?: React.FormEventHandler<HTMLFormElement>;
   editorRef?: React.Ref<EditorHandle>;
   onFieldFocus?: (name: DeferredField) => void;
@@ -58,6 +59,7 @@ export default function TaskDrawer({
   updateValue,
   errors = {},
   processing,
+  templatePicker,
   onSubmit,
   editorRef,
   onFieldFocus,
@@ -195,12 +197,14 @@ export default function TaskDrawer({
       )}
       <form
         ref={formRef}
+        inert={processing}
         className={classes.form}
         data-editing={!!task}
         onSubmit={onSubmit ?? (event => event.preventDefault())}
       >
         <div className={classes.layout}>
           <div className={classes.content}>
+            {templatePicker}
             <TextInput
               label='Name'
               aria-label='Task name'
@@ -225,7 +229,7 @@ export default function TaskDrawer({
               className={classes.editor}
               mt='lg'
               placeholder='Task description'
-              content={task?.description || ''}
+              content={task ? task.description || '' : data.description}
               height={260}
               onChange={content => updateValue('description', content)}
               {...fieldEvents('description')}

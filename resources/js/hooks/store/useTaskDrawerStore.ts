@@ -4,9 +4,9 @@ import { produce } from 'immer';
 import { create } from 'zustand';
 
 type Drawer = {
-  create: { opened: boolean; group_id: number | null };
+  create: { opened: boolean; group_id: number | null; template?: number };
   edit: { opened: boolean; task: Partial<Task> };
-  openCreateTask(groupId?: number | null): void;
+  openCreateTask(groupId?: number | null, template?: number): void;
   openEditTask(task: Task): void;
   closeCreateTask(): void;
   closeEditTask(): void;
@@ -20,11 +20,10 @@ const useTaskDrawerStore = create<Drawer>((set, get) => ({
     opened: false,
     task: {},
   },
-  openCreateTask: (groupId = null) => {
+  openCreateTask: (groupId = null, template) => {
     return set(
       produce<Drawer>(state => {
-        state.create.opened = true;
-        state.create.group_id = groupId;
+        state.create = { opened: true, group_id: groupId, ...(template && { template }) };
       })
     );
   },

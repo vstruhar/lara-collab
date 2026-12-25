@@ -73,6 +73,26 @@ class TaskController extends Controller
         ]);
     }
 
+    public function options(Request $request, Project $project): JsonResponse
+    {
+        $this->authorize('viewAny', [Task::class, $project]);
+
+        $tasks = $project->tasks()->visibleTo($request->user())->searchByQueryString()
+            ->withoutGlobalScope('ordered')->latest('id')->limit(40)->get(['id', 'number', 'name']);
+
+        return response()->json($tasks->map(fn ($task) => [
+            'value' => (string) $task->id, 'label' => "#{$task->number} · {$task->name}",
+        ]));
+    }
+
+    public function template(Project $project, Task $task): JsonResponse
+    {
+        $this->authorize('viewAny', [Task::class, $project]);
+        $this->authorize('create', [Task::class, $project]);
+
+        return response()->json((new CreateTask)->template($project, $task));
+    }
+
     public function more(Request $request, Project $project, int $taskGroupId): JsonResponse
     {
         $this->authorize('viewAny', [Task::class, $project]);

@@ -71,7 +71,7 @@ export default function TaskCard({ task, index }: { task: TaskRecord; index: num
                   </Text>
                 </Group>
               )}
-              {can('archive task') && (
+              {(can('archive task') || can('create task')) && (
                 <TaskActions
                   task={task}
                   className={classes.actions}
