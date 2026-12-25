@@ -13,10 +13,6 @@ class HistoryController extends Controller
 {
     public function index(Request $request, Project $project, Task $task, TaskHistoryService $history): JsonResponse
     {
-        if ((int) $task->project_id !== (int) $project->id) {
-            abort(404);
-        }
-
         $this->authorize('viewAny', [Task::class, $project]);
 
         return response()->json(

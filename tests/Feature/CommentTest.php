@@ -122,3 +122,19 @@ it('lets a client with project access create a comment', function () {
         ])->assertOk()
         ->assertJsonPath('comment.content', 'Client comment');
 });
+
+it('prevents a client from opening or commenting on a task from another company', function () {
+    $client = User::factory()->create()->assignRole('client');
+    $client->clientCompanies()->attach($this->project->client_company_id);
+    ['project' => $other, 'task' => $task] = createProjectWithTask();
+    $comment = $task->comments()->create(['user_id' => $this->admin->id, 'content' => 'Private feedback']);
+    $params = [$this->project, $task];
+
+    $this->actingAs($client);
+    $this->getJson(route('projects.tasks.comments', [$other, $task]))->assertForbidden();
+    $this->getJson(route('projects.tasks.open', $params))->assertNotFound();
+    $this->getJson(route('projects.tasks.comments', $params))->assertNotFound();
+    $this->postJson(route('projects.tasks.comments.store', $params), ['content' => 'Client comment'])->assertNotFound();
+
+    expect($task->comments()->sole()->id)->toBe($comment->id);
+});

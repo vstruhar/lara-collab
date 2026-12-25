@@ -364,6 +364,11 @@ it('archives and restores a task', function () {
 
     expect(Task::withArchived()->find($this->task->id)->archived_at)->not->toBeNull();
 
+    ['project' => $other] = createProjectWithTask();
+    $this->postJson(route('projects.tasks.restore', [$other, $this->task]))->assertNotFound();
+    expect($this->task->refresh()->archived_at)->not->toBeNull();
+    Event::assertNotDispatched(TaskRestored::class);
+
     $this->from(route('projects.tasks', $this->project))
         ->post(route('projects.tasks.restore', [$this->project, $this->task]))
         ->assertRedirect(route('projects.tasks', $this->project))
@@ -374,20 +379,30 @@ it('archives and restores a task', function () {
     Event::assertDispatched(TaskRestored::class);
 });
 
-it('requires the task to belong to the project on task and comment routes', function () {
+it('requires the task to belong to the project on task and nested routes', function (string $role) {
     ['task' => $otherTask] = createProjectWithTask();
-    $developer = User::factory()->create();
-    $developer->assignRole('developer');
-    $this->project->users()->attach($developer);
-    $this->actingAs($developer);
+    $member = User::factory()->create()->assignRole($role);
+    $this->project->users()->attach($member);
+    $this->actingAs($member);
 
     $target = [$this->project, $otherTask];
 
     $this->get(route('projects.tasks.open', $target))->assertNotFound();
     $this->putJson(route('projects.tasks.update', $target), ['name' => 'Changed'])->assertNotFound();
     $this->getJson(route('projects.tasks.comments', $target))->assertNotFound();
-    $this->postJson(route('projects.tasks.comments.store', $target))->assertNotFound();
-});
+    $this->postJson(route('projects.tasks.comments.store', $target), ['content' => 'New comment'])->assertNotFound();
+    $this->postJson(route('projects.tasks.complete', $target), ['completed' => true])->assertNotFound();
+    $this->postJson(route('projects.tasks.subtasks.store', $target), ['name' => 'Draft'])->assertNotFound();
+    $this->postJson(route('projects.tasks.time-logs.store', $target), ['minutes' => 45])->assertNotFound();
+    $this->postJson(route('projects.tasks.time-logs.timer.start', $target))->assertNotFound();
+    $this->deleteJson(route('projects.tasks.destroy', $target))->assertNotFound();
+
+    expect($otherTask->refresh()->name)->toBe('Homepage')
+        ->and($otherTask->completed_at)->toBeNull()
+        ->and($otherTask->archived_at)->toBeNull()
+        ->and($otherTask->subtasks)->toBeEmpty()
+        ->and($otherTask->timeLogs)->toBeEmpty();
+})->with(['developer', 'manager']);
 
 it('distinguishes overdue, due today, undated and completed tasks on the board', function () {
     $this->freezeTime();

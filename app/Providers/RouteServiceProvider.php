@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Models\ClientCompany;
 use App\Models\Project;
-use App\Models\Task;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
 use Illuminate\Http\Request;
@@ -41,10 +40,10 @@ class RouteServiceProvider extends ServiceProvider
                 ->findOrFail($value);
         });
 
-        Route::model('task', Task::class, function ($value) {
-            return Task::where('id', $value)
+        Route::bind('task', function ($value, $route) {
+            return $route->parameter('project')->tasks()
                 ->when(auth()->user()->isAdmin(), fn ($query) => $query->withArchived())
-                ->firstOrFail();
+                ->findOrFail($value);
         });
 
         RateLimiter::for('api', function (Request $request) {
