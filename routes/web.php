@@ -19,6 +19,7 @@ use App\Http\Controllers\Settings\OwnerCompanyController;
 use App\Http\Controllers\Settings\RoleController;
 use App\Http\Controllers\Settings\TaskPriorityController;
 use App\Http\Controllers\Task\AttachmentController;
+use App\Http\Controllers\Task\BulkTaskController;
 use App\Http\Controllers\Task\CommentController;
 use App\Http\Controllers\Task\GroupController;
 use App\Http\Controllers\Task\HistoryController;
@@ -63,6 +64,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 
         Route::post('{project}/tasks/{task}/complete', [TaskController::class, 'complete'])->name('tasks.complete')->middleware('task.visible')->scopeBindings();
         Route::post('{project}/tasks/reorder', [TaskController::class, 'reorder'])->name('tasks.reorder');
+        Route::post('{project}/tasks/bulk', BulkTaskController::class)->name('tasks.bulk');
         Route::post('{project}/tasks/move', [TaskController::class, 'move'])->name('tasks.move');
 
         Route::prefix('{project}/tasks/{task}/subtasks')->name('tasks.subtasks.')

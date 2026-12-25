@@ -9,6 +9,7 @@ import { Draggable } from '@hello-pangea/dnd';
 import { Avatar, Checkbox, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconCalendar, IconFlagFilled, IconGripVertical } from '@tabler/icons-react';
 import dayjs from 'dayjs';
+import { useSelection } from '../BulkActions';
 import TaskActions from '../TaskActions';
 import SubtaskCount from '../../SubtaskCount';
 import classes from '../css/TaskList.module.css';
@@ -53,6 +54,7 @@ function Assignee({ user }: { user: Person | null }) {
 export default function TaskRow({ task, index }: { task: TaskRecord; index: number }) {
   const complete = useTasksStore(state => state.complete);
   const openEditTask = useTaskDrawerStore(state => state.openEditTask);
+  const selection = useSelection(task, classes.check);
   const { assigned_to_user: user, priority } = task;
   const due = task.due_on?.slice(0, 10);
   const done = task.completed_at !== null;
@@ -84,16 +86,18 @@ export default function TaskRow({ task, index }: { task: TaskRecord; index: numb
               <IconGripVertical size={17} />
             </div>
           )}
-          <Checkbox
-            className={classes.check}
-            size='sm'
-            radius='xl'
-            color='green'
-            checked={done}
-            disabled={!can('complete task')}
-            aria-label={`Complete ${task.name}`}
-            onChange={event => complete(task, event.currentTarget.checked)}
-          />
+          {selection ?? (
+            <Checkbox
+              className={classes.check}
+              size='sm'
+              radius='xl'
+              color='green'
+              checked={done}
+              disabled={!can('complete task')}
+              aria-label={`Complete ${task.name}`}
+              onChange={event => complete(task, event.currentTarget.checked)}
+            />
+          )}
           <div className={classes.content}>
             <UnstyledButton
               className={classes.open}

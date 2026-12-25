@@ -18,6 +18,7 @@ import { EditTaskDrawer } from './Drawers/EditTaskDrawer';
 import ArchivedItems from './Index/Archive/ArchivedItems';
 import TaskList from './Index/TaskList';
 import FiltersDrawer from './Index/FiltersDrawer';
+import { TaskSelection, BulkActions } from './Index/BulkActions';
 import Header from './Index/Header';
 import CreateTasksGroupModal from './Index/Modals/CreateTasksGroupModal';
 import TaskGroup from './Index/TaskGroup';
@@ -68,8 +69,9 @@ const TasksIndex = () => {
   };
 
   return (
-    <>
+    <TaskSelection key={url}>
       <Header openDrawer={drawer.open} />
+      <BulkActions tasks={tasks} />
 
       {can('create task') && <CreateTaskDrawer />}
       <EditTaskDrawer />
@@ -149,7 +151,7 @@ const TasksIndex = () => {
           onClose={drawer.close}
         />
       </Grid>
-    </>
+    </TaskSelection>
   );
 };
 

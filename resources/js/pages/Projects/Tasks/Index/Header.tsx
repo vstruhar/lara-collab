@@ -9,6 +9,7 @@ import { reloadWithQuery } from '@/utils/route';
 import { Link, usePage } from '@inertiajs/react';
 import { Button, Text, Title, UnstyledButton } from '@mantine/core';
 import { IconFilter, IconLayoutKanban, IconList, IconNote, IconPlus } from '@tabler/icons-react';
+import { SelectTasks } from './BulkActions';
 import classes from './css/Header.module.css';
 
 export default function Header({ openDrawer }: { openDrawer: () => void }) {
@@ -75,6 +76,7 @@ export default function Header({ openDrawer }: { openDrawer: () => void }) {
         </Button>
         {(hasFilters || prioritySort) && <ClearFiltersButton />}
         <ArchivedFilterButton />
+        <SelectTasks />
         <div
           className={classes.views}
           role='group'

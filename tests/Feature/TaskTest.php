@@ -563,3 +563,42 @@ it('ignores cards that left the destination before a drag was saved', function (
         ->toBe($before->only('group_id', 'order_column', 'ordered_at'));
     Event::assertDispatched(TaskGroupChanged::class, fn ($event) => $event->taskIds === [$this->task->id]);
 });
+
+it('assigns, labels, moves, completes and archives a task selection without replacing existing labels', function () {
+    $next = $this->project->taskGroups()->create(['name' => 'Review']);
+    $other = $this->task->replicate();
+    $other->fill(['number' => 2])->save();
+    $first = Label::create(['name' => 'Old', 'color' => '#123456']);
+    $label = Label::create(['name' => 'Review', 'color' => '#123456']);
+    $other->labels()->attach($first);
+    $first->archive();
+    $ids = [$this->task->id, $other->id];
+    foreach (['assign' => $this->admin->id, 'move' => $next->id, 'label' => $label->id, 'complete' => null, 'archive' => null] as $action => $value) {
+        $this->post(route('projects.tasks.bulk', $this->project), compact('ids', 'action', 'value'))
+            ->assertSessionHasNoErrors()->assertRedirect();
+    }
+    foreach (Task::onlyArchived()->whereKey($ids)->get() as $task) {
+        expect($task->group_id)->toBe($next->id)
+            ->and($task->assigned_to_user_id)->toBe($this->admin->id)
+            ->and($task->completed_at)->not->toBeNull()
+            ->and($task->labels->contains($label))->toBeTrue();
+    }
+    $first->unArchive();
+    expect(Task::onlyArchived()->count())->toBe(2)->and($other->labels()->count())->toBe(2);
+});
+
+it('rejects a whole batch on invalid, hidden or unauthorized selections', function () {
+    $foreign = createProjectWithTask();
+    $url = route('projects.tasks.bulk', $this->project);
+    $ids = [$this->task->id, $foreign['task']->id];
+    $this->postJson($url, ['ids' => $ids, 'action' => 'archive'])->assertUnprocessable();
+    $this->postJson($url, ['ids' => [$this->task->id], 'action' => 'move', 'value' => $foreign['group']->id])->assertUnprocessable();
+    $client = User::factory()->create()->assignRole('client');
+    $this->project->clientCompany->clients()->attach($client);
+    resetPermissionServiceCache();
+    $this->actingAs($client)->postJson($url, ['ids' => [$this->task->id], 'action' => 'archive'])->assertForbidden();
+    $client->givePermissionTo('complete task');
+    $this->task->update(['hidden_from_clients' => true]);
+    $this->postJson($url, ['ids' => [$this->task->id], 'action' => 'complete'])->assertUnprocessable();
+    expect(Task::count())->toBe(2)->and($this->task->fresh()->completed_at)->toBeNull();
+});

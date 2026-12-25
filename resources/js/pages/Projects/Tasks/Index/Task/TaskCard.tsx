@@ -8,12 +8,14 @@ import { getInitials } from '@/utils/user';
 import { Draggable } from '@hello-pangea/dnd';
 import { Avatar, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconCalendar, IconCircleCheck, IconFlag } from '@tabler/icons-react';
+import { useSelection } from '../BulkActions';
 import TaskActions from '../TaskActions';
 import SubtaskCount from '../../SubtaskCount';
 import classes from './css/TaskCard.module.css';
 
 export default function TaskCard({ task, index }: { task: TaskRecord; index: number }) {
   const { openEditTask } = useTaskDrawerStore();
+  const selection = useSelection(task);
   const { assigned_to_user: user, priority } = task;
   const due = task.due_on?.slice(0, 10);
   const done = task.completed_at !== null;
@@ -42,6 +44,7 @@ export default function TaskCard({ task, index }: { task: TaskRecord; index: num
               wrap='nowrap'
               className={classes.meta}
             >
+              {selection}
               <span className={classes.number}>#{task.number}</span>
               <SubtaskCount items={task.subtasks} />
               {done && (
