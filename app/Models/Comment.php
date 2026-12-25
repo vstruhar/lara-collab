@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Str;
 
 class Comment extends Model
 {
@@ -40,6 +41,13 @@ class Comment extends Model
 
         return $this->internal && (! self::canViewInternal($user)
             || ! Project::visibleTo($user)->whereKey($this->task->project_id)->exists());
+    }
+
+    public function plainText(): string
+    {
+        $spaced = str_replace(['</p>', '<br>', '<br />', '</li>'], ' ', $this->content);
+
+        return Str::squish(html_entity_decode(strip_tags($spaced)));
     }
 
     protected function content(): Attribute

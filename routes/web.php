@@ -14,6 +14,7 @@ use App\Http\Controllers\MyWork\MyWorkTaskController;
 use App\Http\Controllers\Note\NoteController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\Settings\LabelController;
 use App\Http\Controllers\Settings\OwnerCompanyController;
 use App\Http\Controllers\Settings\RoleController;
@@ -34,6 +35,7 @@ Route::redirect('/', 'dashboard');
 
 Route::group(['middleware' => ['auth:sanctum']], function () {
     // Dashboard
+    Route::get('search', SearchController::class)->name('search');
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Projects

@@ -5,21 +5,46 @@ import useAuthorization from '@/hooks/useAuthorization';
 import { Link } from '@inertiajs/react';
 import { CloseButton, Modal, UnstyledButton } from '@mantine/core';
 import { useDisclosure, useHotkeys } from '@mantine/hooks';
-import { IconCornerDownLeft, IconFolder, IconSearch } from '@tabler/icons-react';
+import {
+  IconCornerDownLeft,
+  IconFolder,
+  IconSearch,
+  IconCheckbox,
+  IconMessage,
+  IconLock,
+} from '@tabler/icons-react';
 import axios from 'axios';
 import { useEffect, useId, useRef, useState } from 'react';
 import classes from './css/PageSearch.module.css';
 
+type SearchTask = Named & { number: number; project: Named };
+type SearchResults = {
+  tasks: SearchTask[];
+  comments: { id: number; internal: boolean; excerpt: string; task: SearchTask }[];
+};
+
 export default function PageSearch({ sections }: { sections: Section[] }) {
   const { can } = useAuthorization();
   const includeProjects = can('view projects') && can('view tasks');
-  const label = includeProjects ? 'Search pages and projects' : 'Search pages';
+  const includeTasks = can('view tasks');
+  const label = [
+    'Search pages',
+    includeProjects && 'projects',
+    includeTasks && 'tasks',
+    includeTasks && can('view comments') && 'comments',
+  ]
+    .filter(Boolean)
+    .join(', ');
   const [opened, { open, close }] = useDisclosure();
   const [projects, setProjects] = useState<
     { label: string; link: string; icon: TablerIcon; parent: string }[] | null
   >(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
+  const [resultsFor, setResultsFor] = useState<{ term: string; data: SearchResults | null }>();
+  const term = query.trim();
+  const searchWork = includeTasks && !!term;
+  const work = searchWork && resultsFor?.term === term ? resultsFor.data : undefined;
   const [index, setIndex] = useState(0);
   const results = useRef<HTMLDivElement>(null);
   const listId = useId();
@@ -48,6 +73,25 @@ export default function PageSearch({ sections }: { sections: Section[] }) {
     return () => controller.abort();
   }, [opened, includeProjects]);
 
+  useEffect(() => {
+    if (!opened || !searchWork) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      axios
+        .get<SearchResults>(route('search'), { params: { q: term }, signal: controller.signal })
+        .then(({ data }) => {
+          if (!controller.signal.aborted) setResultsFor({ term, data });
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setResultsFor({ term, data: null });
+        });
+    }, 220);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [opened, searchWork, term]);
+
   const pages = sections.flatMap(section =>
     section.items.flatMap<{ label: string; link: string; icon: TablerIcon; parent?: string }>(
       item =>
@@ -61,6 +105,26 @@ export default function PageSearch({ sections }: { sections: Section[] }) {
     const name = [page.parent, page.label].filter(Boolean).join(' / ').toLowerCase();
     return terms.every(term => name.includes(term));
   });
+
+  if (work) {
+    for (const task of work.tasks) {
+      matches.push({
+        label: `#${task.number} ${task.name}`,
+        parent: task.project.name,
+        link: route('projects.tasks.open', [task.project.id, task.id]),
+        icon: IconCheckbox,
+      });
+    }
+    for (const comment of work.comments) {
+      const { task } = comment;
+      matches.push({
+        label: (comment.internal ? 'Team only · ' : '') + comment.excerpt,
+        parent: `${task.project.name} · #${task.number} ${task.name}`,
+        link: route('projects.tasks.open', [task.project.id, task.id]) + '?comment=' + comment.id,
+        icon: comment.internal ? IconLock : IconMessage,
+      });
+    }
+  }
 
   function reset(value: string) {
     setQuery(value);
@@ -100,6 +164,7 @@ export default function PageSearch({ sections }: { sections: Section[] }) {
           reset('');
           setProjects(null);
           setFailed(false);
+          setResultsFor(undefined);
         }}
         aria-label={label}
         withCloseButton={false}
@@ -124,6 +189,7 @@ export default function PageSearch({ sections }: { sections: Section[] }) {
             spellCheck={false}
             placeholder={label}
             aria-label={label}
+            maxLength={120}
             value={query}
             onChange={event => reset(event.target.value)}
             onKeyDown={navigate}
@@ -170,16 +236,20 @@ export default function PageSearch({ sections }: { sections: Section[] }) {
             </Link>
           ))}
         </div>
-        {(failed || !matches.length) && (
+        {(failed || (searchWork && !work) || !matches.length) && (
           <p
             className={classes.empty}
             role='status'
           >
             {failed
               ? 'Could not load projects'
-              : includeProjects && !projects
-                ? 'Loading projects…'
-                : 'No results found'}
+              : work === null
+                ? 'Could not search tasks'
+                : searchWork && !work
+                  ? 'Searching…'
+                  : includeProjects && !projects
+                    ? 'Loading projects…'
+                    : 'No results found'}
           </p>
         )}
         <div

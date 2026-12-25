@@ -36,7 +36,7 @@ Track progress in the task’s progress bar or check the completed count in the 
 
 ### Catch up across projects
 
-My tasks groups your assignments by project and lets you filter by deadline. Search Activity for a comment or narrow the feed to one project to see what changed.
+My tasks groups your assignments by project and lets you filter by deadline. Search Activity for a comment or narrow the feed to one project to see what changed. Press **Cmd/Ctrl + K** to search pages, projects, task titles, task numbers and comments. Selecting a comment opens it in the task discussion.
 
 | Light | Dark |
 | --- | --- |
@@ -54,7 +54,7 @@ Compare logged hours, expenses and profit by project and person. Use the daily r
 
 ## Local setup
 
-Use PHP 8.4 or later with PDO MySQL, Composer, MySQL, and Node.js 22.12 or later with npm.
+Use PHP 8.4 or later with PDO MySQL, Composer, MySQL 8 or later, and Node.js 22.12 or later with npm.
 
 ### 1. Install the application
 

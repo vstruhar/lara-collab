@@ -7,3 +7,9 @@
     margin: 0;
   }
 }
+
+.selected {
+  border-inline-start: 3px solid var(--mantine-primary-color-filled);
+  padding-inline-start: 12px;
+  scroll-margin-block-start: 80px;
+}

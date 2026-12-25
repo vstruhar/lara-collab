@@ -31,11 +31,17 @@ export default function Comments({ task }: { task: Task }) {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [comment, setComment] = useState('');
+  const selectedId = Number(new URLSearchParams(location.search).get('comment'));
+  const selected = useRef<HTMLDivElement>(null);
   const editorRef = useRef<EditorHandle>(null);
 
   useEffect(() => {
     fetchComments(task, () => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (!loading) selected.current?.scrollIntoView({ block: 'center' });
+  }, [loading, selectedId]);
 
   return (
     <Box>
@@ -116,7 +122,11 @@ export default function Comments({ task }: { task: Task }) {
           mt='md'
         >
           {comments.map(comment => (
-            <div key={comment.id}>
+            <div
+              key={comment.id}
+              ref={comment.id === selectedId ? selected : null}
+              className={comment.id === selectedId ? classes.selected : undefined}
+            >
               <Group justify='space-between'>
                 <Group>
                   <Avatar
