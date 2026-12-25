@@ -90,6 +90,8 @@ it('creates a project with the default task groups', function () {
         'default_pricing_type' => 'hourly',
         'client_company_id' => $this->company->id,
         'rate' => 50,
+        'budget_hours' => 120,
+        'budget_amount' => 6000.05,
         'users' => [],
     ])->assertRedirect(route('projects.index'))
         ->assertSessionHas('flash.type', 'success');
@@ -98,6 +100,8 @@ it('creates a project with the default task groups', function () {
 
     expect($project)->not->toBeNull()
         ->and($project->rate)->toBe(5000)
+        ->and($project->budget_amount)->toBe(600005)
+        ->and((float) $project->budget_hours)->toBe(120.0)
         ->and($project->taskGroups()->findOrFail($project->mcp_work_group_id)->name)->toBe('In progress')
         ->and($project->taskGroups()->findOrFail($project->mcp_review_group_id)->name)->toBe('QA')
         ->and($project->taskGroups()->findOrFail($project->mcp_done_group_id)->name)->toBe('Done')
@@ -243,4 +247,39 @@ it('keeps task work, files, subscribers, notes and invoices connected to the rig
         ->and($file->user->is($member))->toBeTrue()
         ->and($file->task->invoice->is($invoice))->toBeTrue()
         ->and($other['company']->invoices)->toBeEmpty();
+});
+
+it('tracks hours and billable charges without multiplying fixed prices or sharing budgets with clients', function () {
+    $fields = [
+        'name' => $this->project->name,
+        'client_company_id' => $this->company->id,
+        'default_pricing_type' => 'hourly',
+        'users' => [],
+        'rate' => 50,
+        'budget_amount' => 95.25,
+        'budget_hours' => 2.5,
+    ];
+    $this->put(route('projects.update', $this->project), $fields)->assertSessionHasNoErrors();
+    $task = $this->project->tasks()->first();
+    $task->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 91]);
+    $fixed = $task->replicate();
+    $fixed->fill(['number' => 2, 'pricing_type' => 'fixed', 'fixed_price' => 3000])->save();
+    foreach ([20, 30] as $minutes) {
+        $fixed->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => $minutes]);
+    }
+    $fixed->archive();
+    $this->get(route('projects.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('items.0.budget.hours', 2.5)->where('items.0.budget.minutes', 141)
+        ->where('items.0.budget.amount', 9525)->where('items.0.budget.charges', 10600));
+    $this->get(route('projects.edit', $this->project))->assertInertia(fn (Assert $page) => $page
+        ->where('item.budget_amount', 9525));
+    $this->putJson(route('projects.update', $this->project), ['budget_hours' => -1, 'budget_amount' => 0] + $fields)
+        ->assertJsonValidationErrors(['budget_hours', 'budget_amount']);
+
+    $client = User::factory()->create()->assignRole('client');
+    $client->clientCompanies()->attach($this->company);
+    $this->actingAs($client)->get(route('projects.index'))->assertInertia(fn (Assert $page) => $page
+        ->has('items', 1)->missing('items.0.budget'));
+    $this->get(route('projects.tasks', $this->project))->assertInertia(fn (Assert $page) => $page
+        ->missing('project.budget_amount')->missing('project.budget_hours'));
 });

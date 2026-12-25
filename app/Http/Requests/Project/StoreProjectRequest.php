@@ -35,6 +35,8 @@ class StoreProjectRequest extends FormRequest
             'description' => 'string|nullable',
             'default_pricing_type' => ['required', 'string', Rule::enum(PricingType::class)],
             'client_company_id' => 'required|integer|exists:client_companies,id',
+            'budget_hours' => 'nullable|numeric|decimal:0,2|between:0.01,999999.99',
+            'budget_amount' => 'nullable|numeric|decimal:0,2|between:0.01,42949672.95',
             'rate' => 'numeric|min:0|nullable',
             'users' => 'array',
         ];

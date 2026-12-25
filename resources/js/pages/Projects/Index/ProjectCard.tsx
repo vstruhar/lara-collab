@@ -1,8 +1,9 @@
 import type { ProjectSummary } from '@/types';
 import ProjectFolder from '@/components/ProjectFolder';
+import { money } from '@/utils/currency';
 import { getInitials } from '@/utils/user';
 import { Link } from '@inertiajs/react';
-import { Avatar, Progress, Spoiler, Tooltip } from '@mantine/core';
+import { Avatar, Progress, Spoiler, Tooltip, Text } from '@mantine/core';
 import { IconCircleCheck, IconClockExclamation } from '@tabler/icons-react';
 import ToggleFavorite from './FavoriteToggle';
 import ProjectCardActions from './ProjectCardActions';
@@ -54,6 +55,49 @@ function Team({ users }: { users: ProjectSummary['users_with_access'] }) {
         </Tooltip>
       )}
     </Avatar.Group>
+  );
+}
+
+function Budget({
+  used,
+  limit,
+  currency,
+}: {
+  used: number;
+  limit: number;
+  currency?: string | null;
+}) {
+  const percent = (used / limit) * 100;
+  const format = (n: number) =>
+    currency === undefined
+      ? n.toFixed(2) + ' h'
+      : currency
+        ? money(n, currency)
+        : (n / 100).toFixed(2);
+  const warning =
+    percent >= 100 ? 'var(--danger)' : percent >= 80 ? 'light-dark(#974800, #ffbb71)' : 'dimmed';
+  return (
+    <>
+      <Text
+        size='xs'
+        mt={10}
+        fw={500}
+        c={warning}
+        style={{ fontVariantNumeric: 'tabular-nums' }}
+      >
+        {format(used)} of {format(limit)}
+        {percent >= 100 ? ' · Limit reached' : percent >= 80 ? ' · Near limit' : ''}
+      </Text>
+      <Progress
+        aria-label={currency === undefined ? 'Hours budget used' : 'Billing budget used'}
+        mt={5}
+        className={classes.track}
+        color={percent >= 100 ? 'red' : percent >= 80 ? 'orange' : 'teal'}
+        value={Math.min(100, percent)}
+        size={5}
+        radius='xl'
+      />
+    </>
   );
 }
 
@@ -129,6 +173,19 @@ export default function ProjectCard({ item, list }: { item: ProjectSummary; list
           mt={8}
           className={classes.track}
         />
+        {item.budget?.hours && (
+          <Budget
+            used={item.budget.minutes / 60}
+            limit={item.budget.hours}
+          />
+        )}
+        {item.budget?.amount && (
+          <Budget
+            used={item.budget.charges}
+            limit={item.budget.amount}
+            currency={item.budget.currency}
+          />
+        )}
       </div>
 
       <Team users={item.users_with_access} />

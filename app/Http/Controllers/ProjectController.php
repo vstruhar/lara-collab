@@ -30,11 +30,13 @@ class ProjectController extends Controller
                     ->visibleTo($request->user())
                     ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
                     ->with([
-                        'clientCompany:id,name',
+                        'clientCompany:id,name,currency_id',
+                        'clientCompany.currency:id,code',
                         'clientCompany.clients:id,name,avatar',
                         'users:id,name,avatar',
                     ])
                     ->withTaskCountsFor($request->user())
+                    ->withBudgetUsageFor($request->user())
                     ->withExists('favoritedByAuthUser AS favorite')
                     ->orderBy('favorite', 'desc')
                     ->orderBy('name', 'asc')
@@ -62,6 +64,10 @@ class ProjectController extends Controller
 
         $data['rate'] = (int) round(($data['rate'] ?? 0) * 100);
 
+        if (isset($data['budget_amount'])) {
+            $data['budget_amount'] = (int) round($data['budget_amount'] * 100);
+        }
+
         $project = Project::create($data);
 
         $project->users()->attach($data['users']);
@@ -80,7 +86,7 @@ class ProjectController extends Controller
     public function edit(Project $project)
     {
         return Inertia::render('Projects/Form', [
-            'item' => $project->loadMissing('users:id'),
+            'item' => $project->loadMissing('users:id')->makeVisible(['budget_hours', 'budget_amount']),
             'dropdowns' => [
                 'groups' => $project->taskGroups()->get(['id', 'name']),
                 'companies' => ClientCompany::dropdownValues(),
@@ -94,6 +100,9 @@ class ProjectController extends Controller
     {
         $data = $request->validated();
 
+        if (isset($data['budget_amount'])) {
+            $data['budget_amount'] = (int) round($data['budget_amount'] * 100);
+        }
         if (array_key_exists('rate', $data)) {
             $data['rate'] = (int) round($data['rate'] * 100);
         }

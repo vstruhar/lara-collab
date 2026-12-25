@@ -42,9 +42,13 @@ class Project extends Model implements AuditableContract
         'mcp_work_group_id',
         'mcp_review_group_id',
         'mcp_done_group_id',
+        'budget_hours',
+        'budget_amount',
         'rate',
         'client_company_id',
     ];
+
+    protected $hidden = ['budget_hours', 'budget_amount'];
 
     protected $searchable = [
         'name',
@@ -77,6 +81,27 @@ class Project extends Model implements AuditableContract
             'tasks AS all_tasks_count' => fn ($tasks) => $tasks->visibleTo($user),
             'tasks AS completed_tasks_count' => fn ($tasks) => $tasks->visibleTo($user)->whereNotNull('completed_at'),
             'tasks AS overdue_tasks_count' => fn ($tasks) => $tasks->visibleTo($user)->whereNull('completed_at')->whereDate('due_on', '<', today()),
+        ]);
+    }
+
+    public function scopeWithBudgetUsageFor(Builder $query, User $user): void
+    {
+        if (! $user->can('edit project') || ! $user->can('view time logs')) {
+            return;
+        }
+
+        $tasks = Task::visibleTo($user)->withArchived()->withoutGlobalScope('ordered')
+            ->whereColumn('project_id', 'projects.id');
+        $minutes = (clone $tasks)->join('time_logs', 'time_logs.task_id', '=', 'tasks.id')
+            ->selectRaw('SUM(time_logs.minutes)');
+
+        $query->addSelect([
+            'logged_minutes' => (clone $minutes)->whereNotNull('projects.budget_hours'),
+            'billable_minutes' => $minutes->whereNotNull('projects.budget_amount')
+                ->where('billable', true)->where('pricing_type', PricingType::HOURLY),
+            'fixed_charges' => $tasks->whereNotNull('projects.budget_amount')
+                ->where('billable', true)->where('pricing_type', PricingType::FIXED)
+                ->selectRaw('SUM(tasks.fixed_price)'),
         ]);
     }
 

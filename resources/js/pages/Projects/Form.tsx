@@ -26,6 +26,8 @@ type ProjectProps = {
       description: string | null;
       client_company_id: number;
       rate: number | null;
+      budget_hours: string | null;
+      budget_amount: number | null;
       users: Named[];
     };
   workflowDefaults: Record<Workflow, string | null>;
@@ -63,6 +65,8 @@ const ProjectForm = ({
       description: item?.description || '',
       default_pricing_type: (item?.default_pricing_type || PricingType.HOURLY) as string | null,
       client_company_id: (item?.client_company_id || '') as string | number | null,
+      budget_hours: (item?.budget_hours || '') as number | string,
+      budget_amount: (item?.budget_amount ? item.budget_amount / 100 : '') as number | string,
       rate: ((item?.rate ?? 0) / 100) as number | string,
       users: item?.users.map(i => i.id.toString()) ?? [],
     }
@@ -156,6 +160,45 @@ const ProjectForm = ({
           value={form.data.rate}
           onChange={value => updateValue('rate', value)}
           error={form.errors.rate}
+        />
+      </SimpleGrid>
+      <Text
+        mt='lg'
+        fw={600}
+      >
+        Project budget
+      </Text>
+      <Text
+        size='sm'
+        c='dimmed'
+      >
+        Hours include all logged time. Charges include billable hours at the project rate and
+        billable fixed prices, including archived work.
+      </Text>
+      <SimpleGrid
+        cols={{ base: 1, xs: 2 }}
+        mt='sm'
+      >
+        <NumberInput
+          label='Hours budget'
+          placeholder='No limit'
+          suffix=' h'
+          decimalScale={2}
+          allowNegative={false}
+          value={form.data.budget_hours}
+          onChange={value => updateValue('budget_hours', value)}
+          error={form.errors.budget_hours}
+        />
+        <NumberInput
+          label='Billing budget'
+          placeholder='No limit'
+          prefix={currencySymbol}
+          decimalScale={2}
+          fixedDecimalScale
+          allowNegative={false}
+          value={form.data.budget_amount}
+          onChange={value => updateValue('budget_amount', value)}
+          error={form.errors.budget_amount}
         />
       </SimpleGrid>
       <Text

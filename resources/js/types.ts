@@ -32,6 +32,13 @@ export type ProjectSummary = Named & {
   description: string | null;
   favorite: boolean;
   client_company: Named;
+  budget?: {
+    hours: number | null;
+    minutes: number;
+    amount: number | null;
+    charges: number;
+    currency: string | null;
+  };
   users_with_access: (Person & { roles: string[]; reason: string })[];
   all_tasks_count: number;
   completed_tasks_count: number;
