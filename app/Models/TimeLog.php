@@ -23,6 +23,17 @@ class TimeLog extends Model
         'minutes' => 'integer',
     ];
 
+    public static function runningFor(User $user)
+    {
+        return self::where('time_logs.user_id', $user->id)
+            ->whereNull('minutes')->whereNotNull('timer_start')
+            ->joinSub(Task::visibleTo($user)->withoutGlobalScope('ordered')
+                ->whereIn('project_id', Project::visibleTo($user)->select('id'))
+                ->select('id', 'name', 'project_id'), 'tasks', 'tasks.id', '=', 'time_logs.task_id')
+            ->orderBy('timer_start')
+            ->get(['time_logs.id', 'time_logs.task_id', 'timer_start', 'tasks.name', 'tasks.project_id']);
+    }
+
     public static function startTimer(Task $task): self
     {
         return DB::transaction(function () use ($task) {

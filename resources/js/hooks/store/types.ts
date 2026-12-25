@@ -53,7 +53,7 @@ export type TaskStore = {
   saveTimeLog(task: Task, value: string): Promise<boolean>;
   deleteTimerLog(task: Task, id: number): Promise<void>;
   startTimer(task: Task): Promise<void>;
-  stopTimer(task: Task, id: number): Promise<void>;
+  stopTimer(task: Pick<Task, 'id' | 'project_id'>, id: number): Promise<void>;
   addTaskLocally(task: Task): void;
   updateTaskLocally(
     id: number,

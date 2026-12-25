@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Role;
+use App\Models\TimeLog;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
@@ -56,6 +57,8 @@ class HandleInertiaRequests extends Middleware
                     ];
                 },
             ],
+            'activeTimers' => fn () => $request->user()?->can('add time log') && $request->user()->can('view tasks')
+                ? TimeLog::runningFor($request->user()) : [],
             'inbox' => fn () => $request->user() ? NotificationService::inbox($request->user(), 6) : null,
             'shared' => [
                 'roles' => fn () => Role::orderBy('name')->get(['id', 'name'])->toArray(),

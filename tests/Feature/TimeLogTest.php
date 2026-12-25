@@ -131,3 +131,16 @@ it('leaves a timer running when its elapsed minutes cannot be stored', function 
         ->and($log->fresh()->minutes)->toBeNull();
     Event::assertNotDispatched(TimeLogCreated::class);
 })->with(['future start' => -2, 'overflow' => 65536]);
+
+it('shares only personal running timers on accessible active tasks', function () {
+    $running = TimeLog::startTimer($this->task);
+    $this->task->timeLogs()->create(['user_id' => createAdmin()->id, 'timer_start' => now()->timestamp]);
+    $this->task->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 50]);
+    ['project' => $project, 'task' => $task] = createProjectWithTask();
+    TimeLog::startTimer($task);
+    $project->archive();
+
+    $this->get(route('dashboard'))->assertInertia(fn ($page) => $page
+        ->has('activeTimers', 1)->where('activeTimers.0.id', $running->id)
+        ->where('activeTimers.0.name', $this->task->name));
+});

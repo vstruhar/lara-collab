@@ -9,6 +9,7 @@ import { ActionIcon, Drawer, Group, Text } from '@mantine/core';
 import { useDisclosure, useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { IconChevronRight, IconLayoutSidebar, IconMenu2 } from '@tabler/icons-react';
 import { useEffect } from 'react';
+import ActiveTimers from './ActiveTimers';
 import NavBarNested from './NavBarNested';
 import Notifications from './Notifications';
 import PageSearch from './PageSearch';
@@ -141,6 +142,7 @@ export default function MainLayout({
             gap={4}
             wrap='nowrap'
           >
+            <ActiveTimers />
             <PageSearch sections={sections} />
             <ThemeToggle />
             <Notifications />

@@ -1,10 +1,11 @@
-import type { Task, Board } from '@/types';
+import { openConfirmModal } from '@/components/ConfirmModal';
+import type { Task, Board, ActiveTimer } from '@/types';
 import FormLink from '@/components/FormLink';
 import useTasksStore from '@/hooks/store/useTasksStore';
 import useTimer from '@/hooks/useTimer';
 import { dateTime } from '@/utils/datetime';
 import { humanReadableTime, isTimerRunning, isTimeValueValid } from '@/utils/timer';
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import {
   ActionIcon,
@@ -29,11 +30,25 @@ import classes from './css/Timer.module.css';
 export default function Timer({ task, ...props }: { task: Task }) {
   const {
     auth: { user },
-  } = usePage<Board>().props;
+    activeTimers = [],
+  } = usePage<Board & { activeTimers: ActiveTimer[] }>().props;
   const totalMinutes = task.time_logs.reduce((sum, log) => sum + (log.minutes ?? 0), 0);
   const { timerValue, setTimerValue, runningTimer } = useTimer(task, user!.id);
   const { saveTimeLog, deleteTimerLog, startTimer, stopTimer } = useTasksStore();
   const [saving, setSaving] = useState(false);
+
+  function start() {
+    const run = () => startTimer(task).then(() => router.reload({ only: ['activeTimers'] }));
+    const other = activeTimers.find(timer => timer.task_id !== task.id);
+    if (!other) return run();
+    openConfirmModal({
+      type: 'warning',
+      title: 'Start another timer?',
+      content: `You’re already tracking time on “${other.name}”. Both timers will keep running.`,
+      confirmLabel: 'Start anyway',
+      onConfirm: run,
+    });
+  }
 
   async function logTime() {
     setSaving(true);
@@ -73,7 +88,11 @@ export default function Timer({ task, ...props }: { task: Task }) {
                 radius='xl'
                 variant='filled'
                 aria-label='Stop timer'
-                onClick={() => stopTimer(task, runningTimer.id)}
+                onClick={() =>
+                  stopTimer(task, runningTimer.id).then(() =>
+                    router.reload({ only: ['activeTimers'] })
+                  )
+                }
               >
                 <IconPlayerStopFilled style={{ width: rem(16), height: rem(16) }} />
               </ActionIcon>
@@ -84,7 +103,7 @@ export default function Timer({ task, ...props }: { task: Task }) {
                 size={30}
                 radius='xl'
                 variant='filled'
-                onClick={() => startTimer(task)}
+                onClick={start}
               >
                 <IconPlayerPlayFilled
                   style={{ transform: 'translateX(2px)', width: rem(16), height: rem(16) }}

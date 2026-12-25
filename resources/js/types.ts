@@ -77,6 +77,7 @@ export type Attachment = Pick<File, 'name' | 'type' | 'size'> & {
 };
 
 export type Upload = Attachment | (File & { id?: never; url?: never });
+export type ActiveTimer = Named & { task_id: number; project_id: number; timer_start: number };
 export type TimeLog = {
   id: number;
   task_id: number;
