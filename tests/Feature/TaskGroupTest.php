@@ -115,6 +115,19 @@ it('rejects group IDs from another project before changing the order', function 
     Event::assertNotDispatched(TaskGroupOrderChanged::class);
 });
 
+it('does not edit or archive a group through another project', function () {
+    $manager = User::factory()->create()->assignRole('manager');
+    $this->project->users()->attach($manager);
+    ['project' => $other] = createProjectWithTask();
+    $group = $other->taskGroups()->create(['name' => 'Private']);
+    $params = [$this->project, $group];
+
+    $this->actingAs($manager);
+    $this->putJson(route('projects.task-groups.update', $params), ['name' => 'Changed'])->assertNotFound();
+    $this->deleteJson(route('projects.task-groups.destroy', $params))->assertNotFound();
+    expect(TaskGroup::findOrFail($group->id)->name)->toBe('Private');
+});
+
 it('does not restore a group through another project', function () {
     Event::fake([TaskGroupRestored::class]);
     ['group' => $foreignGroup] = createProjectWithTask();

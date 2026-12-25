@@ -82,6 +82,16 @@ it('keeps a single running timer per person and task and stops it only once', fu
     Event::assertDispatchedTimes(TimeLogCreated::class, 1);
 });
 
+it('cannot stop or delete a time log through a different task', function () {
+    ['task' => $otherTask] = createProjectWithTask();
+    $log = $otherTask->timeLogs()->create(['user_id' => $this->admin->id, 'timer_start' => now()->timestamp]);
+    $params = [$this->project, $this->task, $log];
+
+    $this->postJson(route('projects.tasks.time-logs.timer.stop', $params))->assertNotFound();
+    $this->deleteJson(route('projects.tasks.time-logs.destroy', $params))->assertNotFound();
+    expect($log->fresh()->timer_stop)->toBeNull();
+});
+
 it('does not turn a manual entry into a timer', function () {
     $log = $this->task->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 45]);
     $this->postJson(route('projects.tasks.time-logs.timer.stop', [$this->project, $this->task, $log]))
