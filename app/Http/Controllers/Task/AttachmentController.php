@@ -41,6 +41,8 @@ class AttachmentController extends Controller
 
     public function destroy(Project $project, Task $task, Attachment $attachment, TaskAttachmentService $attachments): JsonResponse
     {
+        abort_unless($task->project_id === $project->id && $attachment->task_id === $task->id, 404);
+
         $this->authorize('delete', [$attachment, $project]);
 
         $attachments->delete($attachment);

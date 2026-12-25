@@ -79,14 +79,55 @@ it('uploads and deletes an attachment without using the public disk', function (
     $this->get(route('task-attachments.download', $attachment))
         ->assertRedirect(route('auth.login.form'));
 
-    $this->actingAs($this->admin)
-        ->deleteJson(route('projects.tasks.attachments.destroy', [$this->project, $this->task, $attachment]))
+    $this->actingAs($this->admin);
+    $otherTask = $this->task->replicate();
+    $otherTask->number = 2;
+    $otherTask->save();
+
+    $this->deleteJson(route('projects.tasks.attachments.destroy', [$this->project, $otherTask, $attachment]))
+        ->assertNotFound();
+    Event::assertNotDispatched(AttachmentDeleted::class);
+
+    $this->deleteJson(route('projects.tasks.attachments.destroy', [$this->project, $this->task, $attachment]))
         ->assertOk();
 
     expect(Attachment::find($attachment->id))->toBeNull();
     Storage::disk('attachments')->assertMissing($attachment->path);
     Event::assertDispatched(AttachmentsUploaded::class);
     Event::assertDispatched(AttachmentDeleted::class);
+});
+
+it('keeps an attachment and its files when deleted through a different task', function () {
+    Event::fake([AttachmentDeleted::class]);
+    $developer = User::factory()->create()->assignRole('developer');
+    $this->project->users()->attach($developer);
+    ['project' => $otherProject, 'task' => $otherTask] = createProjectWithTask();
+    $file = $otherTask->attachments()->create([
+        'name' => 'brief.png', 'type' => 'image/png', 'size' => 5, 'user_id' => $this->admin->id,
+        'path' => "tasks/{$otherTask->id}/brief.png", 'thumb' => "tasks/{$otherTask->id}/thumbs/brief.png",
+    ]);
+    Storage::disk('attachments')->put($file->path, 'image');
+    Storage::disk('attachments')->put($file->thumb, 'thumb');
+
+    $this->actingAs($developer);
+    $url = route('projects.tasks.attachments.destroy', [$this->project, $this->task, $file]);
+    $this->deleteJson($url)->assertNotFound();
+    $this->deleteJson(route('projects.tasks.attachments.destroy', [$this->project, $otherTask, $file]))->assertNotFound();
+    $this->deleteJson(route('projects.tasks.attachments.destroy', [$otherProject, $otherTask, $file]))->assertForbidden();
+    $this->postJson(route('projects.tasks.attachments.upload', [$this->project, $otherTask]), [
+        'attachments' => [UploadedFile::fake()->createWithContent('brief.txt', 'new brief')],
+    ])->assertNotFound();
+
+    $route = app('router')->getRoutes()->getByName('projects.tasks.attachments.destroy');
+    expect($route->enforcesScopedBindings())->toBeTrue();
+    $route->withoutScopedBindings();
+    $this->deleteJson($url)->assertNotFound();
+
+    expect($otherTask->attachments()->sole()->id)->toBe($file->id);
+    Storage::disk('attachments')->assertExists([$file->path, $file->thumb]);
+    Event::assertNotDispatched(AttachmentDeleted::class);
+    $download = $this->actingAs($this->admin)->get(route('task-attachments.download', $file))->assertOk();
+    expect($download->streamedContent())->toBe('image');
 });
 
 it('stores an image under the detected extension and serves the thumbnail inline', function () {
