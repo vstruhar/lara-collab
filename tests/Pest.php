@@ -56,7 +56,6 @@ expect()->extend('toBeOne', function () {
 
 function resetPermissionServiceCache(): void
 {
-    (new ReflectionProperty(PermissionService::class, 'projectsThatUserCanAccess'))->setValue(null, []);
     (new ReflectionProperty(PermissionService::class, 'usersWithAccessToProject'))->setValue(null, []);
 }
 

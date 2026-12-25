@@ -16,7 +16,6 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\User;
-use App\Services\PermissionService;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -283,13 +282,15 @@ it('broadcasts hidden task details on the staff channel only', function () {
         ->and($channels['App.Models.Project.{id}']($this->client, $this->globex->id))->toBeFalse();
 });
 
-it('caches accessible projects separately for each user', function () {
-    $clientProjects = PermissionService::projectsThatUserCanAccess($this->client);
-    $adminProjects = PermissionService::projectsThatUserCanAccess($this->admin);
+it('scopes projects to the current user on assignment pages', function (string $route) {
+    $this->actingAs($this->client)->get(route($route))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('projects', 1)
+            ->where('projects.0.id', $this->project->id));
 
-    expect($clientProjects->pluck('id'))->not->toContain($this->globex->id)
-        ->and($adminProjects->pluck('id'))->toContain($this->globex->id);
-});
+    $this->actingAs($this->admin)->get(route($route))
+        ->assertInertia(fn (Assert $page) => $page->has('projects', 2));
+})->with(['dashboard', 'my-work.tasks.index']);
 
 it('does not list members of a project the user cannot access', function () {
     $this->actingAs($this->client)

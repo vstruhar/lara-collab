@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Services\PermissionService;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -103,9 +102,7 @@ class User extends Authenticatable implements AuditableContract, CanResetPasswor
 
     public function hasProjectAccess(Project $project): bool
     {
-        $users = PermissionService::usersWithAccessToProject($project);
-
-        return $users->pluck('id')->contains($this->id);
+        return $this->isAdmin() || Project::withArchived()->visibleTo($this)->whereKey($project->id)->exists();
     }
 
     public static function userDropdownValues($exclude = ['client']): array

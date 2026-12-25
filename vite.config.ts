@@ -9,6 +9,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\// },
+            { name: 'icons', test: /node_modules\/@tabler\/icons-react\//, minShareCount: 2 },
             { name: 'prosemirror', test: /node_modules\/prosemirror-/ },
           ],
         },

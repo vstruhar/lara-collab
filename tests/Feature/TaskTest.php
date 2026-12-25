@@ -49,6 +49,28 @@ it('shows the task board and an open task', function () {
             ->where('openedTask.id', $this->task->id));
 });
 
+it('loads card relations once across columns and skips them on a timer refresh', function () {
+    $other = $this->project->taskGroups()->create(['name' => 'Review']);
+    $this->task->replicate()->fill(['group_id' => $other->id, 'number' => 2])->save();
+    $this->task->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 25]);
+
+    DB::enableQueryLog();
+    $response = $this->get(route('projects.tasks.open', [$this->project, $this->task]))->assertOk();
+    $reads = fn (string $table) => collect(DB::getQueryLog())->pluck('query')
+        ->filter(fn ($sql) => str_contains(str_replace(['"', '`'], '', $sql), "from $table "));
+
+    expect($reads('attachments'))->toHaveCount(1)
+        ->and($reads('task_groups'))->toHaveCount(1);
+    DB::flushQueryLog();
+    $response->assertInertia(fn (Assert $page) => $page
+        ->where('openedTask.time_logs.0.minutes', 25)
+        ->has("groupedTasks.{$other->id}", 1)
+        ->reloadOnly('activeTimers'));
+    DB::disableQueryLog();
+
+    expect($reads('task_groups'))->toBeEmpty()->and($reads('attachments'))->toBeEmpty();
+});
+
 it('loads 10 tasks per group including completed tasks and pages each group independently', function () {
     $second = $this->project->taskGroups()->create(['name' => 'Review']);
     $this->task->update(['completed_at' => now()]);

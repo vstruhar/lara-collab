@@ -87,7 +87,14 @@ createInertiaApp({
   resolve: name =>
     resolvePageComponent(
       `./pages/${name}.tsx`,
-      import.meta.glob<React.ComponentType>('./pages/**/*.tsx', { import: 'default' })
+      import.meta.glob<React.ComponentType>(
+        [
+          './pages/**/*.tsx',
+          '!./pages/**/{Cards,Drawers,Index}/**/*.tsx',
+          '!./pages/**/TableRow.tsx',
+        ],
+        { import: 'default' }
+      )
     ),
   setup({ el, App, props }) {
     const root = createRoot(el);

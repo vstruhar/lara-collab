@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\ClientCompany;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -94,20 +93,19 @@ class PermissionService
             return self::$usersWithAccessToProject[$project->id];
         }
 
-        $admins = User::role('admin')
+        $admins = once(fn () => User::role('admin')
             ->with('roles:id,name')
             ->get(['id', 'name', 'avatar'])
-            ->map(fn ($user) => [...$user->toArray(), 'reason' => 'admin']);
+            ->map(fn ($user) => [...$user->toArray(), 'reason' => 'admin']));
 
-        $owners = $project
-            ->clientCompany
-            ->clients
-            ->load('roles:id,name')
+        $project->loadMissing(['clientCompany.clients:id,name,avatar', 'users:id,name,avatar']);
+
+        $owners = $project->clientCompany->clients
+            ->loadMissing('roles:id,name')
             ->map(fn ($user) => [...$user->toArray(), 'reason' => 'company owner']);
 
-        $givenAccess = $project
-            ->users
-            ->load('roles:id,name')
+        $givenAccess = $project->users
+            ->loadMissing('roles:id,name')
             ->map(fn ($user) => [...$user->toArray(), 'reason' => 'given access']);
 
         return self::$usersWithAccessToProject[$project->id] = collect([
@@ -125,32 +123,5 @@ class PermissionService
         return self::usersWithAccessToProject($project)
             ->reject(fn ($user) => $hiddenFromClients && in_array('client', array_column($user['roles'], 'name'), true))
             ->pluck('id');
-    }
-
-    private static array $projectsThatUserCanAccess = [];
-
-    public static function projectsThatUserCanAccess(User $user): Collection
-    {
-        if (array_key_exists($user->id, self::$projectsThatUserCanAccess)) {
-            return self::$projectsThatUserCanAccess[$user->id];
-        }
-
-        if ($user->hasRole('admin')) {
-            return self::$projectsThatUserCanAccess[$user->id] = Project::all();
-        }
-
-        $projects = collect($user->projects->toArray());
-        $user->load('clientCompanies.projects');
-
-        return self::$projectsThatUserCanAccess[$user->id] = $projects
-            ->merge(
-                $user
-                    ->clientCompanies
-                    ->map(fn (ClientCompany $company) => $company->projects->toArray())
-                    ->collapse()
-            )
-            ->unique('id')
-            ->sortBy('name')
-            ->values();
     }
 }

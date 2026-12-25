@@ -2,7 +2,6 @@
 
 use App\Models\Comment;
 use App\Models\Project;
-use App\Services\PermissionService;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -16,11 +15,7 @@ Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
 });
 
 Broadcast::channel('App.Models.Project.{id}', function ($user, int $id) {
-    $users = PermissionService::usersWithAccessToProject(
-        Project::findOrFail($id)
-    );
-
-    return $users->contains(fn ($u) => $u['id'] === $user->id);
+    return Project::visibleTo($user)->whereKey($id)->exists();
 });
 
 Broadcast::channel('App.Models.Project.{id}.internal', function ($user, int $id) {
@@ -28,11 +23,7 @@ Broadcast::channel('App.Models.Project.{id}.internal', function ($user, int $id)
         return false;
     }
 
-    $users = PermissionService::usersWithAccessToProject(
-        Project::findOrFail($id)
-    );
-
-    return $users->contains(fn ($u) => $u['id'] === $user->id);
+    return Project::visibleTo($user)->whereKey($id)->exists();
 });
 
 Broadcast::channel('App.Models.Project.{id}.team-comments', function ($user, int $id) {

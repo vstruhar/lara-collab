@@ -1,19 +1,20 @@
 import type { Task, Upload, TaskForm, Board } from '@/types';
 import type { EditorHandle } from '@/components/RichTextEditor';
 import Dropzone from '@/components/Dropzone';
-import RichTextEditor from '@/components/RichTextEditor';
 import { date } from '@/utils/datetime';
 import { usePage } from '@inertiajs/react';
-import { Button, Checkbox, Drawer, Group, Text, TextInput } from '@mantine/core';
+import { Button, Checkbox, Drawer, Group, Skeleton, Text, TextInput } from '@mantine/core';
 import { useWindowEvent } from '@mantine/hooks';
 import { IconHistory } from '@tabler/icons-react';
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import Comments from './Comments';
 import Dependencies from './Dependencies';
 import Subtasks from './Subtasks';
 import TaskHistoryModal from './TaskHistoryModal';
 import TaskProperties, { TaskSubscribers } from './TaskProperties';
 import classes from './css/TaskDrawer.module.css';
+
+const RichTextEditor = lazy(() => import('@/components/RichTextEditor'));
 
 const drawerTransition = {
   duration: 360,
@@ -225,17 +226,27 @@ export default function TaskDrawer({
               error={errors.name || (!!task && !data.name.trim())}
               readOnly={readOnly}
             />
-            <RichTextEditor
-              ref={editorRef}
-              className={classes.editor}
-              mt='lg'
-              placeholder='Task description'
-              content={task ? task.description || '' : data.description}
-              height={260}
-              onChange={content => updateValue('description', content)}
-              {...fieldEvents('description')}
-              readOnly={readOnly}
-            />
+            <Suspense
+              fallback={
+                <Skeleton
+                  mt='lg'
+                  height={260}
+                  aria-label='Loading description editor'
+                />
+              }
+            >
+              <RichTextEditor
+                ref={editorRef}
+                className={classes.editor}
+                mt='lg'
+                placeholder='Task description'
+                content={task ? task.description || '' : data.description}
+                height={260}
+                onChange={content => updateValue('description', content)}
+                {...fieldEvents('description')}
+                readOnly={readOnly}
+              />
+            </Suspense>
             {errors.description && (
               <Text
                 c='red'

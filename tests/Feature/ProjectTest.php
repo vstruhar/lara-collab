@@ -38,6 +38,23 @@ it('lists and opens the project forms', function () {
         ->assertInertia(fn (Assert $page) => $page->component('Projects/Form'));
 });
 
+it('keeps project access reasons and roles distinct across the project list', function () {
+    $client = User::factory()->create()->assignRole('client');
+    $member = User::factory()->create()->assignRole('developer');
+    $this->company->clients()->attach($client);
+    $this->project->users()->attach([$client->id, $member->id]);
+    $other = createProjectWithTask();
+
+    $projects = collect($this->get(route('projects.index'))->assertOk()->inertiaProps('items'))->keyBy('id');
+    $users = collect($projects[$this->project->id]['users_with_access'])->keyBy('id');
+
+    expect($users)->toHaveCount(3)
+        ->and($users[$client->id]['reason'])->toBe('company owner')
+        ->and($users[$member->id]['reason'])->toBe('given access')
+        ->and($users[$member->id]['roles'][0]['name'])->toBe('developer')
+        ->and(array_column($projects[$other['project']->id]['users_with_access'], 'id'))->toBe([$this->admin->id]);
+});
+
 it('filters directly shared projects by name for non-admins', function () {
     $member = User::factory()->create();
     $member->assignRole('developer');

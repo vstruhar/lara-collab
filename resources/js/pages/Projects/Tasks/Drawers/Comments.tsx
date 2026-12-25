@@ -1,6 +1,5 @@
 import type { Task } from '@/types';
 import type { EditorHandle } from '@/components/RichTextEditor';
-import RichTextEditor from '@/components/RichTextEditor';
 import useTasksStore from '@/hooks/store/useTasksStore';
 import { dateTime, diffForHumans } from '@/utils/datetime';
 import { hasRoles } from '@/utils/user';
@@ -16,13 +15,16 @@ import {
   Switch,
   Group,
   Loader,
+  Skeleton,
   Stack,
   Text,
   Title,
   Tooltip,
 } from '@mantine/core';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import classes from './css/Comments.module.css';
+
+const RichTextEditor = lazy(() => import('@/components/RichTextEditor'));
 
 export default function Comments({ task }: { task: Task }) {
   const { comments, fetchComments, saveComment } = useTasksStore();
@@ -62,13 +64,22 @@ export default function Comments({ task }: { task: Task }) {
           </Text>
         )}
       </Title>
-      <RichTextEditor
-        ref={editorRef}
-        placeholder='Write a comment'
-        height={100}
-        content={comment}
-        onChange={content => setComment(content)}
-      />
+      <Suspense
+        fallback={
+          <Skeleton
+            height={150}
+            aria-label='Loading comment editor'
+          />
+        }
+      >
+        <RichTextEditor
+          ref={editorRef}
+          placeholder='Write a comment'
+          height={100}
+          content={comment}
+          onChange={content => setComment(content)}
+        />
+      </Suspense>
       <Group
         justify='flex-end'
         mt='md'

@@ -1,4 +1,6 @@
+import type { Named } from '@/types';
 import type { BoxProps } from '@mantine/core';
+import { usePage } from '@inertiajs/react';
 import { useComputedColorScheme } from '@mantine/core';
 import { RichTextEditor as Editor, Link } from '@mantine/tiptap';
 import Highlight from '@tiptap/extension-highlight';
@@ -36,6 +38,10 @@ const RichTextEditor = forwardRef<EditorHandle, EditorProps>(function RichTextEd
   },
   ref
 ) {
+  const { project, usersWithAccessToProject } = usePage<{
+    project: Named;
+    usersWithAccessToProject?: Named[];
+  }>().props;
   const pickerRef = useRef<HTMLDivElement>(null);
 
   // The picker lives in a portal. Moving focus to its search field should not save the draft.
@@ -55,7 +61,7 @@ const RichTextEditor = forwardRef<EditorHandle, EditorProps>(function RichTextEd
         HTMLAttributes: {
           class: 'mention',
         },
-        suggestion,
+        suggestion: suggestion(project.id, usersWithAccessToProject),
       }),
     ],
     content,

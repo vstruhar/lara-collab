@@ -25,7 +25,7 @@ class ProjectController extends Controller
     public function index(Request $request)
     {
         return Inertia::render('Projects/Index', [
-            'items' => ProjectResource::collection(
+            'items' => fn () => ProjectResource::collection(
                 Project::searchByQueryString()
                     ->visibleTo($request->user())
                     ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
@@ -33,7 +33,9 @@ class ProjectController extends Controller
                         'clientCompany:id,name,currency_id',
                         'clientCompany.currency:id,code',
                         'clientCompany.clients:id,name,avatar',
+                        'clientCompany.clients.roles:id,name',
                         'users:id,name,avatar',
+                        'users.roles:id,name',
                     ])
                     ->withTaskCountsFor($request->user())
                     ->withBudgetUsageFor($request->user())

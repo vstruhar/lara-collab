@@ -69,6 +69,41 @@ it('shows tasks assigned to the current user', function () {
         ->assertInertia(fn (Assert $page) => $page->component('MyWork/Tasks/Index'));
 });
 
+it('lists an assigned parent once without fetching hourly billing details', function () {
+    $this->task->update(['assigned_to_user_id' => $this->admin->id]);
+    $this->task->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 25]);
+    foreach (['One', 'Two'] as $index => $name) {
+        $this->task->addSubtask(['name' => $name, 'assigned_to_user_id' => $this->admin->id, 'order_column' => $index]);
+    }
+
+    $this->get(route('my-work.tasks.index', ['sort' => ['priority' => 'asc']]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('projects.0.tasks', 1)
+            ->has('projects.0.tasks.0.subtasks', 2)
+            ->missing('projects.0.tasks.0.time_logs')
+            ->missing('projects.0.tasks.0.project')
+            ->missing('projects.0.tasks.0.description'));
+});
+
+it('previews the newest visible comments and expands the same feed on demand', function () {
+    $client = User::factory()->create()->assignRole('client');
+    $this->project->users()->attach($client);
+    $this->task->update(['assigned_to_user_id' => $client->id]);
+    foreach (range(1, 5) as $index) {
+        $this->task->comments()->create([
+            'user_id' => $this->admin->id, 'content' => "Reply $index", 'internal' => $index === 5,
+        ]);
+    }
+
+    $this->actingAs($client)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->has('recentComments', 3)
+        ->where('recentComments.0.total', 4)
+        ->where('recentComments.0.content', 'Reply 4'));
+    $this->get(route('dashboard', ['comments' => 'all']))->assertInertia(fn (Assert $page) => $page
+        ->has('recentComments', 4)
+        ->where('recentComments.3.content', 'Reply 1'));
+});
+
 it('shows the activity feed', function () {
     $this->get(route('my-work.activity.index'))
         ->assertOk()

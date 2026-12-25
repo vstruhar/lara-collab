@@ -2,14 +2,16 @@ import type { Named, Person } from '@/types';
 import { dateTime, diffForHumans } from '@/utils/datetime';
 import { sanitizeHtml } from '@/utils/sanitizeHtml';
 import { getInitials } from '@/utils/user';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Avatar, Spoiler } from '@mantine/core';
 import { IconMessages } from '@tabler/icons-react';
+import { useState } from 'react';
 import PreviewList from './PreviewList';
 import classes from '../css/Index.module.css';
 
 export type RecentComment = {
   id: number;
+  total?: number;
   user: Person | null;
   created_at: string;
   content: string;
@@ -68,11 +70,25 @@ function Comment({ comment }: { comment: RecentComment }) {
 }
 
 export default function RecentComments({ comments }: { comments: RecentComment[] }) {
+  const [loading, setLoading] = useState(false);
+
   return comments.length ? (
     <PreviewList
       items={comments}
       limit={3}
       label='comments'
+      total={comments[0].total}
+      loading={loading}
+      loadMore={show => {
+        setLoading(true);
+        router.reload({
+          only: ['recentComments'],
+          data: { comments: 'all' },
+          replace: true,
+          onSuccess: show,
+          onFinish: () => setLoading(false),
+        });
+      }}
     >
       {comment => (
         <Comment

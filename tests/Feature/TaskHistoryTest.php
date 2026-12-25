@@ -8,7 +8,6 @@ use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\TaskPriority;
 use App\Models\User;
-use App\Services\PermissionService;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,7 +20,7 @@ beforeEach(function () {
     // Console auditing is checked when the event fires, so this has to be
     // set before the task is created.
     config(['audit.console' => true]);
-    resetTaskHistoryPermissionCache();
+    resetPermissionServiceCache();
 
     $this->seed(RoleSeeder::class);
     $this->seed(PermissionSeeder::class);
@@ -72,7 +71,7 @@ beforeEach(function () {
 
 afterEach(function () {
     $this->travelBack();
-    resetTaskHistoryPermissionCache();
+    resetPermissionServiceCache();
 });
 
 it('forbids users without access to the project', function () {
@@ -356,12 +355,6 @@ function taskHistory(Project $project, Task $task): array
         ->getJson(route('projects.tasks.history', [$project, $task]))
         ->assertOk()
         ->json();
-}
-
-function resetTaskHistoryPermissionCache(): void
-{
-    (new ReflectionProperty(PermissionService::class, 'projectsThatUserCanAccess'))->setValue(null, []);
-    (new ReflectionProperty(PermissionService::class, 'usersWithAccessToProject'))->setValue(null, []);
 }
 
 it('preserves priority details after archival and normalizes estimates and due dates', function () {

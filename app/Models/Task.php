@@ -173,9 +173,22 @@ class Task extends Model implements AuditableContract, Sortable
     {
         $mine = fn ($items) => $items->where('assigned_to_user_id', $user->id)->whereNull('completed_at');
 
+        // Use both assignee indexes and return each parent once, even with multiple assigned subtasks.
+        $assigned = $mine(self::withoutGlobalScope('ordered'))->select('id as assignment_id')
+            ->union($mine(Subtask::query())->select('task_id'));
+
         $query->visibleTo($user)
-            ->where(fn ($tasks) => $tasks->where($mine)->orWhereHas('subtasks', $mine))
-            ->with(['subtasks' => fn ($items) => $mine($items)->select('id', 'task_id', 'name')]);
+            ->joinSub($assigned, 'assignments', 'assignments.assignment_id', '=', 'tasks.id')
+            ->withoutGlobalScope('ordered')
+            ->select([
+                'tasks.id', 'tasks.name', 'tasks.number', 'tasks.due_on', 'tasks.assigned_to_user_id',
+                'tasks.completed_at', 'tasks.assigned_at', 'tasks.group_id', 'tasks.project_id', 'tasks.priority_id',
+            ])
+            ->with([
+                'taskGroup:id,name',
+                'priority:id,label,color',
+                'subtasks' => fn ($items) => $mine($items)->select('id', 'task_id', 'name'),
+            ]);
     }
 
     public function scopeVisibleTo(Builder $query, User $user): void

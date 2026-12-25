@@ -16,11 +16,9 @@ use App\Models\Label;
 use App\Models\OwnerCompany;
 use App\Models\Project;
 use App\Models\Task;
-use App\Models\TaskGroup;
 use App\Models\TaskPriority;
 use App\Models\TaskRecurrence;
 use App\Services\PermissionService;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,40 +34,23 @@ class TaskController extends Controller
     {
         $this->authorize('viewAny', [Task::class, $project]);
 
-        $groups = $project
-            ->taskGroups()
-            ->when($request->has('archived'), fn ($query) => $query->onlyArchived())
-            ->get();
-
-        $groupedTasks = [];
-        $remainingTasks = [];
-        $taskGroups = $request->has('archived') ? $project->taskGroups()->withArchived()->get() : $groups;
-
-        foreach ($taskGroups as $group) {
-            $query = $this->groupTasks($request, $project, $group);
-
-            if ($request->has('archived')) {
-                $groupedTasks[$group->id] = $query->onlyArchived()->get();
-
-                continue;
-            }
-
-            $page = $this->taskPage($query, $task);
-            $groupedTasks[$group->id] = $page['tasks'];
-            $remainingTasks[$group->id] = $page['remaining'];
-        }
+        $archived = $request->has('archived');
+        $groups = fn () => once(fn () => $project->taskGroups()
+            ->when($archived, fn ($query) => $query->withArchived())
+            ->get());
+        $pages = fn () => once(fn () => $this->taskPages($request, $project, $groups()->modelKeys(), $task, $archived));
 
         return Inertia::render('Projects/Tasks/Index', [
-            'project' => $project,
-            'usersWithAccessToProject' => PermissionService::usersWithAccessToProject($project),
-            'labels' => Label::get(['id', 'name', 'color']),
-            'priorities' => TaskPriorityResource::collection(TaskPriority::orderBy('order')->get()),
-            'taskGroups' => $groups,
-            'groupedTasks' => $groupedTasks,
-            'remainingTasks' => $remainingTasks,
-            'openedTask' => $task ? $task->loadDefault() : null,
-            'currency' => [
-                'symbol' => $project->clientCompany()->first()?->currency?->symbol ?? OwnerCompany::first()?->currency?->symbol,
+            'project' => $project->only(['id', 'name', 'archived_at', 'default_pricing_type']),
+            'usersWithAccessToProject' => fn () => PermissionService::usersWithAccessToProject($project),
+            'labels' => fn () => Label::get(['id', 'name', 'color']),
+            'priorities' => fn () => TaskPriorityResource::collection(TaskPriority::orderBy('order')->get()),
+            'taskGroups' => fn () => $archived ? $groups()->whereNotNull('archived_at')->values() : $groups(),
+            'groupedTasks' => fn () => $pages()['tasks'],
+            'remainingTasks' => fn () => $pages()['remaining'],
+            'openedTask' => fn () => $pages()['openedTask'],
+            'currency' => fn () => [
+                'symbol' => $project->clientCompany?->currency?->symbol ?? OwnerCompany::first()?->currency?->symbol,
             ],
         ]);
     }
@@ -98,29 +79,35 @@ class TaskController extends Controller
     {
         $this->authorize('viewAny', [Task::class, $project]);
 
-        $taskGroup = $project->taskGroups()->findOrFail($taskGroupId);
+        $project->taskGroups()->findOrFail($taskGroupId);
         $validated = $request->validate([
             'loaded' => ['present', 'array', 'list'],
             'loaded.*' => ['integer'],
         ]);
 
-        // A task may have moved or been opened directly since the first page.
-        $query = $this->groupTasks($request, $project, $taskGroup)
-            ->whereIntegerNotInRaw('tasks.id', $validated['loaded']);
+        $page = $this->taskPages($request, $project, [$taskGroupId], loaded: $validated['loaded']);
 
-        return response()->json($this->taskPage($query));
+        return response()->json([
+            'tasks' => $page['tasks'][$taskGroupId],
+            'remaining' => $page['remaining'][$taskGroupId],
+        ]);
     }
 
-    private function groupTasks(Request $request, Project $project, TaskGroup $group): Builder
-    {
-        return Task::query()
+    private function taskPages(
+        Request $request,
+        Project $project,
+        array $groupIds,
+        ?Task $openedTask = null,
+        bool $archived = false,
+        array $loaded = [],
+    ): array {
+        $query = Task::query()
             ->where('tasks.project_id', $project->id)
-            ->where('tasks.group_id', $group->id)
+            ->whereIntegerInRaw('tasks.group_id', $groupIds)
+            ->whereIntegerNotInRaw('tasks.id', $loaded)
             ->searchByQueryString()
             ->filterByQueryString()
             ->visibleTo($request->user())
-            ->withDefault()
-            ->when($project->isArchived(), fn ($query) => $query->with(['project' => fn ($query) => $query->withArchived()]))
             ->when($request->input('sort.priority'), function ($query, $direction) {
                 $query->leftJoin('task_priorities', 'tasks.priority_id', '=', 'task_priorities.id')
                     ->orderByRaw('tasks.priority_id IS NULL')
@@ -128,25 +115,40 @@ class TaskController extends Controller
                     ->select('tasks.*');
             })
             ->boardOrder();
-    }
 
-    private function taskPage(Builder $query, ?Task $openedTask = null): array
-    {
-        $tasks = (clone $query)->limit(self::TASKS_PER_GROUP)->get();
-        $remaining = 0;
+        $cards = match (true) {
+            $archived => $query->onlyArchived()->get(),
+            count($groupIds) === 1 => (clone $query)->limit(self::TASKS_PER_GROUP)->get(),
+            default => (clone $query)->groupLimit(self::TASKS_PER_GROUP, 'tasks.group_id')->get(),
+        };
+        $tasks = $cards->groupBy('group_id')->all() + array_fill_keys($groupIds, []);
+        $remaining = $archived ? [] : array_fill_keys($groupIds, 0);
+        $full = $archived ? [] : array_filter($tasks, fn ($group) => count($group) === self::TASKS_PER_GROUP);
 
-        if ($tasks->count() === self::TASKS_PER_GROUP) {
-            // The client appends a directly opened task if it is outside this page.
-            if ($openedTask && $openedTask->group_id == $tasks->first()->group_id && ! $tasks->contains($openedTask)) {
-                $tasks->pop();
+        // The client appends a directly opened card outside the first page. Reserve its slot.
+        if ($openedTask && ! $cards->contains($openedTask)) {
+            if (isset($full[$openedTask->group_id])) {
+                $full[$openedTask->group_id]->pop();
             }
-
-            $remaining = $query->whereIntegerNotInRaw('tasks.id', $tasks->modelKeys())
-                ->when($openedTask, fn ($query) => $query->whereKeyNot($openedTask->id))
-                ->count();
+            $cards->push($openedTask);
         }
 
-        return ['tasks' => $tasks, 'remaining' => $remaining];
+        $relations = $query->getModel()->defaultWith;
+        if ($project->isArchived()) {
+            $relations['project'] = fn ($query) => $query->withArchived()->select('id', 'name', 'rate');
+        }
+        $cards->load($relations);
+        $openedTask = $openedTask ? $cards->find($openedTask->id) : null;
+
+        if ($full) {
+            $remaining = $query->whereIntegerInRaw('tasks.group_id', array_keys($full))
+                ->whereIntegerNotInRaw('tasks.id', collect($full)->collapse()->pluck('id'))
+                ->when($openedTask, fn ($query) => $query->whereKeyNot($openedTask->id))
+                ->reorder()->select('tasks.group_id')->selectRaw('count(*) as remaining')
+                ->groupBy('tasks.group_id')->pluck('remaining', 'group_id')->all() + $remaining;
+        }
+
+        return compact('tasks', 'remaining', 'openedTask');
     }
 
     public function store(StoreTaskRequest $request, Project $project): RedirectResponse
