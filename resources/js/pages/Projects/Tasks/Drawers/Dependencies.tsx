@@ -31,11 +31,15 @@ export default function Dependencies({ task }: { task: Task }) {
   async function link(direction: keyof Links, id: number, linked: boolean) {
     setSaving(true);
     setError('');
+    if (links && !linked) {
+      setLinks({ ...links, [direction]: links[direction].filter(item => item.id !== id) });
+    }
     try {
       const { data } = await axios.put<Links>(url, { direction, other_id: id, linked });
       setLinks(data);
       setAdding(false);
     } catch (e) {
+      setLinks(links);
       setError(
         (axios.isAxiosError(e) && e.response?.data?.errors?.other_id?.[0]) ||
           'Could not save this link. Please try again.'

@@ -3,6 +3,7 @@ import type { Unlocked } from './NoteLock';
 import { openConfirmModal } from '@/components/ConfirmModal';
 import RichTextEditor from '@/components/RichTextEditor';
 import Layout from '@/layouts/MainLayout';
+import { mutationOptions } from '@/utils/mutation';
 import { dateTime, diffForHumans } from '@/utils/datetime';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ActionIcon, Button, Menu, Text, Textarea, ThemeIcon, Title } from '@mantine/core';
@@ -24,9 +25,9 @@ import { LockedNote, LockModal } from './NoteLock';
 import classes from './css/Index.module.css';
 
 function NotesIndex() {
-  const { project, notes } = usePage<{ project: Named; notes: ProjectNote[] }>().props;
+  const { project, notes: savedNotes } = usePage<{ project: Named; notes: ProjectNote[] }>().props;
   const { ref, width } = useElementSize();
-  const [selectedId, setSelectedId] = useState(notes[0]?.id);
+  const [selectedId, setSelectedId] = useState(savedNotes[0]?.id);
   const [detailOpen, setDetailOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<{ title?: string; content?: string }>({});
@@ -36,7 +37,9 @@ function NotesIndex() {
   const [error, setError] = useState<string | null>(null);
 
   const compact = width > 0 && width < 690;
-  const note = notes.find(n => n.id === selectedId) ?? notes[0];
+  const deleting = action === 'destroy';
+  const note = savedNotes.find(n => n.id === selectedId) ?? savedNotes[0];
+  const notes = deleting ? savedNotes.filter(item => item.id !== note.id) : savedNotes;
   const protectedNote = note?.is_locked;
   const locked = protectedNote && unlocked?.id !== note.id;
   const editable = can('edit note') && !locked;
@@ -101,7 +104,7 @@ function NotesIndex() {
     router.visit(route('projects.notes.' + name, params), {
       method: name === 'destroy' ? 'delete' : name === 'update' ? 'put' : 'post',
       data,
-      preserveScroll: true,
+      ...mutationOptions(name === 'destroy' ? 'delete note' : 'save note'),
       preserveState: true,
       onSuccess: ({ props }) => {
         if (props.flash?.type === 'error') return;
@@ -206,10 +209,10 @@ function NotesIndex() {
           )}
           <Title order={1}>Project notes</Title>
         </div>
-        {note && newNoteButton}
+        {notes.length > 0 && newNoteButton}
       </div>
 
-      {!note ? (
+      {!notes.length ? (
         <div className={classes.empty}>
           <ThemeIcon
             size={52}
@@ -245,17 +248,17 @@ function NotesIndex() {
       ) : (
         <div
           className={classes.workspace}
-          data-detail={detailOpen}
+          data-detail={detailOpen && !deleting}
         >
           <NoteList
             notes={notes}
-            selectedId={compact ? null : note.id}
+            selectedId={compact || deleting ? null : note.id}
             onSelect={selectNote}
             busy={busy}
             search={search}
             setSearch={setSearch}
           />
-          {(!compact || detailOpen) && (
+          {!deleting && (!compact || detailOpen) && (
             <section
               className={classes.document}
               aria-label='Note'

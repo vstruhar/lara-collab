@@ -1,6 +1,8 @@
 import { openConfirmModal } from '@/components/ConfirmModal';
 import FormLink from '@/components/FormLink';
-import { useForm } from '@inertiajs/react';
+import { removeDirectoryRow, type DirectoryPage } from '@/utils/table';
+import { mutationOptions } from '@/utils/mutation';
+import { router } from '@inertiajs/react';
 import { Table, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconArchive, IconArchiveOff, IconPencil } from '@tabler/icons-react';
 import classes from './css/Directory.module.css';
@@ -37,11 +39,14 @@ function StatusAction({
 }: RowProps & { name: string; compact: boolean }) {
   const label = restore ? 'Restore' : 'Archive';
   const Icon = restore ? IconArchiveOff : IconArchive;
-  const form = useForm(
-    restore ? 'post' : 'delete',
-    route(resource + (restore ? '.restore' : '.destroy'), item.id),
-    {}
-  );
+  function changeArchive() {
+    const options = mutationOptions(label.toLowerCase() + ' ' + singular);
+    router.optimistic<DirectoryPage<RowItem>>(page =>
+      removeDirectoryRow(page, item.id, restore ? 'restore' : 'archive')
+    );
+    if (restore) router.post(route(resource + '.restore', item.id), {}, options);
+    else router.delete(route(resource + '.destroy', item.id), options);
+  }
 
   function confirm() {
     const account = resource === 'clients.users' || resource === 'users';
@@ -53,7 +58,7 @@ function StatusAction({
       title: label + ' ' + singular,
       content: label + ' ' + name + '?' + (account ? ' ' + detail : ''),
       confirmLabel: label,
-      onConfirm: () => form.submit({ preserveScroll: true }),
+      onConfirm: changeArchive,
     });
   }
 
@@ -67,7 +72,6 @@ function StatusAction({
         className={classes.action}
         data-archive={!restore || undefined}
         aria-label={label + ' ' + name}
-        disabled={form.processing}
         onClick={confirm}
       >
         <Icon

@@ -96,6 +96,8 @@ test('marking a single notification prevents duplicate and overlapping bulk requ
   )!;
   act(() => button.click());
   assert.equal(page().items[0].pending, true);
+  assert.equal(page().items[0].unread, false);
+  assert.equal(page().unreadCount, 1);
   assert.equal(document.querySelector<HTMLButtonElement>('button')!.disabled, true);
   await page().markAsRead('one');
   await page().markAllAsRead();
@@ -115,6 +117,7 @@ test('bulk reads include offscreen entries but keep notifications arriving durin
   const page = inboxPage(t);
   act(() => document.querySelector<HTMLButtonElement>('button')!.click());
   assert.equal(page().markingAll, true);
+  assert.equal(page().unreadCount, 0);
   act(() => store.getState().addNotification({ ...item, id: 'new' }));
   await page().markAsRead('new');
   await act(async () => request.resolve());

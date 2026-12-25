@@ -7,7 +7,7 @@ import { usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import TaskDrawer from './TaskDrawer';
 
-export function EditTaskDrawer() {
+export function EditTaskDrawer({ tasks }: { tasks: Board['groupedTasks'] }) {
   const editorRef = useRef<EditorHandle>(null);
   const editingFieldRef = useRef<string | null>(null);
   const openedTaskIdRef = useRef<number | null>(null);
@@ -15,13 +15,14 @@ export function EditTaskDrawer() {
   const { edit, openEditTask, closeEditTask } = useTaskDrawerStore();
   const { findTask, updateTaskProperty, complete, deleteAttachment, uploadAttachments } =
     useTasksStore();
-  const { openedTask } = usePage<Board>().props;
+  const { props } = usePage<Board>();
+  const { openedTask } = props;
 
   useEffect(() => {
     if (openedTask) openEditTask(openedTask);
   }, []);
 
-  const task = findTask(edit.task.id);
+  const task = findTask(edit.task.id, tasks);
 
   const [data, setData] = useState<TaskForm>({
     group_id: '',
@@ -97,7 +98,7 @@ export function EditTaskDrawer() {
     setData(current => ({ ...current, [field]: value }));
 
     if (field !== 'newSubtask' && !['name', 'description', 'fixed_price'].includes(field)) {
-      updateTaskProperty(task, field, value);
+      updateTaskProperty(task, field, value, props);
     }
   };
 
@@ -110,7 +111,7 @@ export function EditTaskDrawer() {
 
     const value = field === 'fixed_price' ? Math.round(Number(data[field]) * 100) : data[field];
     if (value !== (task[field] ?? (field === 'fixed_price' ? 0 : ''))) {
-      updateTaskProperty(task, field, value);
+      updateTaskProperty(task, field, value, props);
     }
   };
 

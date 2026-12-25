@@ -5,13 +5,38 @@ import createTaskCommentsSlice from '@/hooks/store/tasks/TaskCommentsSlice';
 import createTaskHistorySlice from '@/hooks/store/tasks/TaskHistorySlice';
 import createTaskTimeLogsSlice from '@/hooks/store/tasks/TaskTimeLogsSlice';
 import createTaskWebSocketUpdatesSlice from '@/hooks/store/tasks/TaskWebSocketUpdatesSlice';
+import { previewTask } from './boardChanges';
+import { mutationFailed } from '@/utils/mutation';
+import { PricingType } from '@/utils/enums';
 import { move, reorder } from '@/utils/reorder';
 import { router } from '@inertiajs/react';
 import axios from 'axios';
 import { produce } from 'immer';
 import { create } from 'zustand';
 
-async function saveTaskOrder(action: 'move' | 'reorder', data: object) {
+// Show every edit immediately, but send writes to the same field in order.
+const saves = new Map<string, Promise<void>>();
+
+async function saveField(
+  id: number,
+  field: keyof Task,
+  patch: Partial<Task>,
+  save: () => Promise<void>
+) {
+  const clear = previewTask(id, task => Object.assign(task, patch));
+  const key = id + ':' + field;
+  const previous = saves.get(key);
+  const request = (previous ? previous.then(save) : save()).catch(error => {
+    const validation = axios.isAxiosError(error) && error.response?.status === 422;
+    mutationFailed('update task', validation ? error.response?.data?.message : undefined);
+  });
+  saves.set(key, request);
+  await request;
+  if (saves.get(key) === request) saves.delete(key);
+  clear();
+}
+
+async function saveTaskOrder(action: 'move' | 'reorder', data: object, rollback: () => void) {
   try {
     const response = await axios.post<{ stale?: boolean }>(
       route('projects.tasks.' + action, [route().params.project]),
@@ -22,11 +47,10 @@ async function saveTaskOrder(action: 'move' | 'reorder', data: object) {
     );
     if (!response.data.stale) return;
   } catch (error) {
-    alert(
-      axios.isAxiosError(error) && error.response?.status === 409
-        ? 'This task has already moved.'
-        : 'Failed to save task order.'
-    );
+    rollback();
+    const conflict = axios.isAxiosError(error) && error.response?.status === 409;
+    mutationFailed('save task order', conflict ? 'This task has already moved.' : undefined);
+    if (!conflict) return;
   }
   router.reload({ only: ['taskGroups', 'groupedTasks', 'remainingTasks', 'openedTask'] });
 }
@@ -63,9 +87,9 @@ const useTasksStore = create<TaskStore>((set, get) => ({
         state.remaining[groupId] = page.remaining;
       })
     ),
-  findTask: id => {
-    for (const groupId in get().tasks) {
-      const task = get().tasks[groupId].find(i => i.id === id);
+  findTask: (id, tasks = get().tasks) => {
+    for (const groupId in tasks) {
+      const task = tasks[groupId].find(i => i.id === id);
 
       if (task) {
         return task;
@@ -73,8 +97,30 @@ const useTasksStore = create<TaskStore>((set, get) => ({
     }
     return null;
   },
-  updateTaskProperty: async (task, property, value) => {
-    try {
+  updateTaskProperty: (task, property, value, board) => {
+    const patch: Partial<Task> = { [property]: value };
+    if (property === 'group_id') patch.group_id = Number(value);
+    if (property === 'priority_id') {
+      patch.priority_id = value ? Number(value) : null;
+      patch.priority = board?.priorities.find(item => item.id === patch.priority_id) ?? null;
+    }
+    if (property === 'assigned_to_user_id') {
+      patch.assigned_to_user_id = value ? Number(value) : null;
+      patch.assigned_to_user =
+        board?.usersWithAccessToProject.find(user => user.id === patch.assigned_to_user_id) ?? null;
+    }
+    if (property === 'labels' && Array.isArray(value)) {
+      const ids = value.map(Number);
+      patch.labels = (board?.labels ?? task.labels).filter(label => ids.includes(label.id));
+    }
+    if (property === 'subscribed_users' && Array.isArray(value)) {
+      const ids = value.map(Number);
+      patch.subscribed_users = (board?.usersWithAccessToProject ?? task.subscribed_users).filter(
+        user => ids.includes(user.id)
+      );
+    }
+    if (property === 'pricing_type' && value === PricingType.HOURLY) patch.fixed_price = null;
+    return saveField(task.id, property, patch, async () => {
       const { data } = await axios.put<{
         value: Task[keyof Task];
         relatedData: Partial<Task> | null;
@@ -85,25 +131,17 @@ const useTasksStore = create<TaskStore>((set, get) => ({
       );
 
       get().updateTaskLocally(task.id, property, data.value, data.relatedData);
-    } catch (e) {
-      console.error(e);
-      alert('Failed to save task property change');
-    }
+    });
   },
 
   complete: (task, checked) => {
-    const newState = checked ? true : null;
-    const index = get().tasks[task.group_id].findIndex(i => i.id === task.id);
-
-    axios
-      .post(route('projects.tasks.complete', [task.project_id, task.id]), { completed: checked })
-      .catch(() => alert('Failed to save task completed action'));
-
-    return set(
-      produce<TaskStore>(state => {
-        state.tasks[task.group_id][index].completed_at = newState;
-      })
-    );
+    const completed_at = checked ? true : null;
+    return saveField(task.id, 'completed_at', { completed_at }, async () => {
+      await axios.post(route('projects.tasks.complete', [task.project_id, task.id]), {
+        completed: checked,
+      });
+      get().updateTaskLocally(task.id, 'completed_at', completed_at);
+    });
   },
   reorderTask: (source, destination) => {
     const sourceGroupId = +source.droppableId.split('-')[1];
@@ -127,12 +165,20 @@ const useTasksStore = create<TaskStore>((set, get) => ({
         state.tasks[sourceGroupId] = result;
       })
     );
-    return saveTaskOrder('reorder', data);
+    return saveTaskOrder('reorder', data, () => {
+      if (get().tasks[sourceGroupId]?.[destination.index]?.id === movedTask.id) {
+        get().reorderTaskLocally(
+          sourceGroupId,
+          sourceTasks.map(task => task.id)
+        );
+      }
+    });
   },
   moveTask: (source, destination) => {
     const sourceGroupId = +source.droppableId.split('-')[1];
     const destinationGroupId = +destination.droppableId.split('-')[1];
-    const movedTask = get().tasks[sourceGroupId]?.[source.index];
+    const sourceTasks = get().tasks[sourceGroupId] ?? [];
+    const movedTask = sourceTasks[source.index];
 
     if (!movedTask) {
       return;
@@ -159,7 +205,16 @@ const useTasksStore = create<TaskStore>((set, get) => ({
         state.tasks[destinationGroupId] = result[destinationGroupId];
       })
     );
-    return saveTaskOrder('move', data);
+    return saveTaskOrder('move', data, () => {
+      if (get().findTask(movedTask.id)?.group_id === destinationGroupId) {
+        get().moveTaskLocally(
+          destinationGroupId,
+          sourceGroupId,
+          sourceTasks.map(task => task.id),
+          movedTask.id
+        );
+      }
+    });
   },
 }));
 

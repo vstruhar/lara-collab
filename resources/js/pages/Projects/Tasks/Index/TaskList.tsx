@@ -140,7 +140,6 @@ function ListGroup({
           {!collapsed && remaining > 0 && (
             <LoadMoreTasks
               group={group}
-              tasks={tasks}
               remaining={remaining}
             />
           )}

@@ -1,6 +1,7 @@
 import type { ProjectSummary } from '@/types';
 import { openConfirmModal } from '@/components/ConfirmModal';
-import useForm from '@/hooks/useForm';
+import { mutationOptions } from '@/utils/mutation';
+import { router } from '@inertiajs/react';
 import FormLink from '@/components/FormLink';
 import { ActionIcon, Menu, rem } from '@mantine/core';
 import { IconArchive, IconArchiveOff, IconDots, IconPencil, IconUsers } from '@tabler/icons-react';
@@ -8,11 +9,18 @@ import UserAccessModal from './Modals/UserAccessModal';
 import classes from './css/ProjectCard.module.css';
 
 export default function ProjectCardActions({ item }: { item: ProjectSummary }) {
-  const [archiveForm] = useForm('delete', route('projects.destroy', item.id), {});
-  const [restoreForm] = useForm('post', route('projects.restore', item.id), {});
   const archived = route().params.archived !== undefined;
   const canArchive = !archived && can('archive project');
   const canRestore = archived && can('restore project');
+
+  function changeArchive(restore: boolean) {
+    const options = mutationOptions(restore ? 'restore project' : 'archive project');
+    router.optimistic<{ items: ProjectSummary[] }>(({ items }) => ({
+      items: items.filter(project => project.id !== item.id),
+    }));
+    if (restore) router.post(route('projects.restore', item.id), {}, options);
+    else router.delete(route('projects.destroy', item.id), options);
+  }
 
   const openArchiveModal = () =>
     openConfirmModal({
@@ -21,7 +29,7 @@ export default function ProjectCardActions({ item }: { item: ProjectSummary }) {
       content: `Are you sure you want to archive this project? This action will prevent users from accessing it.`,
       confirmLabel: 'Archive',
       confirmProps: { color: 'red' },
-      onConfirm: () => archiveForm.submit({ preserveScroll: true }),
+      onConfirm: () => changeArchive(false),
     });
 
   const openRestoreModal = () =>
@@ -31,7 +39,7 @@ export default function ProjectCardActions({ item }: { item: ProjectSummary }) {
       content: `Are you sure you want to restore this project?`,
       confirmLabel: 'Restore',
       confirmProps: { color: 'blue' },
-      onConfirm: () => restoreForm.submit({ preserveScroll: true }),
+      onConfirm: () => changeArchive(true),
     });
 
   const openUserAccess = () => UserAccessModal(item);

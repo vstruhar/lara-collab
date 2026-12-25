@@ -2,6 +2,7 @@ import type { Subtask } from '@/types';
 import type { TaskFields } from './TaskDrawer';
 import type { DropResult } from '@hello-pangea/dnd';
 import { openConfirmModal } from '@/components/ConfirmModal';
+import { previewTask } from '@/hooks/store/boardChanges';
 import useTasksStore from '@/hooks/store/useTasksStore';
 import { reorder } from '@/utils/reorder';
 import { completedSubtasks } from '@/utils/task';
@@ -172,12 +173,11 @@ export default function Subtasks({ task, data, updateValue, errors }: TaskFields
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
-  const [pendingOrder, setPendingOrder] = useState<Subtask[] | null>(null);
   const [error, setError] = useState<{ action: string; message: string } | null>(null);
   const nextId = useRef(0);
   const editable = can('edit task');
   const movable = can('reorder task');
-  const items = pendingOrder ?? task?.subtasks ?? data.subtasks ?? [];
+  const items = task?.subtasks ?? data.subtasks ?? [];
   const title = task ? draft : data.newSubtask;
   const setTitle = (value: string) => (task ? setDraft(value) : updateValue('newSubtask', value));
   const done = completedSubtasks(items);
@@ -189,7 +189,7 @@ export default function Subtasks({ task, data, updateValue, errors }: TaskFields
 
   const save = (
     action: 'store' | 'update' | 'destroy' | 'reorder',
-    payload?: object | null,
+    payload: (Partial<Subtask> & { ids?: number[] }) | null,
     item?: Subtask
   ) => {
     if (!task) return;
@@ -198,6 +198,19 @@ export default function Subtasks({ task, data, updateValue, errors }: TaskFields
     const url = route('projects.tasks.subtasks.' + action, params);
     const method = { store: 'post', update: 'patch', destroy: 'delete', reorder: 'post' }[action];
     setError(null);
+    const clear = previewTask(task.id, current => {
+      if (action === 'destroy') {
+        current.subtasks = current.subtasks.filter(row => row.id !== item?.id);
+      } else if (action === 'update') {
+        const row = current.subtasks.find(row => row.id === item?.id);
+        if (!row) return;
+        if (payload?.completed !== undefined) row.completed_at = null;
+        Object.assign(row, payload);
+      } else if (payload?.ids) {
+        const ids = payload.ids;
+        current.subtasks.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+      }
+    });
     // Responses contain the full checklist, so apply rapid edits in the order they were made.
     pendingSave.current = pendingSave.current.then(async () => {
       try {
@@ -212,6 +225,8 @@ export default function Subtasks({ task, data, updateValue, errors }: TaskFields
             'Could not save subtasks. Please try again.',
         });
         return false;
+      } finally {
+        clear();
       }
     });
     return pendingSave.current;
@@ -262,13 +277,11 @@ export default function Subtasks({ task, data, updateValue, errors }: TaskFields
             ),
     });
 
-  const onDragEnd = async ({ source, destination }: DropResult) => {
-    if (!destination || pendingOrder || source.index === destination.index) return;
+  const onDragEnd = ({ source, destination }: DropResult) => {
+    if (!destination || source.index === destination.index) return;
     const next = reorder(items, source.index, destination.index);
     if (!task) return updateValue('subtasks', next);
-    setPendingOrder(next);
-    await save('reorder', { ids: next.map(item => item.id) });
-    setPendingOrder(null);
+    save('reorder', { ids: next.map(item => item.id) });
   };
 
   return (

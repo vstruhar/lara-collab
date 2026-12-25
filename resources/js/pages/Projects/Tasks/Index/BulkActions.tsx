@@ -3,6 +3,7 @@ import { openConfirmModal } from '@/components/ConfirmModal';
 import { hasRoles } from '@/utils/user';
 import { router, usePage } from '@inertiajs/react';
 import { Button, Checkbox, Group, Select, Text } from '@mantine/core';
+import { boardMutation, changeTasks } from '@/hooks/store/boardChanges';
 import classes from './css/Header.module.css';
 import { IconChecks, IconX } from '@tabler/icons-react';
 import { createContext, useContext, useState } from 'react';
@@ -105,15 +106,35 @@ function Controls({ selected, clear }: { selected: Task[]; clear: () => void }) 
 
   function apply() {
     function submit() {
+      const ids = selected.map(task => task.id);
+      const id = Number(value);
+      const label = labels.find(item => item.id === id);
+      const user = usersWithAccessToProject.find(item => item.id === id);
+      const preview = changeTasks(
+        ids,
+        archive
+          ? undefined
+          : task => {
+              if (action === 'complete') task.completed_at ??= true;
+              if (action === 'assign' && user) {
+                task.assigned_to_user_id = id;
+                task.assigned_to_user = user;
+              }
+              if (action === 'label' && label && !task.labels.some(item => item.id === id)) {
+                task.labels.push(label);
+              }
+              if (action === 'move') task.group_id = id;
+            }
+      );
       save(true);
+      setError('');
       router.post(
         route('projects.tasks.bulk', project.id),
-        { ids: selected.map(task => task.id), action, value },
+        { ids, action, value },
         {
-          preserveScroll: true,
+          ...boardMutation('update selected tasks', preview, () => save(false)),
           onSuccess: clear,
           onError: errors => setError(Object.values(errors)[0]),
-          onFinish: () => save(false),
         }
       );
     }
@@ -127,6 +148,8 @@ function Controls({ selected, clear }: { selected: Task[]; clear: () => void }) 
       });
     else submit();
   }
+
+  if (saving && archive) return null;
 
   return (
     <Group

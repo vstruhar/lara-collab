@@ -1,5 +1,6 @@
 import type { Task } from '@/types';
 import type { TaskFields } from './TaskDrawer';
+import { previewTask } from '@/hooks/store/boardChanges';
 import useTasksStore from '@/hooks/store/useTasksStore';
 import { Select, Stack, Text } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
@@ -19,6 +20,9 @@ export default function Recurrence({ task, data, updateValue, errors }: TaskFiel
     if (!task) return updateValue('recurrence', recurrence);
     setSaving(true);
     setError('');
+    const clear = previewTask(task.id, current => {
+      current.recurrence = recurrence;
+    });
     try {
       const response = await axios.put<{ recurrence: Task['recurrence'] }>(
         route('projects.tasks.recurrence', [task.project_id, task.id]),
@@ -31,6 +35,7 @@ export default function Recurrence({ task, data, updateValue, errors }: TaskFiel
           'Could not save the schedule. Please try again.'
       );
     } finally {
+      clear();
       setSaving(false);
     }
   }

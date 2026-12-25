@@ -29,7 +29,7 @@ import {
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { assignmentsFor, dateFilters, filterAssignments } from './assignments';
-import Task from './Task';
+import Task, { useOpenAssignments } from './Task';
 import classes from './css/Index.module.css';
 
 function SortMenu() {
@@ -238,9 +238,10 @@ const TasksIndex = () => {
   const { projects: source, auth } = usePage<{
     projects: (Omit<AssignedProject, 'tasks'> & { tasks: AssignmentSource[] })[];
   }>().props;
+  const open = useOpenAssignments();
   const projects = source.map(project => ({
     ...project,
-    tasks: assignmentsFor(project.tasks, auth.user!.id),
+    tasks: assignmentsFor(project.tasks, auth.user!.id).filter(open),
   }));
   const [search, setSearch] = useRemember('', 'MyTasks.search');
   const [filter, setFilter] = useRemember('all', 'MyTasks.filter');

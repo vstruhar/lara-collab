@@ -1,4 +1,5 @@
-import type { Sort, Paginated } from '@/types';
+import type { Sort } from '@/types';
+import type { DirectoryPage } from '@/utils/table';
 import type { Icon as TablerIcon } from '@tabler/icons-react';
 import type { Column } from './TableHead';
 import type { FilterSelect } from './IndexToolbar';
@@ -99,7 +100,7 @@ export default function Directory<T extends RowItem>({
   const {
     items: { data, meta },
     counts,
-  } = usePage<{ items: Paginated<T>; counts: Record<string, number> }>().props;
+  } = usePage<DirectoryPage<T>>().props;
   const params = route().params;
   const archived = params.archived !== undefined;
   const sort = params.sort ?? defaultSort;
@@ -187,7 +188,7 @@ export default function Directory<T extends RowItem>({
             reset={() => filter({ search: undefined, ...(select && { [select.key]: undefined }) })}
           />
         )}
-        {meta.last_page > 1 && (
+        {data.length > 0 && meta.last_page > 1 && (
           <div className={classes.footer}>
             <span>
               {meta.from}–{meta.to} of {meta.total} {plural}

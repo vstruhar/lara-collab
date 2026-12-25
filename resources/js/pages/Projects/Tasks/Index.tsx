@@ -2,6 +2,7 @@ import type { Board } from '@/types';
 import type { DropResult } from '@hello-pangea/dnd';
 import { EmptyResult } from '@/components/EmptyResult';
 import useTaskFilters from '@/hooks/useTaskFilters';
+import { useBoardLists } from '@/hooks/store/boardChanges';
 import useTaskGroupsStore from '@/hooks/store/useTaskGroupsStore';
 import useTasksStore from '@/hooks/store/useTasksStore';
 import usePreferences from '@/hooks/usePreferences';
@@ -12,7 +13,7 @@ import { usePage } from '@inertiajs/react';
 import { useDisclosure } from '@mantine/hooks';
 import { Button, Grid } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { CreateTaskDrawer } from './Drawers/CreateTaskDrawer';
 import { EditTaskDrawer } from './Drawers/EditTaskDrawer';
 import ArchivedItems from './Index/Archive/ArchivedItems';
@@ -28,9 +29,20 @@ const TasksIndex = () => {
   const { props, url } = usePage<Board>();
   const { project, taskGroups, groupedTasks, remainingTasks, openedTask } = props;
 
-  const { groups, setGroups, reorderGroup } = useTaskGroupsStore();
-  const { tasks, remaining, setTasks, reorderTask, moveTask } = useTasksStore();
-  const { hasFilters } = useTaskFilters();
+  const { groups: storedGroups, setGroups, reorderGroup } = useTaskGroupsStore();
+  const { tasks: storedTasks, remaining, setTasks, reorderTask, moveTask } = useTasksStore();
+  const { tasks: allTasks, groups } = useBoardLists(storedTasks, storedGroups);
+  const { filters, hasFilters } = useTaskFilters();
+  const completed = filters.status === 'completed';
+  const tasks =
+    completed || filters.overdue
+      ? Object.fromEntries(
+          Object.entries(allTasks).map(([id, items]) => [
+            id,
+            items.filter(task => !!task.completed_at === completed),
+          ])
+        )
+      : allTasks;
   const { initProjectWebSocket } = useWebSockets();
   const { tasksView } = usePreferences();
 
@@ -39,7 +51,7 @@ const TasksIndex = () => {
     ? groups.filter(group => tasks[group.id]?.length || remaining[group.id])
     : groups;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setGroups(taskGroups);
     setTasks(groupedTasks, remainingTasks, openedTask);
   }, [taskGroups, groupedTasks, remainingTasks, openedTask, setGroups, setTasks]);
@@ -56,6 +68,17 @@ const TasksIndex = () => {
       return;
     }
     if (source.droppableId.includes('tasks') && destination.droppableId.includes('tasks')) {
+      // Pending archives can shift the visible indices away from the stored order.
+      const position = (location: typeof source) => {
+        const group = Number(location.droppableId.split('-')[1]);
+        const item = tasks[group]?.[location.index];
+        const stored = storedTasks[group] ?? [];
+        const index = item ? stored.findIndex(task => task.id === item.id) : stored.length;
+        return { ...location, index };
+      };
+      source = position(source);
+      destination = position(destination);
+      if (source.index < 0 || destination.index < 0) return;
       if (source.droppableId === destination.droppableId) {
         reorderTask(source, destination);
       } else {
@@ -63,7 +86,7 @@ const TasksIndex = () => {
       }
     } else {
       const groupIndex = (index: number) =>
-        groups.findIndex(group => group.id === visibleGroups[index]?.id);
+        storedGroups.findIndex(group => group.id === visibleGroups[index]?.id);
       reorderGroup(groupIndex(source.index), groupIndex(destination.index));
     }
   };
@@ -74,7 +97,7 @@ const TasksIndex = () => {
       <BulkActions tasks={tasks} />
 
       {can('create task') && <CreateTaskDrawer />}
-      <EditTaskDrawer />
+      <EditTaskDrawer tasks={allTasks} />
 
       <Grid
         columns={12}

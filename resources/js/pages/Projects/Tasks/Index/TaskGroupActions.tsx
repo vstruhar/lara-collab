@@ -3,21 +3,10 @@ import type { GroupProps } from '@mantine/core';
 import { openConfirmModal } from '@/components/ConfirmModal';
 import { ActionIcon, Group, Menu, rem } from '@mantine/core';
 import { IconArchive, IconArchiveOff, IconDots, IconPencil } from '@tabler/icons-react';
-import { useForm } from '@inertiajs/react';
+import { changeArchive } from '@/hooks/store/boardChanges';
 import EditTasksGroupModal from './Modals/EditTasksGroupModal';
 
 export default function TaskGroupActions({ group, ...props }: { group: TaskGroup } & GroupProps) {
-  const archiveForm = useForm(
-    'delete',
-    route('projects.task-groups.destroy', [group.project_id, group.id]),
-    {}
-  );
-  const restoreForm = useForm(
-    'post',
-    route('projects.task-groups.restore', [group.project_id, group.id]),
-    {}
-  );
-
   const openArchiveModal = () =>
     openConfirmModal({
       type: 'danger',
@@ -25,7 +14,7 @@ export default function TaskGroupActions({ group, ...props }: { group: TaskGroup
       content: `Are you sure you want to archive this task group?`,
       confirmLabel: 'Archive',
       confirmProps: { color: 'red' },
-      onConfirm: () => archiveForm.submit({ preserveScroll: true }),
+      onConfirm: () => changeArchive(group, false),
     });
 
   const openRestoreModal = () =>
@@ -35,7 +24,7 @@ export default function TaskGroupActions({ group, ...props }: { group: TaskGroup
       content: `Are you sure you want to restore this task group?`,
       confirmLabel: 'Restore',
       confirmProps: { color: 'blue' },
-      onConfirm: () => restoreForm.submit({ preserveScroll: true }),
+      onConfirm: () => changeArchive(group, true),
     });
 
   const openEditModal = () => EditTasksGroupModal(group);

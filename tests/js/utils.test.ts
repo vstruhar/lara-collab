@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { money } from '../../resources/js/utils/currency.ts';
 import { date, time, day, dateTime } from '../../resources/js/utils/datetime.ts';
 import { isImage, isViewable } from '../../resources/js/utils/file.ts';
+import { removeDirectoryRow } from '../../resources/js/utils/table.ts';
 import { isOverdue, subtaskChange } from '../../resources/js/utils/task.ts';
 import { humanReadableTime } from '../../resources/js/utils/timer.ts';
 import { getInitials, shortName, hasRoles } from '../../resources/js/utils/user.ts';
@@ -83,4 +84,22 @@ test('reorder and cross-column moves preserve the original server snapshot', () 
       { id: 6, group_id: 1 },
     ],
   });
+});
+
+test('directory changes adjust counts and pagination once per visible record', () => {
+  const page = {
+    items: {
+      data: [{ id: 1 }, { id: 2 }, { id: 3 }],
+      meta: { current_page: 2, last_page: 2, from: 13, to: 15, total: 15 },
+    },
+    counts: { active: 15, archived: 2 },
+  };
+  removeDirectoryRow(page, 2, 'archive');
+  removeDirectoryRow(page, 2, 'archive');
+  assert.deepEqual(page.items.data, [{ id: 1 }, { id: 3 }]);
+  assert.deepEqual(page.counts, { active: 14, archived: 3 });
+  assert.equal(page.items.meta.to, 14);
+  removeDirectoryRow(page, 3, 'filter');
+  assert.deepEqual(page.counts, { active: 13, archived: 3 });
+  assert.equal(page.items.meta.total, 13);
 });

@@ -8,6 +8,7 @@ import { Title } from '@mantine/core';
 import { IconArrowRight, IconCalendar, IconFolders } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useEffect } from 'react';
+import { useOpenAssignments } from '../MyWork/Tasks/Task';
 import { assignmentsFor, duePeriod } from '../MyWork/Tasks/assignments';
 import { ProjectCard } from './Cards/ProjectCard';
 import RecentComments from './Cards/RecentComments';
@@ -101,12 +102,13 @@ export default function Dashboard() {
   const [filter, setFilter] = useRemember('all', 'Dashboard.tasks');
   const now = dayjs();
   const today = now.format('YYYY-MM-DD');
-  const all = assignmentsFor([...overdueTasks, ...remainingTasks], auth.user!.id);
+  const open = useOpenAssignments();
+  const all = assignmentsFor([...overdueTasks, ...remainingTasks], auth.user!.id).filter(open);
   const groups = {
     all,
     overdue: all.filter(task => duePeriod(task.due_on, today) === 'overdue'),
     today: all.filter(task => duePeriod(task.due_on, today) === 'today'),
-    recent: recentlyAssignedTasks,
+    recent: recentlyAssignedTasks.filter(open),
   };
 
   return (

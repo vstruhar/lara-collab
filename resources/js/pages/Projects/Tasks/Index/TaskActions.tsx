@@ -4,20 +4,9 @@ import useTaskDrawerStore from '@/hooks/store/useTaskDrawerStore';
 import { openConfirmModal } from '@/components/ConfirmModal';
 import { ActionIcon, Group, Menu, rem } from '@mantine/core';
 import { IconArchive, IconArchiveOff, IconCopy, IconDots } from '@tabler/icons-react';
-import { useForm } from '@inertiajs/react';
+import { changeArchive } from '@/hooks/store/boardChanges';
 
 export default function TaskActions({ task, ...props }: { task: TaskRecord } & GroupProps) {
-  const archiveForm = useForm(
-    'delete',
-    route('projects.tasks.destroy', [task.project_id, task.id]),
-    {}
-  );
-  const restoreForm = useForm(
-    'post',
-    route('projects.tasks.restore', [task.project_id, task.id]),
-    {}
-  );
-
   const openArchiveModal = () =>
     openConfirmModal({
       type: 'danger',
@@ -25,7 +14,7 @@ export default function TaskActions({ task, ...props }: { task: TaskRecord } & G
       content: `Are you sure you want to archive this task?`,
       confirmLabel: 'Archive',
       confirmProps: { color: 'red' },
-      onConfirm: () => archiveForm.submit({ preserveScroll: true }),
+      onConfirm: () => changeArchive(task, false),
     });
 
   const openRestoreModal = () =>
@@ -35,7 +24,7 @@ export default function TaskActions({ task, ...props }: { task: TaskRecord } & G
       content: `Are you sure you want to restore this task?`,
       confirmLabel: 'Restore',
       confirmProps: { color: 'blue' },
-      onConfirm: () => restoreForm.submit({ preserveScroll: true }),
+      onConfirm: () => changeArchive(task, true),
     });
 
   return (

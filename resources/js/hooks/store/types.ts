@@ -16,7 +16,7 @@ export type GroupStore = {
   groups: TaskGroup[];
   setGroups(groups: TaskGroup[]): void;
   findTaskGroup(id: number): TaskGroup | undefined;
-  reorderGroup(from: number, to: number): void;
+  reorderGroup(from: number, to: number): Promise<void>;
   addTaskGroupLocally(group: TaskGroup): void;
   updateTaskGroupLocally(group: TaskGroup): void;
   removeTaskGroupLocally(id: number): void;
@@ -33,13 +33,14 @@ export type TaskStore = {
     opened?: Task | null
   ): void;
   appendTasks(groupId: number, page: { tasks: Task[]; remaining: number }): void;
-  findTask(id?: number): Task | null;
+  findTask(id?: number, tasks?: Board['groupedTasks']): Task | null;
   updateTaskProperty<K extends keyof TaskForm & keyof Task>(
     task: Task,
     field: K,
-    value: TaskForm[K]
+    value: TaskForm[K],
+    board?: Pick<Board, 'priorities' | 'usersWithAccessToProject' | 'labels'>
   ): Promise<void>;
-  complete(task: Task, checked: boolean): void;
+  complete(task: Task, checked: boolean): Promise<void>;
   reorderTask(source: DraggableLocation, destination: DraggableLocation): void;
   moveTask(source: DraggableLocation, destination: DraggableLocation): void;
   uploadAttachments(task: Task, files: Upload[]): Promise<void>;

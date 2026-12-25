@@ -1,6 +1,8 @@
 import type { Slice, TaskStore } from '../types';
 import type { TimeLog } from '@/types';
 import { convertToMinutes } from '@/utils/timer';
+import { previewTask } from '../boardChanges';
+import { mutationFailed } from '@/utils/mutation';
 import axios from 'axios';
 
 const createTaskTimeLogsSlice: Slice<
@@ -31,15 +33,18 @@ const createTaskTimeLogsSlice: Slice<
     }
   },
   deleteTimerLog: async (task, deleteId) => {
+    const clear = previewTask(task.id, current => {
+      current.time_logs = current.time_logs.filter(item => item.id !== deleteId);
+    });
     try {
       await axios.delete(
-        route('projects.tasks.time-logs.destroy', [task.project_id, task.id, deleteId]),
-        { progress: true }
+        route('projects.tasks.time-logs.destroy', [task.project_id, task.id, deleteId])
       );
       get().removeTimeLogLocally(task.id, deleteId);
-    } catch (e) {
-      console.error(e);
-      alert('Failed to delete time log');
+    } catch {
+      mutationFailed('delete time log');
+    } finally {
+      clear();
     }
   },
   startTimer: async task => {

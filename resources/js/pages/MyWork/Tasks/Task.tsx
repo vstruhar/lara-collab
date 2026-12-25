@@ -1,7 +1,7 @@
 import type { Assignment } from './assignments';
 import { Label } from '@/components/Label';
 import { Link, router } from '@inertiajs/react';
-import { Button, Checkbox, Loader } from '@mantine/core';
+import { Button, Checkbox } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   IconCalendar,
@@ -11,12 +11,23 @@ import {
 } from '@tabler/icons-react';
 import axios from 'axios';
 import dayjs from 'dayjs';
-import { useState } from 'react';
+import { create } from 'zustand';
 import { duePeriod } from './assignments';
 import classes from './css/Task.module.css';
 
-async function saveCompletion(task: Assignment, completed: boolean, onFinish?: () => void) {
-  const id = task.subtask ? 'my-step-' + task.subtask.id : 'my-task-' + task.id;
+const useCompleting = create<string[]>(() => []);
+const assignmentId = (task: Assignment) =>
+  task.subtask ? 'my-step-' + task.subtask.id : 'my-task-' + task.id;
+
+export function useOpenAssignments() {
+  const pending = useCompleting();
+  return (task: Assignment) => !pending.includes(assignmentId(task));
+}
+
+async function saveCompletion(task: Assignment, completed: boolean) {
+  const id = assignmentId(task);
+  if (completed) useCompleting.setState(current => [...current, id], true);
+  const onFinish = () => useCompleting.setState(current => current.filter(key => key !== id), true);
   notifications.hide(id);
   try {
     if (task.subtask) {
@@ -28,7 +39,7 @@ async function saveCompletion(task: Assignment, completed: boolean, onFinish?: (
       await axios.post(route('projects.tasks.complete', [task.project_id, task.id]), { completed });
     }
   } catch {
-    onFinish?.();
+    onFinish();
     notifications.show({
       id,
       closeButtonProps: { 'aria-label': 'Dismiss error' },
@@ -48,7 +59,7 @@ async function saveCompletion(task: Assignment, completed: boolean, onFinish?: (
   } else if (route().current('my-work.tasks.index')) {
     router.reload({ only: ['projects'], onFinish });
   } else {
-    onFinish?.();
+    onFinish();
   }
   if (completed) {
     notifications.show({
@@ -80,27 +91,15 @@ export function CompleteTask({
   task: Assignment;
   className?: string;
 }) {
-  const [saving, setSaving] = useState(false);
-
   return (
     <div className={className}>
-      {saving ? (
-        <Loader
-          size={18}
-          aria-label='Saving task'
-        />
-      ) : (
-        <Checkbox
-          radius='xl'
-          color='green'
-          aria-label={'Complete ' + (task.subtask?.name ?? task.name)}
-          checked={false}
-          onChange={() => {
-            setSaving(true);
-            saveCompletion(task, true, () => setSaving(false));
-          }}
-        />
-      )}
+      <Checkbox
+        radius='xl'
+        color='green'
+        aria-label={'Complete ' + (task.subtask?.name ?? task.name)}
+        checked={false}
+        onChange={() => saveCompletion(task, true)}
+      />
     </div>
   );
 }

@@ -1,16 +1,20 @@
 import type { Invoice } from './invoiceDraft';
+import { removeDirectoryRow, type DirectoryPage } from '@/utils/table';
+import { mutationOptions } from '@/utils/mutation';
+import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Menu, UnstyledButton } from '@mantine/core';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import classes from './css/Index.module.css';
 
-export const statuses = [
+export const statuses: { value: Invoice['status']; label: string }[] = [
   { value: 'new', label: 'New' },
   { value: 'sent', label: 'Sent' },
   { value: 'paid', label: 'Paid' },
 ];
 
 export default function StatusDropdown({ item, archived }: { item: Invoice; archived: boolean }) {
+  const [saving, setSaving] = useState(false);
   const label = statuses.find(s => s.value === item.status)?.label ?? item.status;
   if (archived || !can('change invoice status'))
     return (
@@ -22,6 +26,25 @@ export default function StatusDropdown({ item, archived }: { item: Invoice; arch
       </span>
     );
 
+  function changeStatus(value: Invoice['status']) {
+    if (item.status === value) return;
+    setSaving(true);
+    const status = route().params.status;
+    router
+      .optimistic<DirectoryPage<Invoice>>(page => {
+        if (status && status !== value) return removeDirectoryRow(page, item.id, 'filter');
+        const { items } = page;
+        const invoice = items.data.find(row => row.id === item.id);
+        if (invoice) invoice.status = value;
+        return { items };
+      })
+      .put(
+        route('invoices.status', item.id),
+        { status: value },
+        { ...mutationOptions('change invoice status'), onFinish: () => setSaving(false) }
+      );
+  }
+
   return (
     <Menu
       position='bottom-start'
@@ -31,6 +54,7 @@ export default function StatusDropdown({ item, archived }: { item: Invoice; arch
         <UnstyledButton
           className={classes.status}
           data-status={item.status}
+          disabled={saving}
           aria-label={'Invoice ' + item.number + ' status, ' + label}
         >
           {label}
@@ -52,14 +76,7 @@ export default function StatusDropdown({ item, archived }: { item: Invoice; arch
                 />
               )
             }
-            onClick={() => {
-              if (item.status !== value)
-                router.put(
-                  route('invoices.status', item.id),
-                  { status: value },
-                  { preserveScroll: true }
-                );
-            }}
+            onClick={() => changeStatus(value)}
           >
             <span
               className={classes.status}

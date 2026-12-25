@@ -8,11 +8,9 @@ import { useEffect, useRef, useState } from 'react';
 
 export default function LoadMoreTasks({
   group,
-  tasks,
   remaining,
 }: {
   group: TaskGroup;
-  tasks: TaskRecord[];
   remaining: number;
 }) {
   const { project, groupedTasks } = usePage<Board>().props;
@@ -30,6 +28,7 @@ export default function LoadMoreTasks({
     setLoading(true);
     setFailed(false);
     try {
+      const tasks = useTasksStore.getState().tasks[group.id] ?? [];
       const { data } = await axios.post<{ tasks: TaskRecord[]; remaining: number }>(
         route('projects.tasks.more', [project.id, group.id]) + window.location.search,
         { loaded: tasks.map(task => task.id) },

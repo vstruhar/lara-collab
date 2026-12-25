@@ -1,6 +1,8 @@
 import type { Slice, TaskStore } from '../types';
 import type { Attachment } from '@/types';
 import { onUploadProgress } from '@/utils/axios';
+import { previewTask } from '../boardChanges';
+import { mutationFailed } from '@/utils/mutation';
 import axios from 'axios';
 
 const createTaskAttachmentsSlice: Slice<TaskStore, 'uploadAttachments' | 'deleteAttachment'> = (
@@ -22,17 +24,20 @@ const createTaskAttachmentsSlice: Slice<TaskStore, 'uploadAttachments' | 'delete
     }
   },
   deleteAttachment: async (task, index) => {
+    const deleteId = task.attachments[index].id;
+    const clear = previewTask(task.id, current => {
+      current.attachments = current.attachments.filter(item => item.id !== deleteId);
+    });
     try {
-      const deleteId = task.attachments[index].id;
       await axios.delete(
-        route('projects.tasks.attachments.destroy', [task.project_id, task.id, deleteId]),
-        { progress: true }
+        route('projects.tasks.attachments.destroy', [task.project_id, task.id, deleteId])
       );
 
       get().removeAttachmentLocally(task.id, deleteId);
-    } catch (e) {
-      console.error(e);
-      alert('Failed to delete attachment');
+    } catch {
+      mutationFailed('delete attachment');
+    } finally {
+      clear();
     }
   },
 });

@@ -57,7 +57,7 @@ export function useInbox() {
     item => !known.has(item.id) && Date.parse(item.created_at) >= newest
   );
   const unread = new Set([...inbox.unreadIds, ...arrivals.map(item => item.id)]);
-  readIds.forEach(id => unread.delete(id));
+  for (const id of [...readIds, ...pending]) unread.delete(id);
 
   return {
     items: [...arrivals, ...inbox.items].map(item => ({
