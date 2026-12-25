@@ -9,6 +9,7 @@ import { useWindowEvent } from '@mantine/hooks';
 import { IconHistory } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import Comments from './Comments';
+import Dependencies from './Dependencies';
 import Subtasks from './Subtasks';
 import TaskHistoryModal from './TaskHistoryModal';
 import TaskProperties, { TaskSubscribers } from './TaskProperties';
@@ -250,6 +251,7 @@ export default function TaskDrawer({
               updateValue={updateValue}
               errors={errors}
             />
+            {task && opened && <Dependencies task={task} />}
             {!readOnly && (
               <Dropzone
                 mt='lg'

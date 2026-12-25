@@ -21,6 +21,7 @@ use App\Http\Controllers\Settings\TaskPriorityController;
 use App\Http\Controllers\Task\AttachmentController;
 use App\Http\Controllers\Task\BulkTaskController;
 use App\Http\Controllers\Task\CommentController;
+use App\Http\Controllers\Task\DependencyController;
 use App\Http\Controllers\Task\GroupController;
 use App\Http\Controllers\Task\HistoryController;
 use App\Http\Controllers\Task\SubtaskController;
@@ -85,6 +86,9 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
         Route::post('{project}/notes/{note}/remove-lock', [NoteController::class, 'removeLock'])->name('notes.remove-lock')->middleware('throttle:note-passcode')->scopeBindings();
 
         Route::prefix('{project}/tasks/{task}')->name('tasks.')->middleware('task.visible')->scopeBindings()->group(function () {
+            Route::get('dependencies', [DependencyController::class, 'index'])->name('dependencies');
+            Route::put('dependencies', [DependencyController::class, 'update'])->name('dependencies.update');
+
             // ATTACHMENTS
             Route::post('attachments/upload', [AttachmentController::class, 'store'])->name('attachments.upload');
             Route::delete('attachments/{attachment}', [AttachmentController::class, 'destroy'])->name('attachments.destroy');
