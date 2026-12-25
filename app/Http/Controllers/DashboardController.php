@@ -19,16 +19,14 @@ class DashboardController extends Controller
         $projectIds = PermissionService::projectsThatUserCanAccess($user)->pluck('id');
 
         $assignments = Task::whereIn('project_id', $projectIds)
-            ->visibleTo($user)
-            ->whereNull('completed_at')
-            ->where('assigned_to_user_id', $user->id)
+            ->openAssignmentsFor($user)
             ->withoutGlobalScope('ordered')
             ->with(['project:id,name', 'taskGroup:id,name', 'priority:id,label,color'])
             ->orderByRaw('due_on IS NULL')
             ->orderBy('due_on')
             ->latest('assigned_at')
             ->latest('id')
-            ->get(['id', 'name', 'number', 'due_on', 'assigned_at', 'group_id', 'project_id', 'priority_id']);
+            ->get(['id', 'name', 'number', 'due_on', 'assigned_to_user_id', 'completed_at', 'assigned_at', 'group_id', 'project_id', 'priority_id']);
 
         $today = today();
         [$overdue, $remaining] = $assignments->partition(fn (Task $task) => $task->due_on?->isBefore($today));
@@ -45,7 +43,7 @@ class DashboardController extends Controller
                 ->get(['id', 'name']),
             'overdueTasks' => $overdue->values(),
             'remainingTasks' => $remaining->values(),
-            'recentlyAssignedTasks' => $assignments->whereNotNull('assigned_at')
+            'recentlyAssignedTasks' => $assignments->where('assigned_to_user_id', $user->id)->whereNull('completed_at')->whereNotNull('assigned_at')
                 ->sortBy([['assigned_at', 'desc'], ['id', 'desc']])
                 ->take(10)
                 ->values(),

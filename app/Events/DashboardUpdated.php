@@ -35,7 +35,11 @@ class DashboardUpdated implements ShouldBroadcast, ShouldDispatchAfterCommit, Sh
         }
 
         if ($assigneesOnly) {
-            $assignees = array_filter([$task->assigned_to_user_id, $task->getOriginal('assigned_to_user_id')]);
+            $assignees = array_filter([
+                $task->assigned_to_user_id,
+                $task->getOriginal('assigned_to_user_id'),
+                ...$task->subtasks()->whereNull('completed_at')->pluck('assigned_to_user_id'),
+            ]);
             if (! $assignees) {
                 return;
             }

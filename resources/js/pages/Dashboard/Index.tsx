@@ -1,4 +1,4 @@
-import type { Assignment } from '../MyWork/Tasks/assignments';
+import type { Assignment, AssignmentSource } from '../MyWork/Tasks/assignments';
 import type { ProjectSummary } from '@/types';
 import type { RecentComment } from './Cards/RecentComments';
 import Card from '@/components/Card';
@@ -8,7 +8,7 @@ import { Title } from '@mantine/core';
 import { IconArrowRight, IconCalendar, IconFolders } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useEffect } from 'react';
-import { duePeriod } from '../MyWork/Tasks/assignments';
+import { assignmentsFor, duePeriod } from '../MyWork/Tasks/assignments';
 import { ProjectCard } from './Cards/ProjectCard';
 import RecentComments from './Cards/RecentComments';
 import TaskList from './Cards/TaskList';
@@ -88,9 +88,9 @@ export default function Dashboard() {
   const { auth, projects, overdueTasks, remainingTasks, recentlyAssignedTasks, recentComments } =
     usePage<{
       projects: ProjectSummary[];
-      overdueTasks: Assignment[];
-      remainingTasks: Assignment[];
-      recentlyAssignedTasks: Assignment[];
+      overdueTasks: AssignmentSource[];
+      remainingTasks: AssignmentSource[];
+      recentlyAssignedTasks: AssignmentSource[];
       recentComments: RecentComment[];
     }>().props;
   useEffect(() => {
@@ -101,7 +101,7 @@ export default function Dashboard() {
   const [filter, setFilter] = useRemember('all', 'Dashboard.tasks');
   const now = dayjs();
   const today = now.format('YYYY-MM-DD');
-  const all = [...overdueTasks, ...remainingTasks];
+  const all = assignmentsFor([...overdueTasks, ...remainingTasks], auth.user!.id);
   const groups = {
     all,
     overdue: all.filter(task => duePeriod(task.due_on, today) === 'overdue'),

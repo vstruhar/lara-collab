@@ -2,7 +2,16 @@ import type { Named, Task } from '@/types';
 export type Assignment = Pick<
   Task,
   'id' | 'name' | 'project_id' | 'number' | 'due_on' | 'labels' | 'priority'
-> & { task_group: Named | null; project?: Named; assigned_at?: string };
+> & { task_group: Named | null; project?: Named; assigned_at?: string; subtask?: Named };
+export type AssignmentSource = Assignment &
+  Pick<Task, 'assigned_to_user_id' | 'completed_at'> & { subtasks: Named[] };
+
+export function assignmentsFor(tasks: AssignmentSource[], userId: number): Assignment[] {
+  return tasks.flatMap(task => {
+    const own = task.assigned_to_user_id === userId && !task.completed_at;
+    return [...(own ? [task] : []), ...task.subtasks.map(subtask => ({ ...task, subtask }))];
+  });
+}
 export type AssignedProject = Named & {
   client_company: Named | null;
   favorite: boolean;
@@ -13,6 +22,7 @@ type SearchProject = {
   client_company?: { name: string } | null;
   tasks: {
     name: string;
+    subtask?: Named;
     number: number;
     due_on: string | null;
     task_group?: { name: string } | null;
@@ -54,6 +64,7 @@ export function filterAssignments<T extends SearchProject>(
           project.client_company?.name,
           '#' + task.number,
           task.name,
+          task.subtask?.name,
           task.task_group?.name,
           task.priority?.label,
           ...task.labels.map(label => label.name),

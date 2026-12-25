@@ -26,9 +26,7 @@ class MyWorkTaskController extends Controller
                 ->with([
                     'clientCompany:id,name',
                     'tasks' => function ($query) use ($user, $prioritySort) {
-                        $query->visibleTo($user)
-                            ->where('assigned_to_user_id', $user->id)
-                            ->whereNull('completed_at')
+                        $query->openAssignmentsFor($user)
                             ->withoutGlobalScope('ordered')
                             ->when($prioritySort, function ($query, $direction) {
                                 $direction = $direction === 'asc' ? 'asc' : 'desc';

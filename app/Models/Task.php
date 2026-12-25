@@ -167,6 +167,15 @@ class Task extends Model implements AuditableContract, Sortable
         $query->with($this->defaultWith);
     }
 
+    public function scopeOpenAssignmentsFor(Builder $query, User $user): void
+    {
+        $mine = fn ($items) => $items->where('assigned_to_user_id', $user->id)->whereNull('completed_at');
+
+        $query->visibleTo($user)
+            ->where(fn ($tasks) => $tasks->where($mine)->orWhereHas('subtasks', $mine))
+            ->with(['subtasks' => fn ($items) => $mine($items)->select('id', 'task_id', 'name')]);
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         if (! $user->hasRole('client')) {

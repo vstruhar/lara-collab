@@ -213,3 +213,22 @@ it('refreshes both added and removed project members', function () {
         "private-App.Models.User.{$new->id}",
     ]);
 });
+
+it('lists only my open steps on visible tasks even when someone else owns the parent', function () {
+    $client = User::factory()->create()->assignRole('client');
+    $client->clientCompanies()->attach($this->project->client_company_id);
+    $this->task->update(['assigned_to_user_id' => $this->admin->id]);
+    $this->task->addSubtask(['name' => 'Mine', 'assigned_to_user_id' => $client->id, 'order_column' => 1]);
+    $this->task->addSubtask(['name' => 'Done', 'assigned_to_user_id' => $client->id, 'order_column' => 2, 'completed_at' => now()]);
+    $this->task->addSubtask(['name' => 'Other', 'assigned_to_user_id' => $this->admin->id, 'order_column' => 3]);
+    $this->actingAs($client);
+
+    foreach (['dashboard' => 'remainingTasks', 'my-work.tasks.index' => 'projects.0.tasks'] as $route => $key) {
+        $this->get(route($route))->assertInertia(fn (Assert $page) => $page
+            ->has($key, 1)->has("$key.0.subtasks", 1)->where("$key.0.subtasks.0.name", 'Mine'));
+    }
+
+    $this->task->update(['hidden_from_clients' => true]);
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('remainingTasks', 0));
+    $this->get(route('my-work.tasks.index'))->assertInertia(fn (Assert $page) => $page->has('projects.0.tasks', 0));
+});

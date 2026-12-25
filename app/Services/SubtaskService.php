@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\DashboardUpdated;
 use App\Events\Task\TaskUpdated;
 use App\Models\Project;
 use App\Models\Subtask;
@@ -50,6 +51,7 @@ class SubtaskService
             });
         }
 
+        DashboardUpdated::forTask($task);
         TaskUpdated::dispatch($task, 'subtasks');
 
         return $subtask;
@@ -59,6 +61,7 @@ class SubtaskService
     {
         $data = Validator::validate($input, ['completed' => 'required|boolean']);
         self::update($task, $subtask, ['completed_at' => $data['completed'] ? now() : null]);
+        DashboardUpdated::forTask($task);
         TaskUpdated::dispatch($task, 'subtasks');
     }
 
@@ -88,6 +91,7 @@ class SubtaskService
             $item->delete();
             $task->recordChange('subtask_deleted', 'subtask', $item->historyValues(), null);
         });
+        DashboardUpdated::forTask($task);
         TaskUpdated::dispatch($task, 'subtasks');
     }
 

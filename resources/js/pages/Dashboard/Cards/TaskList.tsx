@@ -40,7 +40,7 @@ function Assignment({
         }
       >
         <div className={classes.details}>
-          <div className={classes.name}>{task.name}</div>
+          <div className={classes.name}>{task.subtask?.name ?? task.name}</div>
           <div className={classes.meta}>
             <span className={classes.projectName}>
               <IconFolder
@@ -49,7 +49,10 @@ function Assignment({
               />
               {task.project?.name}
             </span>
-            <span>#{task.number}</span>
+            <span>
+              #{task.number}
+              {task.subtask && ' · Subtask of ' + task.name}
+            </span>
             {task.task_group && <span className={classes.group}>{task.task_group.name}</span>}
             {task.priority && (
               <span>
@@ -126,7 +129,7 @@ export default function TaskList({
         >
           {task => (
             <Assignment
-              key={task.id}
+              key={task.subtask ? 'step-' + task.subtask.id : task.id}
               task={task}
               today={today}
               recent={filter === 'recent'}

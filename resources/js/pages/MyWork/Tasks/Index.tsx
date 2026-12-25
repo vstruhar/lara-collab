@@ -1,4 +1,4 @@
-import type { AssignedProject } from './assignments';
+import type { AssignedProject, AssignmentSource } from './assignments';
 import CountFilters from '@/components/CountFilters';
 import EmptyWithIcon from '@/components/EmptyWithIcon';
 import useTaskFilters from '@/hooks/useTaskFilters';
@@ -28,7 +28,7 @@ import {
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import { dateFilters, filterAssignments } from './assignments';
+import { assignmentsFor, dateFilters, filterAssignments } from './assignments';
 import Task from './Task';
 import classes from './css/Index.module.css';
 
@@ -155,7 +155,7 @@ function ProjectSection({
         {expanded &&
           project.tasks.map(task => (
             <Task
-              key={task.id}
+              key={task.subtask ? 'step-' + task.subtask.id : task.id}
               task={task}
               today={today}
             />
@@ -235,7 +235,13 @@ function TaskList({
 }
 
 const TasksIndex = () => {
-  const { projects } = usePage<{ projects: AssignedProject[] }>().props;
+  const { projects: source, auth } = usePage<{
+    projects: (Omit<AssignedProject, 'tasks'> & { tasks: AssignmentSource[] })[];
+  }>().props;
+  const projects = source.map(project => ({
+    ...project,
+    tasks: assignmentsFor(project.tasks, auth.user!.id),
+  }));
   const [search, setSearch] = useRemember('', 'MyTasks.search');
   const [filter, setFilter] = useRemember('all', 'MyTasks.filter');
   const today = dayjs().format('YYYY-MM-DD');

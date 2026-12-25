@@ -16,10 +16,17 @@ import { duePeriod } from './assignments';
 import classes from './css/Task.module.css';
 
 async function saveCompletion(task: Assignment, completed: boolean, onFinish?: () => void) {
-  const id = 'my-task-' + task.id;
+  const id = task.subtask ? 'my-step-' + task.subtask.id : 'my-task-' + task.id;
   notifications.hide(id);
   try {
-    await axios.post(route('projects.tasks.complete', [task.project_id, task.id]), { completed });
+    if (task.subtask) {
+      await axios.patch(
+        route('projects.tasks.subtasks.update', [task.project_id, task.id, task.subtask.id]),
+        { completed }
+      );
+    } else {
+      await axios.post(route('projects.tasks.complete', [task.project_id, task.id]), { completed });
+    }
   } catch {
     onFinish?.();
     notifications.show({
@@ -48,11 +55,11 @@ async function saveCompletion(task: Assignment, completed: boolean, onFinish?: (
       id,
       closeButtonProps: { 'aria-label': 'Dismiss task confirmation' },
       color: 'teal',
-      title: 'Task completed',
+      title: task.subtask ? 'Subtask completed' : 'Task completed',
       autoClose: 7000,
       message: (
         <div className={classes.confirmation}>
-          <span>{task.name}</span>
+          <span>{task.subtask?.name ?? task.name}</span>
           <Button
             variant='subtle'
             size='compact-sm'
@@ -86,7 +93,7 @@ export function CompleteTask({
         <Checkbox
           radius='xl'
           color='green'
-          aria-label={'Complete ' + task.name}
+          aria-label={'Complete ' + (task.subtask?.name ?? task.name)}
           checked={false}
           onChange={() => {
             setSaving(true);
@@ -139,7 +146,8 @@ export default function Task({ task, today }: { task: Assignment; today: string 
       >
         <div className={classes.details}>
           <span className={classes.number}>#{task.number}</span>
-          {task.name}
+          {task.subtask?.name ?? task.name}
+          {task.subtask && <div className={classes.number}>Subtask of {task.name}</div>}
           {!!task.labels.length && (
             <div className={classes.labels}>
               {task.labels.map(label => (
