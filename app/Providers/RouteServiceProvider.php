@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Models\ClientCompany;
 use App\Models\Project;
 use App\Models\Task;
-use App\Models\TaskGroup;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
 use Illuminate\Http\Request;
@@ -36,10 +35,10 @@ class RouteServiceProvider extends ServiceProvider
                 ->firstOrFail();
         });
 
-        Route::model('taskGroup', TaskGroup::class, function ($value) {
-            return TaskGroup::where('id', $value)
+        Route::bind('taskGroup', function ($value, $route) {
+            return $route->parameter('project')->taskGroups()
                 ->when(auth()->user()->isAdmin(), fn ($query) => $query->withArchived())
-                ->firstOrFail();
+                ->findOrFail($value);
         });
 
         Route::model('task', Task::class, function ($value) {

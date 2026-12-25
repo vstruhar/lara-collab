@@ -148,9 +148,13 @@ class TaskController extends Controller
     {
         $this->authorize('reorder', [Task::class, $project]);
 
-        $groupId = $request->integer('group_id');
+        $groupId = $request->integer('group_id', strict: true);
         $ids = $this->orderIds($request);
-        $taskIds = DB::transaction(fn () => $this->saveGroupOrder($project, $groupId, $ids));
+        $taskIds = DB::transaction(function () use ($project, $groupId, $ids) {
+            $project->taskGroups()->lockForUpdate()->findOrFail($groupId);
+
+            return $this->saveGroupOrder($project, $groupId, $ids);
+        });
         $taskId = $request->integer('task_id');
         TaskOrderChanged::dispatch($project->id, $groupId, $taskIds, in_array($taskId, $taskIds, true) ? $taskId : 0);
 
@@ -161,8 +165,8 @@ class TaskController extends Controller
     {
         $this->authorize('reorder', [Task::class, $project]);
 
-        $from = $request->integer('from_group_id');
-        $to = $request->integer('to_group_id');
+        $from = $request->integer('from_group_id', strict: true);
+        $to = $request->integer('to_group_id', strict: true);
         $ids = $this->orderIds($request);
         $taskId = $request->integer('task_id', count($ids) === 1 ? $ids[0] : 0);
 
@@ -201,7 +205,7 @@ class TaskController extends Controller
             ->whereKey($ids)->lockForUpdate()->pluck('id')->all();
         $order = array_values(array_intersect($ids, $current));
         if ($order !== []) {
-            Task::saveTaskOrder($order);
+            Task::saveTaskOrder($project, $order);
         }
 
         return $order;

@@ -80,26 +80,22 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
         Route::post('{project}/notes/{note}/unlock', [NoteController::class, 'unlock'])->name('notes.unlock')->middleware('throttle:note-passcode')->scopeBindings();
         Route::post('{project}/notes/{note}/remove-lock', [NoteController::class, 'removeLock'])->name('notes.remove-lock')->middleware('throttle:note-passcode')->scopeBindings();
 
-        // ATTACHMENTS
-        Route::group(['prefix' => '{project}/tasks/{task}', 'as' => 'tasks.', 'middleware' => 'task.visible'], function () {
+        Route::prefix('{project}/tasks/{task}')->name('tasks.')->middleware('task.visible')->scopeBindings()->group(function () {
+            // ATTACHMENTS
             Route::post('attachments/upload', [AttachmentController::class, 'store'])->name('attachments.upload');
             Route::delete('attachments/{attachment}', [AttachmentController::class, 'destroy'])->name('attachments.destroy');
-        })->scopeBindings();
 
-        // TIME LOGS
-        Route::group(['prefix' => '{project}/tasks/{task}', 'as' => 'tasks.', 'middleware' => 'task.visible'], function () {
+            // TIME LOGS
             Route::post('time-log', [TimeLogController::class, 'store'])->name('time-logs.store');
             Route::delete('time-log/{timeLog}', [TimeLogController::class, 'destroy'])->name('time-logs.destroy');
             Route::post('time-log/timer/start', [TimeLogController::class, 'startTimer'])->name('time-logs.timer.start');
             Route::post('time-log/{timeLog}/timer/stop', [TimeLogController::class, 'stopTimer'])->name('time-logs.timer.stop');
-        })->scopeBindings();
 
-        // COMMENTS
-        Route::group(['prefix' => '{project}/tasks/{task}', 'as' => 'tasks.', 'middleware' => 'task.visible'], function () {
+            // COMMENTS
             Route::get('comment', [CommentController::class, 'index'])->name('comments');
             Route::post('comment', [CommentController::class, 'store'])->name('comments.store');
             Route::get('history', [HistoryController::class, 'index'])->name('history');
-        })->scopeBindings();
+        });
     });
 
     Route::get('task-attachments/{attachment}/download', [AttachmentController::class, 'download'])->name('task-attachments.download');

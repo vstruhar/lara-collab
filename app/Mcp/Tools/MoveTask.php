@@ -49,7 +49,7 @@ class MoveTask extends WriteTool
         } else {
             return ['task_id' => $task->id];
         }
-        Task::saveTaskOrder($ids);
+        Task::saveTaskOrder($project, $ids);
         $task->recordChange('reordered', 'position', null, "moved the task to position $position.");
 
         return ['task_id' => $task->id];

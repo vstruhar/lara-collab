@@ -135,11 +135,11 @@ class Task extends Model implements AuditableContract, Sortable
             ->orderByDesc('tasks.id');
     }
 
-    public static function saveTaskOrder(array $taskIds): void
+    public static function saveTaskOrder(Project $project, array $taskIds): void
     {
         // Give the reordered rows a shared timestamp so their positions decide the order.
-        Task::setNewOrder($taskIds);
-        Task::whereKey($taskIds)->update(['ordered_at' => now()]);
+        Task::setNewOrder($taskIds, modifyQuery: fn ($query) => $query->whereBelongsTo($project));
+        $project->tasks()->whereKey($taskIds)->update(['ordered_at' => now()]);
     }
 
     public function generateTags(): array

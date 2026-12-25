@@ -278,6 +278,54 @@ it('reorders and moves a task', function () {
     Event::assertDispatched(TaskGroupChanged::class);
 });
 
+it('prevents a developer from moving or reordering tasks in another project', function () {
+    config(['app.debug' => false]);
+    Event::fake([TaskOrderChanged::class, TaskGroupChanged::class]);
+    $developer = User::factory()->create()->assignRole('developer');
+    $this->project->users()->attach($developer);
+    $destination = $this->project->taskGroups()->create(['name' => 'Review']);
+    ['project' => $other, 'task' => $foreign] = createProjectWithTask();
+    $second = $foreign->replicate();
+    $second->number = 2;
+    $second->save();
+    $columns = ['id', 'group_id', 'order_column', 'ordered_at'];
+    $before = $other->tasks()->get($columns)->toArray();
+
+    $this->actingAs($developer)->getJson(route('projects.tasks', $other))->assertForbidden();
+    $move = route('projects.tasks.move', $this->project);
+    $this->postJson($move, [
+        'from_group_id' => $this->group->id, 'to_group_id' => $this->group->id,
+        'ids' => [$foreign->id, $second->id], 'from_index' => 0, 'to_index' => 0,
+    ])->assertNotFound();
+    $this->postJson($move, [
+        'from_group_id' => $this->group->id, 'to_group_id' => $destination->id,
+        'ids' => [$foreign->id], 'task_id' => $foreign->id,
+    ])->assertNotFound()->assertJsonMissingPath('trace');
+    $this->postJson(route('projects.tasks.reorder', $this->project), [
+        'group_id' => $this->group->id, 'ids' => [$foreign->id, $this->task->id], 'task_id' => $foreign->id,
+    ])->assertOk()->assertJsonPath('stale', true);
+
+    expect($other->tasks()->get($columns)->toArray())->toBe($before);
+    Event::assertNotDispatched(TaskGroupChanged::class);
+    Event::assertDispatched(TaskOrderChanged::class, fn ($event) => $event->taskIds === [$this->task->id] && $event->taskId === 0);
+});
+
+it('rejects task reorders for invalid, foreign or archived groups before broadcasting', function () {
+    Event::fake([TaskOrderChanged::class]);
+    ['group' => $foreign] = createProjectWithTask();
+    $this->group->archive();
+
+    $active = $this->project->taskGroups()->create(['name' => 'Review']);
+    foreach ([$active->id.'invalid', $foreign->id, $this->group->id] as $groupId) {
+        $this->postJson(route('projects.tasks.reorder', $this->project), [
+            'group_id' => $groupId, 'ids' => [$this->task->id],
+        ])->assertNotFound();
+    }
+
+    expect($this->task->fresh()->ordered_at)->toBeNull();
+    Event::assertNotDispatched(TaskOrderChanged::class);
+});
+
 it('keeps an older task moved to the top above newer tasks after reload', function (string $source) {
     Event::fake([TaskGroupChanged::class]);
     $destination = $this->project->taskGroups()->create(['name' => 'Review']);

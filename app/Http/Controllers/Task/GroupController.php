@@ -68,6 +68,7 @@ class GroupController extends Controller
         $taskGroup->unArchive();
 
         $tasks = $taskGroup->tasks()
+            ->whereBelongsTo($project)
             ->withDefault()
             ->get();
 
@@ -96,7 +97,7 @@ class GroupController extends Controller
                 ->whereNull('archived_at')],
         ]);
 
-        TaskGroup::setNewOrder($validated['ids']);
+        TaskGroup::setNewOrder($validated['ids'], modifyQuery: fn ($query) => $query->whereBelongsTo($project));
 
         TaskGroupOrderChanged::dispatch($project->id, $validated['ids']);
 

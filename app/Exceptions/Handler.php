@@ -61,17 +61,6 @@ class Handler extends ExceptionHandler
             return $response;
         }
 
-        if ($request->wantsJson()) {
-            if ($e instanceof ValidationException) {
-                return $response;
-            }
-
-            return response()->json([
-                'message' => $e->getMessage(),
-                'trace' => $e->getTrace(),
-            ], $response->status());
-        }
-
         $status = $response->getStatusCode();
         if ($status < 400 || $request->expectsJson() || ($status === 500 && config('app.debug'))) {
             return $response;

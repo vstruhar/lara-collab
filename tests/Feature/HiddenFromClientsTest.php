@@ -425,6 +425,8 @@ it('broadcasts comments and deletes for hidden tasks on the staff channel only',
 
 it('sends restored group tasks to clients without hidden tasks', function () {
     $group = TaskGroup::findOrFail($this->publicTask->group_id);
+    ['task' => $foreignTask] = createProjectWithTask();
+    $foreignTask->update(['group_id' => $group->id]);
     $group->archive();
 
     Event::fake([TaskGroupRestored::class]);
@@ -448,7 +450,8 @@ it('sends restored group tasks to clients without hidden tasks', function () {
         ->and(json_encode($publicEvent->tasks))->not->toContain('Hidden estimate')
         ->and($internalEvent)->not->toBeNull()
         ->and(collect($internalEvent->tasks)->pluck('id')->all())->toContain($this->hiddenTask->id)
-        ->and(collect($internalEvent->tasks)->pluck('id')->all())->toContain($this->publicTask->id);
+        ->and(collect($internalEvent->tasks)->pluck('id')->all())->toContain($this->publicTask->id)
+        ->and(collect($internalEvent->tasks)->pluck('id')->all())->not->toContain($foreignTask->id);
 });
 
 it('tells connected clients when a task is hidden or shown without sending hidden details', function () {
