@@ -36,7 +36,7 @@ class GetTask extends ProjectTool
             $data += $task->only('pricing_type', 'fixed_price', 'billable');
             $data['time_logs'] = $this->page($task->timeLogs()->latest('id')
                 ->when(! $user->can('view time logs'), fn ($q) => $q->where('user_id', $user->id)), $page,
-                fn ($log) => $log->only('id', 'user_id', 'minutes', 'timer_start', 'timer_stop'));
+                fn ($log) => $log->only('id', 'user_id', 'minutes', 'work_date', 'description', 'timer_start', 'timer_stop'));
         }
         if ($user->can('viewAny', [Comment::class, $project])) {
             $data['comments'] = $this->page($task->comments()->with('user:id,name')->latest('id'), $page,

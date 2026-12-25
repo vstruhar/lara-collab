@@ -285,12 +285,13 @@ export default function TaskProperties({
               placeholder={`${currency?.symbol || ''}0.00`}
             />
           )
-        : showTimer && (
-            <Timer
-              key={task.id}
-              task={task}
-            />
-          )}
+        : null}
+      {showTimer && (data.pricing_type !== PricingType.FIXED || task.time_logs.length > 0) && (
+        <Timer
+          key={task.id}
+          task={task}
+        />
+      )}
       <Checkbox
         label='Billable'
         checked={data.billable}

@@ -85,6 +85,8 @@ export type TimeLog = {
   user: Person;
   minutes: number | null;
   timer_start: number | null;
+  work_date?: string | null;
+  description?: string | null;
   created_at: string;
 };
 

@@ -50,7 +50,12 @@ export type TaskStore = {
   history: HistoryEntry[];
   historyHasMore: boolean;
   fetchHistory(task: Task, page: number, onFinish?: (error?: unknown) => void): Promise<void>;
-  saveTimeLog(task: Task, value: string): Promise<boolean>;
+  saveTimeLog(
+    task: Task,
+    value: string,
+    details?: Pick<TimeLog, 'work_date' | 'description'>,
+    id?: number
+  ): Promise<boolean>;
   deleteTimerLog(task: Task, id: number): Promise<void>;
   startTimer(task: Task): Promise<void>;
   stopTimer(task: Pick<Task, 'id' | 'project_id'>, id: number): Promise<void>;

@@ -88,6 +88,9 @@ test('a stopped timer replaces the running log once on other boards', () => {
   tasks.addTimeLogLocally(stopped);
   tasks.addTimeLogLocally(stopped);
   assert.deepEqual(tasks.findTask(1).time_logs, [stopped]);
+  const edited = { ...stopped, minutes: 60, description: 'Team call' };
+  tasks.addTimeLogLocally(edited);
+  assert.deepEqual(tasks.findTask(1).time_logs, [edited]);
 });
 
 test('a time entry follows a moved task even when a live update arrives before the response', async t => {
@@ -95,7 +98,7 @@ test('a time entry follows a moved task even when a live update arrives before t
   const next = { id: 2, group_id: 2, time_logs: [] };
   const timeLog = { id: 3, task_id: 1, minutes: 30 };
   tasks.setTasks({ 2: [task, next], 3: [] });
-  t.mock.method(axios, 'post', async () => ({ data: { timeLog } }));
+  t.mock.method(axios, 'request', async () => ({ data: { timeLog } }));
   const saving = tasks.saveTimeLog(task, '0.5');
   tasks.moveTaskLocally(2, 3, [1], 1);
   tasks.addTimeLogLocally(timeLog);

@@ -91,6 +91,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 
             // TIME LOGS
             Route::post('time-log', [TimeLogController::class, 'store'])->name('time-logs.store');
+            Route::patch('time-log/{timeLog}', [TimeLogController::class, 'update'])->name('time-logs.update');
             Route::delete('time-log/{timeLog}', [TimeLogController::class, 'destroy'])->name('time-logs.destroy');
             Route::post('time-log/timer/start', [TimeLogController::class, 'startTimer'])->name('time-logs.timer.start');
             Route::post('time-log/{timeLog}/timer/stop', [TimeLogController::class, 'stopTimer'])->name('time-logs.timer.stop');

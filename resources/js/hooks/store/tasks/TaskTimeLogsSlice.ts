@@ -7,18 +7,26 @@ const createTaskTimeLogsSlice: Slice<
   TaskStore,
   'saveTimeLog' | 'deleteTimerLog' | 'startTimer' | 'stopTimer'
 > = (set, get) => ({
-  saveTimeLog: async (task, value) => {
+  saveTimeLog: async (task, value, details, id) => {
     try {
-      const { data } = await axios.post<{ timeLog: TimeLog }>(
-        route('projects.tasks.time-logs.store', [task.project_id, task.id]),
-        { minutes: convertToMinutes(value) },
-        { progress: true }
-      );
+      const params = [task.project_id, task.id];
+      const { data } = await axios.request<{ timeLog: TimeLog }>({
+        method: id ? 'patch' : 'post',
+        url: id
+          ? route('projects.tasks.time-logs.update', [...params, id])
+          : route('projects.tasks.time-logs.store', params),
+        data: { minutes: convertToMinutes(value), ...details },
+        progress: true,
+      });
       get().addTimeLogLocally(data.timeLog);
       return true;
     } catch (e) {
       console.error(e);
-      alert('Failed to save time log');
+      alert(
+        axios.isAxiosError(e)
+          ? (e.response?.data?.message ?? 'Failed to save time log')
+          : 'Failed to save time log'
+      );
       return false;
     }
   },

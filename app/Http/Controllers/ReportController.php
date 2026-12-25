@@ -10,6 +10,7 @@ use App\Services\InvoiceService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -53,7 +54,7 @@ class ReportController extends Controller
         $filters = $this->filters($request);
         $items = $this->query($filters)
             ->select(['users.id as user_id', 'users.name as user_name'])
-            ->selectRaw('SUM(time_logs.minutes) AS total_minutes, DATE(time_logs.created_at) AS log_date')
+            ->selectRaw('SUM(time_logs.minutes) AS total_minutes, COALESCE(time_logs.work_date, DATE(time_logs.created_at)) AS log_date')
             ->groupBy('users.id', 'users.name', 'log_date')
             ->orderBy('log_date')
             ->get();
@@ -157,7 +158,7 @@ class ReportController extends Controller
             $query->join('time_logs', 'time_logs.task_id', '=', 'tasks.id')
                 ->join('users', 'users.id', '=', 'time_logs.user_id')
                 ->whereNotNull('time_logs.minutes');
-            $dateColumn = 'time_logs.created_at';
+            $dateColumn = DB::raw('COALESCE(time_logs.work_date, time_logs.created_at)');
         }
 
         return $query->when($filters['projects'], fn ($query, $ids) => $query->whereIn('projects.id', $ids))

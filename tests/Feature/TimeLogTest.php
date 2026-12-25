@@ -144,3 +144,19 @@ it('shares only personal running timers on accessible active tasks', function ()
         ->has('activeTimers', 1)->where('activeTimers.0.id', $running->id)
         ->where('activeTimers.0.name', $this->task->name));
 });
+
+it('records a work date and updates only the owner’s stopped time logs', function () {
+    $data = ['minutes' => 45, 'description' => 'Review', 'work_date' => '2026-01-15'];
+    $id = $this->postJson(route('projects.tasks.time-logs.store', [$this->project, $this->task]), $data)
+        ->assertOk()->assertJsonPath('timeLog.work_date', '2026-01-15')->json('timeLog.id');
+
+    $url = route('projects.tasks.time-logs.update', [$this->project, $this->task, $id]);
+    $changes = ['minutes' => 75, 'description' => 'Revised', 'work_date' => '2026-01-14'];
+    $this->patchJson($url, $changes)->assertOk();
+    $this->assertDatabaseHas('time_logs', ['id' => $id] + $changes);
+    $this->patchJson($url, ['work_date' => '2026-02-31', 'minutes' => 0, 'description' => str_repeat('a', 501)])
+        ->assertJsonValidationErrors(['work_date', 'minutes', 'description']);
+    $this->patchJson(route('projects.tasks.time-logs.update', [$this->project, $this->task, TimeLog::startTimer($this->task)]), $changes)
+        ->assertUnprocessable();
+    $this->actingAs(createAdmin())->patchJson($url, $data)->assertForbidden();
+});

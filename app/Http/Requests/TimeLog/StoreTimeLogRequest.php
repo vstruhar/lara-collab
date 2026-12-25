@@ -23,6 +23,8 @@ class StoreTimeLogRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'work_date' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
+            'description' => ['nullable', 'string', 'max:500'],
             'minutes' => ['required', 'integer', 'between:1,65535'],
         ];
     }

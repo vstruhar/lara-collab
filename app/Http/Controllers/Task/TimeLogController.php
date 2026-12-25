@@ -48,6 +48,18 @@ class TimeLogController extends Controller
         return response()->json(['timeLog' => $timeLog->load(['user:id,name'])]);
     }
 
+    public function update(StoreTimeLogRequest $request, Project $project, Task $task, TimeLog $timeLog): JsonResponse
+    {
+        $this->authorize('create', [TimeLog::class, $project]);
+        abort_unless($timeLog->user_id === $request->user()->id, 403);
+        abort_if($timeLog->minutes === null, 422, 'Stop the timer before editing this entry.');
+
+        $timeLog->update($request->validated());
+        TimeLogCreated::dispatch($task, $timeLog);
+
+        return response()->json(['timeLog' => $timeLog->load(['user:id,name'])]);
+    }
+
     public function destroy(Project $project, Task $task, TimeLog $timeLog): JsonResponse
     {
         $this->authorize('delete', [$timeLog, $project]);

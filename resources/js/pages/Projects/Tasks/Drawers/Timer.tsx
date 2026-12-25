@@ -1,15 +1,18 @@
 import { openConfirmModal } from '@/components/ConfirmModal';
-import type { Task, Board, ActiveTimer } from '@/types';
+import type { Task, Board, ActiveTimer, TimeLog } from '@/types';
 import FormLink from '@/components/FormLink';
 import useTasksStore from '@/hooks/store/useTasksStore';
 import useTimer from '@/hooks/useTimer';
-import { dateTime } from '@/utils/datetime';
+import dayjs from 'dayjs';
+import { date, dateTime } from '@/utils/datetime';
 import { humanReadableTime, isTimerRunning, isTimeValueValid } from '@/utils/timer';
 import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import {
   ActionIcon,
   Box,
+  Button,
+  Modal,
   Divider,
   Group,
   Stack,
@@ -20,12 +23,83 @@ import {
 } from '@mantine/core';
 import {
   IconStopwatch,
+  IconPencil,
+  IconPlus,
   IconPlayerPlayFilled,
   IconPlayerStopFilled,
-  IconPlus,
   IconX,
 } from '@tabler/icons-react';
 import classes from './css/Timer.module.css';
+
+function LogDetails({
+  task,
+  log,
+  duration,
+  onClose,
+}: {
+  task: Task;
+  log?: TimeLog;
+  duration?: string;
+  onClose: (saved?: boolean) => void;
+}) {
+  const save = useTasksStore(state => state.saveTimeLog);
+  const [value, setValue] = useState(() =>
+    log ? humanReadableTime(log.minutes ?? 0) : duration || ''
+  );
+  const [workDate, setWorkDate] = useState(
+    () => log?.work_date || log?.created_at?.slice(0, 10) || dayjs().format('YYYY-MM-DD')
+  );
+  const [description, setDescription] = useState(log?.description ?? '');
+  const [saving, setSaving] = useState(false);
+  async function submit() {
+    setSaving(true);
+    if (await save(task, value, { work_date: workDate, description }, log?.id)) onClose(true);
+    setSaving(false);
+  }
+  return (
+    <Stack gap='xs'>
+      <TextInput
+        label='Duration'
+        description='Hours and minutes, e.g. 1:30'
+        value={value}
+        onChange={e => setValue(e.currentTarget.value)}
+        required
+      />
+      <TextInput
+        type='date'
+        label='Work date'
+        value={workDate}
+        onChange={e => setWorkDate(e.currentTarget.value)}
+        required
+      />
+      <TextInput
+        label='Description'
+        placeholder='What did you work on?'
+        maxLength={500}
+        value={description}
+        onChange={e => setDescription(e.currentTarget.value)}
+      />
+      <Group justify='flex-end'>
+        <Button
+          variant='default'
+          size='xs'
+          disabled={saving}
+          onClick={() => onClose()}
+        >
+          Cancel
+        </Button>
+        <Button
+          size='xs'
+          loading={saving}
+          disabled={!isTimeValueValid(value) || !workDate}
+          onClick={submit}
+        >
+          {log ? 'Save changes' : 'Log time'}
+        </Button>
+      </Group>
+    </Stack>
+  );
+}
 
 export default function Timer({ task, ...props }: { task: Task }) {
   const {
@@ -34,8 +108,8 @@ export default function Timer({ task, ...props }: { task: Task }) {
   } = usePage<Board & { activeTimers: ActiveTimer[] }>().props;
   const totalMinutes = task.time_logs.reduce((sum, log) => sum + (log.minutes ?? 0), 0);
   const { timerValue, setTimerValue, runningTimer } = useTimer(task, user!.id);
-  const { saveTimeLog, deleteTimerLog, startTimer, stopTimer } = useTasksStore();
-  const [saving, setSaving] = useState(false);
+  const { deleteTimerLog, startTimer, stopTimer } = useTasksStore();
+  const [editing, setEditing] = useState<TimeLog | 'new'>();
 
   function start() {
     const run = () => startTimer(task).then(() => router.reload({ only: ['activeTimers'] }));
@@ -48,15 +122,6 @@ export default function Timer({ task, ...props }: { task: Task }) {
       confirmLabel: 'Start anyway',
       onConfirm: run,
     });
-  }
-
-  async function logTime() {
-    setSaving(true);
-    try {
-      if (await saveTimeLog(task, timerValue)) setTimerValue('');
-    } finally {
-      setSaving(false);
-    }
   }
 
   return (
@@ -99,7 +164,6 @@ export default function Timer({ task, ...props }: { task: Task }) {
             ) : (
               <ActionIcon
                 aria-label='Start timer'
-                disabled={saving}
                 size={30}
                 radius='xl'
                 variant='filled'
@@ -119,7 +183,7 @@ export default function Timer({ task, ...props }: { task: Task }) {
                 aria-label='Time to log'
                 size='sm'
                 placeholder='0:00'
-                readOnly={saving || !!runningTimer}
+                readOnly={!!runningTimer}
                 className={`
                   ${classes.input}
                   ${runningTimer ? classes.blink : null}
@@ -133,19 +197,18 @@ export default function Timer({ task, ...props }: { task: Task }) {
                 }}
               />
             </Group>
-
             <ActionIcon
               size={30}
               radius='xl'
               variant='light'
               aria-label='Log time'
-              onClick={logTime}
-              loading={saving}
-              disabled={!isTimeValueValid(timerValue) || !!runningTimer}
+              onClick={() => setEditing('new')}
+              disabled={!!runningTimer}
             >
               <IconPlus
-                style={{ width: rem(16), height: rem(16) }}
+                size={16}
                 stroke={2.5}
+                aria-hidden
               />
             </ActionIcon>
           </Group>
@@ -157,6 +220,25 @@ export default function Timer({ task, ...props }: { task: Task }) {
           >
             Time logs
           </Text>
+        )}
+        {editing && (
+          <Modal
+            opened
+            centered
+            title={editing === 'new' ? 'Log time' : 'Edit time log'}
+            onClose={() => setEditing(undefined)}
+            styles={{ body: { overscrollBehavior: 'contain' } }}
+          >
+            <LogDetails
+              task={task}
+              log={editing === 'new' ? undefined : editing}
+              duration={timerValue}
+              onClose={saved => {
+                if (saved && editing === 'new') setTimerValue('');
+                setEditing(undefined);
+              }}
+            />
+          </Modal>
         )}
         {task.time_logs.length > 0 && can('view time logs') && (
           <>
@@ -170,14 +252,27 @@ export default function Timer({ task, ...props }: { task: Task }) {
                   wrap='nowrap'
                   justify='space-between'
                 >
-                  <Text fz={14}>
+                  <Box
+                    miw={0}
+                    fz={14}
+                  >
                     <FormLink
                       formRoute='users.edit'
                       params={timeLog.user_id}
                     >
                       {timeLog.user.name}
                     </FormLink>
-                  </Text>
+                    {!isTimerRunning(timeLog) && (
+                      <Text
+                        size='xs'
+                        c='dimmed'
+                        style={{ overflowWrap: 'anywhere' }}
+                      >
+                        {date(timeLog.work_date ?? timeLog.created_at.slice(0, 10))}
+                        {timeLog.description && ' · ' + timeLog.description}
+                      </Text>
+                    )}
+                  </Box>
                   {isTimerRunning(timeLog) ? (
                     <Text
                       fz={14}
@@ -188,7 +283,24 @@ export default function Timer({ task, ...props }: { task: Task }) {
                       running
                     </Text>
                   ) : (
-                    <Group gap={7}>
+                    <Group
+                      gap={4}
+                      wrap='nowrap'
+                    >
+                      {can('add time log') && timeLog.user_id === user!.id && (
+                        <ActionIcon
+                          variant='subtle'
+                          size='sm'
+                          aria-label='Edit time log'
+                          onClick={() => setEditing(timeLog)}
+                        >
+                          <IconPencil
+                            size={15}
+                            stroke={1.75}
+                            aria-hidden
+                          />
+                        </ActionIcon>
+                      )}
                       {can('delete time log') && timeLog.user_id === user!.id && (
                         <ActionIcon
                           aria-label='Remove time log'

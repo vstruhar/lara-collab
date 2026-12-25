@@ -235,3 +235,12 @@ it('estimates eligible work at project rates and opens a scoped invoice draft', 
     $this->get(route('reports.unbilled'))->assertInertia(fn (Assert $page) => $page
         ->where('projects.0.estimate', 2500));
 });
+
+it('uses the selected work date in both time reports', function () {
+    $this->task->timeLogs()->update(['work_date' => '2025-01-02']);
+    $params = ['dateRange' => ['2025-01-02', '2025-01-02']];
+    $this->get(route('reports.logged-time.daily', $params))->assertInertia(fn (Assert $page) => $page
+        ->where("items.2025-01-02.{$this->admin->id}", fn ($n) => (int) $n === 90));
+    $this->get(route('reports.logged-time.sum', $params))->assertInertia(fn (Assert $page) => $page
+        ->where('projects.0.0.total_minutes', fn ($n) => (int) $n === 90));
+});

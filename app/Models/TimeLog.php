@@ -13,6 +13,8 @@ class TimeLog extends Model
         'task_id',
         'user_id',
         'minutes',
+        'work_date',
+        'description',
         'timer_start',
         'timer_stop',
     ];

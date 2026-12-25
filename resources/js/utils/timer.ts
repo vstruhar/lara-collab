@@ -11,7 +11,9 @@ export function convertToMinutes(value: string) {
 }
 
 export const isTimeValueValid = (value: string) =>
-  /^(?:\d{1,2}:[0-5]\d|\d{1,3}(?:[.,]\d{1,2})?)$/.test(value) && convertToMinutes(value) > 0;
+  /^(?:\d{1,4}:[0-5]\d|\d{1,4}(?:[.,]\d{1,2})?)$/.test(value) &&
+  convertToMinutes(value) > 0 &&
+  convertToMinutes(value) <= 65535;
 
 export const isTimerRunning = (log: Log) => log.minutes === null && log.timer_start != null;
 
