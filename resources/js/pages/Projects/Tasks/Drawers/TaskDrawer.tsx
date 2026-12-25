@@ -284,7 +284,12 @@ export default function TaskDrawer({
             readOnly={readOnly}
             fixedPriceEvents={fieldEvents('fixed_price')}
           />
-          {task && can('view comments') && <Comments task={task} />}
+          {task && can('view comments') && (
+            <Comments
+              key={task.id}
+              task={task}
+            />
+          )}
         </div>
         {!task && (
           <footer className={classes.buttons}>

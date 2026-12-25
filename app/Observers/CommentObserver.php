@@ -15,10 +15,14 @@ class CommentObserver
         $comment->activities()->create([
             'project_id' => $comment->task->project_id,
             'user_id' => auth()->id(),
-            'title' => 'New comment',
+            'title' => $comment->internal ? 'Internal comment' : 'New comment',
             'subtitle' => auth()->user()->name." left a comment on \"{$comment->task->name}\" task",
         ]);
 
-        DashboardUpdated::forTask($comment->task, assigneesOnly: true);
+        if (! $comment->internal) {
+            DashboardUpdated::forTask($comment->task, assigneesOnly: true);
+        } elseif (($assignee = $comment->task->assignedToUser()->first()) && ! $comment->isHiddenFrom($assignee)) {
+            DashboardUpdated::dispatch([$assignee->id]);
+        }
     }
 }

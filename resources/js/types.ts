@@ -91,6 +91,7 @@ export type TimeLog = {
 };
 
 export type TaskComment = {
+  internal: boolean;
   id: number;
   task_id: number;
   content: string;

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\RichTextSanitizer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,7 +15,32 @@ class Comment extends Model
         'user_id',
         'task_id',
         'content',
+        'internal',
     ];
+
+    protected $casts = ['internal' => 'boolean'];
+
+    public static function canViewInternal(User $user): bool
+    {
+        return ! $user->hasRole('client') && $user->can('view comments');
+    }
+
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        if (! self::canViewInternal($user)) {
+            $query->where('internal', false);
+        }
+    }
+
+    public function isHiddenFrom(User $user): bool
+    {
+        if (! $this->task || $this->task->isHiddenFrom($user)) {
+            return true;
+        }
+
+        return $this->internal && (! self::canViewInternal($user)
+            || ! Project::visibleTo($user)->whereKey($this->task->project_id)->exists());
+    }
 
     protected function content(): Attribute
     {

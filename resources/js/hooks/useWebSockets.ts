@@ -163,6 +163,12 @@ export default function useWebSockets() {
     } else {
       const internalChannel = window.Echo.private(`App.Models.Project.${project.id}.internal`);
 
+      if (user!.permissions.includes('view comments')) {
+        window.Echo.private(`App.Models.Project.${project.id}.team-comments`).listen(
+          'Task\\CommentCreated',
+          handleCommentCreated
+        );
+      }
       listenToTaskEvents(internalChannel);
       internalChannel
         .listen('Task\\TaskDeleted', (event: { taskId: number }) => removeTaskLocally(event.taskId))
@@ -174,6 +180,7 @@ export default function useWebSockets() {
 
       if (!isClient) {
         window.Echo.leave(`App.Models.Project.${project.id}.internal`);
+        window.Echo.leave(`App.Models.Project.${project.id}.team-comments`);
       }
     };
   };

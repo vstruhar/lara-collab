@@ -39,8 +39,8 @@ class GetTask extends ProjectTool
                 fn ($log) => $log->only('id', 'user_id', 'minutes', 'work_date', 'description', 'timer_start', 'timer_stop'));
         }
         if ($user->can('viewAny', [Comment::class, $project])) {
-            $data['comments'] = $this->page($task->comments()->with('user:id,name')->latest('id'), $page,
-                fn ($comment) => $comment->only('id', 'content', 'created_at') + ['author' => $comment->user?->name], 10);
+            $data['comments'] = $this->page($task->comments()->visibleTo($user)->with('user:id,name')->latest('id'), $page,
+                fn ($comment) => $comment->only('id', 'content', 'internal', 'created_at') + ['author' => $comment->user?->name], 10);
         }
 
         return $data;

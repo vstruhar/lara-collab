@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Comment;
 use App\Models\Project;
 use App\Services\PermissionService;
 use Illuminate\Support\Facades\Broadcast;
@@ -32,4 +33,8 @@ Broadcast::channel('App.Models.Project.{id}.internal', function ($user, int $id)
     );
 
     return $users->contains(fn ($u) => $u['id'] === $user->id);
+});
+
+Broadcast::channel('App.Models.Project.{id}.team-comments', function ($user, int $id) {
+    return Comment::canViewInternal($user) && Project::visibleTo($user)->whereKey($id)->exists();
 });

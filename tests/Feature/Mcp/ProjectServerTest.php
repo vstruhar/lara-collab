@@ -640,3 +640,12 @@ it('keeps a task archived until its column is restored', function () {
     ], true);
     expect($this->task->fresh()->isArchived())->toBeTrue();
 });
+
+it('filters internal comments from client MCP reads on shared tasks', function () {
+    $this->task->comments()->create(['user_id' => $this->admin->id, 'content' => 'Internal review', 'internal' => true]);
+    $client = User::factory()->create()->assignRole('client');
+    $client->clientCompanies()->attach($this->project->client_company_id);
+    $secret = $client->createToken('agent', ['mcp:read'])->plainTextToken;
+    expect(mcpCall('get_task', $this->ids)['comments']['items'][0]['internal'])->toBeTrue()
+        ->and(mcpCall('get_task', $this->ids, false, $secret)['comments']['items'])->toBeEmpty();
+});

@@ -3,13 +3,17 @@ import type { EditorHandle } from '@/components/RichTextEditor';
 import RichTextEditor from '@/components/RichTextEditor';
 import useTasksStore from '@/hooks/store/useTasksStore';
 import { dateTime, diffForHumans } from '@/utils/datetime';
+import { hasRoles } from '@/utils/user';
+import { usePage } from '@inertiajs/react';
+import { IconLock } from '@tabler/icons-react';
 import { sanitizeHtml } from '@/utils/sanitizeHtml';
 import {
   Avatar,
   Box,
   Button,
   Center,
-  Flex,
+  Badge,
+  Switch,
   Group,
   Loader,
   Stack,
@@ -22,6 +26,9 @@ import classes from './css/Comments.module.css';
 
 export default function Comments({ task }: { task: Task }) {
   const { comments, fetchComments, saveComment } = useTasksStore();
+  const client = hasRoles(usePage().props.auth.user, ['client']);
+  const [internal, setInternal] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [comment, setComment] = useState('');
   const editorRef = useRef<EditorHandle>(null);
@@ -56,21 +63,48 @@ export default function Comments({ task }: { task: Task }) {
         content={comment}
         onChange={content => setComment(content)}
       />
-      <Flex justify='flex-end'>
+      <Group
+        justify='flex-end'
+        mt='md'
+      >
+        {!client && (
+          <Switch
+            mr='auto'
+            label='Team only'
+            description={internal ? 'Hidden from clients' : undefined}
+            checked={internal}
+            disabled={saving}
+            onChange={event => setInternal(event.currentTarget.checked)}
+          />
+        )}
         <Button
-          variant='filled'
-          mt='md'
-          disabled={comment.length <= 7}
-          onClick={() =>
-            saveComment(task, comment, () => {
-              setComment('');
-              editorRef.current?.setContent('');
-            })
+          loading={saving}
+          leftSection={
+            internal && (
+              <IconLock
+                size={16}
+                aria-hidden
+              />
+            )
           }
+          disabled={comment.length <= 7}
+          onClick={async () => {
+            setSaving(true);
+            await saveComment(
+              task,
+              comment,
+              () => {
+                setComment('');
+                editorRef.current?.setContent('');
+              },
+              internal
+            );
+            setSaving(false);
+          }}
         >
-          Add comment
+          {internal ? 'Add internal comment' : 'Add comment'}
         </Button>
-      </Flex>
+      </Group>
 
       {loading ? (
         <Center mih={100}>
@@ -106,6 +140,21 @@ export default function Comments({ task }: { task: Task }) {
                     </Text>
                   </div>
                 </Group>
+                {comment.internal && (
+                  <Badge
+                    variant='light'
+                    color='gray'
+                    tt='none'
+                    leftSection={
+                      <IconLock
+                        size={13}
+                        aria-hidden
+                      />
+                    }
+                  >
+                    Team only
+                  </Badge>
+                )}
                 <Tooltip
                   label={dateTime(comment.created_at)}
                   openDelay={250}

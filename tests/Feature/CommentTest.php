@@ -138,3 +138,27 @@ it('prevents a client from opening or commenting on a task from another company'
 
     expect($task->comments()->sole()->id)->toBe($comment->id);
 });
+
+it('keeps internal comments on shared tasks out of all client views and notifications', function () {
+    $client = User::factory()->create()->assignRole('client');
+    $client->givePermissionTo('view activities');
+    $client->clientCompanies()->attach($this->project->client_company_id);
+    $staff = User::factory()->create()->assignRole('developer');
+    $this->project->users()->attach($staff);
+    $this->task->subscribedUsers()->attach([$client->id, $staff->id]);
+    $this->task->update(['assigned_to_user_id' => $client->id]);
+    $params = [$this->project, $this->task];
+    $payload = ['content' => '<p>Internal estimate <span data-type="mention">@'.$client->name.'</span></p>', 'internal' => true];
+    $this->postJson(route('projects.tasks.comments.store', $params), $payload)
+        ->assertOk()->assertJsonPath('comment.internal', true);
+    $comment = $this->task->comments()->sole();
+    expect((new CommentCreated($comment))->broadcastOn()[0]->name)->toBe("private-App.Models.Project.{$this->project->id}.team-comments")
+        ->and($client->notifications()->count())->toBe(0)
+        ->and($staff->notifications()->count())->toBe(1);
+    $this->actingAs($staff)->getJson(route('projects.tasks.comments', $params))->assertOk()->assertSee('Internal estimate');
+    $this->actingAs($client)->postJson(route('projects.tasks.comments.store', $params), $payload)->assertForbidden();
+    $this->getJson(route('projects.tasks.comments', $params))->assertOk()->assertJsonCount(0);
+    $this->get(route('dashboard'))->assertOk()->assertDontSee('Internal estimate');
+    $this->get(route('my-work.activity.index'))->assertOk()->assertDontSee('Internal estimate')->assertDontSee('Internal comment');
+    $this->getJson(route('projects.tasks.history', $params))->assertOk()->assertDontSee('Internal estimate');
+});

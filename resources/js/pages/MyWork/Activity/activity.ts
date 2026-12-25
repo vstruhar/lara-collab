@@ -26,6 +26,7 @@ const actions: Record<string, string> = {
   'New task': 'created',
   'New project': 'created the project',
   'New comment': 'commented on',
+  'Internal comment': 'left a team-only comment on',
   'Task description was changed': 'updated the description of',
   'Assigned user was removed': 'removed the assignee from',
   'Due date was removed': 'removed the due date from',

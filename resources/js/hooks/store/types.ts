@@ -46,7 +46,12 @@ export type TaskStore = {
   deleteAttachment(task: Task, index: number): Promise<void>;
   comments: TaskComment[];
   fetchComments(task: Task, onFinish: () => void): Promise<void>;
-  saveComment(task: Task, comment: string, onSuccess: () => void): Promise<void>;
+  saveComment(
+    task: Task,
+    comment: string,
+    onSuccess: () => void,
+    internal?: boolean
+  ): Promise<void>;
   history: HistoryEntry[];
   historyHasMore: boolean;
   fetchHistory(task: Task, page: number, onFinish?: (error?: unknown) => void): Promise<void>;

@@ -30,12 +30,12 @@ const createTaskCommentsSlice: Slice<TaskStore, 'comments' | 'fetchComments' | '
         if (current === requestId) onFinish();
       }
     },
-    saveComment: async (task, comment, onSuccess) => {
+    saveComment: async (task, comment, onSuccess, internal = false) => {
       const current = requestId;
       try {
         const { data } = await axios.post<{ comment: TaskComment }>(
           route('projects.tasks.comments.store', [task.project_id, task.id]),
-          { content: comment },
+          { content: comment, internal },
           { progress: true }
         );
         if (current !== requestId) return;

@@ -13,6 +13,7 @@ export type RecentComment = {
   user: Person | null;
   created_at: string;
   content: string;
+  internal: boolean;
   task: Named & { project_id: number; project?: Named };
 };
 function Comment({ comment }: { comment: RecentComment }) {
@@ -31,7 +32,10 @@ function Comment({ comment }: { comment: RecentComment }) {
       </Avatar>
       <div className={classes.details}>
         <div className={classes.line}>
-          <strong>{user?.name ?? 'Former user'}</strong>
+          <strong>
+            {user?.name ?? 'Former user'}
+            {comment.internal && ' · Team only'}
+          </strong>
           <time
             className={classes.time}
             dateTime={created}

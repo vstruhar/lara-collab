@@ -32,6 +32,7 @@ class StoreCommentRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'internal' => ['sometimes', 'boolean'],
             'content' => ['required', 'string', 'min:8', 'max:'.RichTextSanitizer::MAX_LENGTH],
         ];
     }

@@ -16,7 +16,7 @@ class CommentController extends Controller
         $this->authorize('viewAny', [Comment::class, $project]);
 
         return response()->json(
-            $task->comments()->with(['user:id,name,avatar,job_title'])->latest()->get(),
+            $task->comments()->visibleTo(auth()->user())->with(['user:id,name,avatar,job_title'])->latest()->get(),
         );
     }
 
@@ -24,8 +24,8 @@ class CommentController extends Controller
     {
         $this->authorize('create', [Comment::class, $project]);
 
-        $comment = (new CreateComment)->create($task, $request->validated('content'));
+        $comment = (new CreateComment)->create($task, $request->validated('content'), $request->boolean('internal'));
 
-        return response()->json(['comment' => $comment->load(['user:id,name,avatar,job_title'])]);
+        return response()->json(['comment' => $comment->unsetRelation('task')->load(['user:id,name,avatar,job_title'])]);
     }
 }

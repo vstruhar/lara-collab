@@ -47,7 +47,7 @@ class DashboardController extends Controller
                 ->sortBy([['assigned_at', 'desc'], ['id', 'desc']])
                 ->take(10)
                 ->values(),
-            'recentComments' => Comment::query()
+            'recentComments' => Comment::visibleTo($user)
                 ->whereHas('task', function ($query) use ($projectIds, $user) {
                     $query->whereIn('project_id', $projectIds)
                         ->visibleTo($user)

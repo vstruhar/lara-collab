@@ -59,7 +59,7 @@ class NotifyTaskSubscribers
         // First handle notification for mentioned users
         if (UserMentionService::hasMentions($comment->content)) {
             $mentionedUsers = UserMentionService::getUsersFromMentions($comment->content, $comment->task->project)
-                ->reject(fn (User $user) => $comment->task->isHiddenFrom($user));
+                ->reject(fn (User $user) => $comment->isHiddenFrom($user));
 
             $mentionedUsers->each(function (User $user) use ($comment) {
                 $user->notify(new CommentCreatedMentionedUserNotification($comment));
@@ -71,7 +71,7 @@ class NotifyTaskSubscribers
             ->subscribedUsers
             ->reject(fn (User $user) => $user->id === auth()->id())
             ->reject(fn (User $user) => $mentionedUsers->contains('id', $user->id))
-            ->reject(fn (User $user) => $comment->task->isHiddenFrom($user))
+            ->reject(fn (User $user) => $comment->isHiddenFrom($user))
             ->each(function (User $user) use ($event) {
                 $user->notify(new CommentCreatedNotification($event->comment));
             });

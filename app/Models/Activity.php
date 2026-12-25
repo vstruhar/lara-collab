@@ -32,6 +32,11 @@ class Activity extends Model
 
     public function scopeVisibleTo(Builder $query, User $user): void
     {
+        if (! Comment::canViewInternal($user)) {
+            $query->where(fn ($entries) => $entries->where('activity_capable_type', '!=', Comment::class)
+                ->orWhereIn('activity_capable_id', Comment::visibleTo($user)->select('id')));
+        }
+
         if (! $user->hasRole('client')) {
             return;
         }

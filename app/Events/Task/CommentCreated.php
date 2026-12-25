@@ -7,6 +7,7 @@ use App\Models\Comment;
 use App\Models\Task;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
@@ -39,7 +40,9 @@ class CommentCreated implements ShouldBroadcast, ShouldDispatchAfterCommit
     public function broadcastOn(): array
     {
         return [
-            ProjectChannel::forTask($this->task),
+            $this->comment->internal
+                ? new PrivateChannel("App.Models.Project.{$this->task->project_id}.team-comments")
+                : ProjectChannel::forTask($this->task),
         ];
     }
 }

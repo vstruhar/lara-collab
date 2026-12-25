@@ -56,7 +56,7 @@ function connect(t: TestContext, roles: (string | { name: string })[]) {
       sockets = useWebSockets();
       return null;
     },
-    { auth: { user: { id: 3, roles } } }
+    { auth: { user: { id: 3, roles, permissions: ['view comments'] } } }
   );
   return { sockets, channels, leave };
 }
@@ -94,7 +94,7 @@ test('staff receive private changes and only the open task’s comments, once pe
     internal.emit('Task\\CommentCreated', { comment: { ...comment, id: 1 } });
     drawer.getState().openEditTask(task);
     internal.emit('Task\\CommentCreated', { comment: { id: 2, task_id: 8 } });
-    internal.emit('Task\\CommentCreated', { comment });
+    channels[channel + '.team-comments'].emit('Task\\CommentCreated', { comment });
     channels[channel].emit('Task\\CommentCreated', { comment: { ...comment, id: '4' } });
     internal.emit('Task\\TaskUpdated', { taskId: 7, property: 'name', value: 'Done' });
   });
@@ -103,7 +103,7 @@ test('staff receive private changes and only the open task’s comments, once pe
   disconnect();
   assert.deepEqual(
     leave.mock.calls.map(call => call.arguments[0]),
-    [channel, channel + '.internal']
+    [channel, channel + '.internal', channel + '.team-comments']
   );
 });
 
