@@ -191,18 +191,33 @@ it('archives and restores a client user', function () {
     expect(User::find($client->id))->not->toBeNull();
 });
 
-it('restricts client account actions to client-only users', function () {
+it('restricts client account actions to client-only users', function (bool $alsoClient) {
     $editor = User::factory()->create();
     $editor->givePermissionTo('edit client user', 'archive client user', 'restore client user');
 
-    $this->admin->assignRole('client');
+    if ($alsoClient) {
+        $this->admin->assignRole('client');
+    }
     $this->actingAs($editor);
 
     $this->get(route('clients.users.edit', $this->admin))->assertNotFound();
     $this->putJson(route('clients.users.update', $this->admin))->assertNotFound();
+    $this->putJson(route('clients.users.update', $this->admin), [
+        'name' => $this->admin->name, 'email' => $this->admin->email, 'phone' => null,
+        'password' => 'new-password', 'password_confirmation' => 'new-password',
+        'avatar' => null, 'companies' => [$this->company->id],
+    ])->assertNotFound();
+
+    expect($this->admin->fresh()->password)->toBe($this->admin->password)
+        ->and($this->admin->clientCompanies()->exists())->toBeFalse();
+
     $this->delete(route('clients.users.destroy', $this->admin))->assertNotFound();
+    expect($this->admin->fresh()->archived_at)->toBeNull();
+
+    $this->admin->archive();
     $this->post(route('clients.users.restore', $this->admin))->assertNotFound();
-});
+    expect($this->admin->fresh()->archived_at)->not->toBeNull();
+})->with(['admin' => false, 'admin and client' => true]);
 
 it('offers the company form with the new client selected without leaving the list', function () {
     Notification::fake();
