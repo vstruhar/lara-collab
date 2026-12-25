@@ -212,3 +212,26 @@ it('requires permission for each report', function (string $name) {
         ->getJson(route($name))
         ->assertForbidden();
 })->with(['reports.logged-time.sum', 'reports.logged-time.daily', 'reports.fixed-price.sum']);
+
+it('estimates eligible work at project rates and opens a scoped invoice draft', function () {
+    $this->project->update(['rate' => 8000]);
+    $hourly = $this->task->replicate();
+    $hourly->fill(['number' => 2, 'pricing_type' => 'hourly', 'fixed_price' => null])->save();
+    $hourly->timeLogs()->create(['user_id' => $this->admin->id, 'minutes' => 90]);
+    foreach ([['billable' => false], ['completed_at' => null]] as $index => $values) {
+        $this->task->replicate()->fill(['number' => 3 + $index] + $values)->save();
+    }
+    $this->get(route('reports.unbilled'))->assertInertia(fn (Assert $page) => $page
+        ->has('projects', 1)->where('projects.0.tasks', 2)->where('projects.0.estimate', 14500));
+    $url = route('invoices.create', ['project' => $this->project->id]);
+    $this->get($url)->assertInertia(fn (Assert $page) => $page
+        ->where('selectedProjects', [$this->project->id])->has('projectTasks.0.tasks', 2));
+    $client = User::factory()->create()->assignRole('client');
+    $this->actingAs($client)->get(route('reports.unbilled'))->assertForbidden();
+    $client->givePermissionTo(['view invoices', 'create invoice']);
+    $this->get($url)->assertForbidden();
+    $this->company->clients()->attach($client);
+    $hourly->update(['hidden_from_clients' => true]);
+    $this->get(route('reports.unbilled'))->assertInertia(fn (Assert $page) => $page
+        ->where('projects.0.estimate', 2500));
+});

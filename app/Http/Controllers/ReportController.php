@@ -6,6 +6,7 @@ use App\Enums\PricingType;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\InvoiceService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -87,6 +88,41 @@ class ReportController extends Controller
             'filters' => $filters,
             'dropdowns' => $this->dropdowns(),
         ]);
+    }
+
+    public function unbilled(Request $request): Response
+    {
+        $user = $request->user();
+        Gate::authorize('view invoices');
+        Gate::authorize('view project');
+
+        $projects = Project::visibleTo($user)->whereHas('clientCompany')
+            ->with(['clientCompany:id,name,currency_id', 'clientCompany.currency:id,code',
+                'tasks' => fn ($tasks) => $tasks->visibleTo($user)->availableForInvoice()
+                    ->select('id', 'project_id', 'pricing_type', 'fixed_price')
+                    ->withSum('timeLogs AS total_minutes', 'minutes'),
+            ])
+            ->orderBy('name')->get(['id', 'name', 'client_company_id', 'rate'])
+            ->filter(fn ($project) => $project->tasks->isNotEmpty())
+            ->map(function (Project $project) {
+                [$hourly, $fixed] = $project->tasks->partition(fn (Task $task) => $task->isHourly());
+                $minutes = (int) $hourly->sum('total_minutes');
+
+                return [
+                    'id' => $project->id,
+                    'name' => $project->name,
+                    'client_id' => $project->client_company_id,
+                    'client' => $project->clientCompany->name,
+                    'currency' => $project->clientCompany->currency?->code,
+                    'tasks' => $project->tasks->count(),
+                    'minutes' => $minutes,
+                    'fixed' => $fixed->sum('fixed_price'),
+                    'estimate' => $minutes && ! $project->rate ? null
+                        : InvoiceService::hourlyAmount($minutes, (int) $project->rate) + $fixed->sum('fixed_price'),
+                ];
+            })->values();
+
+        return Inertia::render('Reports/Unbilled', ['projects' => $projects]);
     }
 
     private function filters(Request $request): array

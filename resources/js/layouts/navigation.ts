@@ -68,6 +68,10 @@ export default function navigation(can: (permission: string) => boolean): Sectio
           group('Reports', IconReportAnalytics, [
             page('Logged time sum', 'reports.logged-time.sum', 'view logged time sum report'),
             page('Daily logged time', 'reports.logged-time.daily', 'view daily logged time report'),
+            {
+              ...page('Unbilled work', 'reports.unbilled', 'view invoices'),
+              visible: can('view invoices') && can('view project'),
+            },
             page('Fixed price sum', 'reports.fixed-price.sum', 'view fixed price sum report'),
           ]),
           group('Settings', IconSettings, [

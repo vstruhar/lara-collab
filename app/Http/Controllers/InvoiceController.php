@@ -50,9 +50,20 @@ class InvoiceController extends Controller
         return Inertia::render('Invoices/Index', $this->directory($request, $invoices, InvoiceResource::class));
     }
 
-    public function create()
+    public function create(Request $request)
     {
+        $selection = [];
+        if ($request->filled('project')) {
+            $project = Project::whereHas('clientCompany')->findOrFail($request->integer('project'));
+            $this->authorize('view', $project);
+            $selection = [
+                'selectedProjects' => [$project->id],
+                'projectTasks' => Project::whereKey($project)->withInvoiceTasksFor($request->user())->get(),
+            ];
+        }
+
         return Inertia::render('Invoices/Create', [
+            ...$selection,
             'nextNumber' => Invoice::getNextNumber(),
             'dueDate' => today()->addWeeks(2)->toDateString(),
             ...$this->formOptions(),

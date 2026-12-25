@@ -89,3 +89,28 @@ test('new invoices use the default design and edits retain the saved template an
     assert.equal(edit[field], saved[field]);
   }
 });
+
+test('unbilled project shortcut preselects the client, rate and chargeable work', () => {
+  const project = { id: 7, name: 'Website', rate: 4500, client_company_id: 5 };
+  const data = invoiceFormData({
+    selectedProjects: [7],
+    projects: [project],
+    projectTasks: [
+      {
+        ...project,
+        tasks: [hourly, unlogged].map(item => ({
+          ...item,
+          name: 'Work',
+          number: item.id,
+          project_id: 7,
+          labels: [],
+          completed_at: '2026-01-02',
+          archived_at: null,
+        })),
+      },
+    ],
+  });
+  assert.equal(data.client_company_id, '5');
+  assert.equal(data.hourly_rate, 4500);
+  assert.deepEqual(data.tasks, [hourly.id]);
+});

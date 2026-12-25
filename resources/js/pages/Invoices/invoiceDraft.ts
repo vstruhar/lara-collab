@@ -37,6 +37,8 @@ type InitialData = {
     client_company_id?: number;
   };
   selectedProjects?: number[];
+  projectTasks?: BillableProject[];
+  projects?: (Named & { client_company_id: number; rate: number | null })[];
   nextNumber?: string;
   defaultDesign?: Design;
 };
@@ -45,7 +47,6 @@ export type InvoicePage = InitialData & {
   templates: string[];
   taxBasisPoints: number;
   dueDate: string | null;
-  projectTasks?: BillableProject[];
   projects: (Named & { client_company_id: number; rate: number | null })[];
   clientCompanies: (Named & { currency: { code: string; symbol: string } | null })[];
 };
@@ -62,19 +63,26 @@ export type Draft = Design &
 export function invoiceFormData({
   invoice,
   selectedProjects = [],
+  projectTasks = [],
+  projects = [],
   nextNumber,
   defaultDesign,
 }: InitialData): Draft {
+  const project = projects.find(item => item.id === selectedProjects[0]);
   return {
     template: invoice?.template ?? defaultDesign?.template ?? '',
     primary_color: invoice?.primary_color ?? defaultDesign?.primary_color ?? '',
     secondary_color: invoice?.secondary_color ?? defaultDesign?.secondary_color ?? '',
     number: invoice?.number ?? nextNumber ?? '',
-    client_company_id: invoice ? String(invoice.client_company_id) : '',
+    client_company_id: invoice
+      ? String(invoice.client_company_id)
+      : project
+        ? String(project.client_company_id)
+        : '',
     projects: selectedProjects.map(String),
-    tasks: invoice?.tasks.map(task => task.id) ?? [],
+    tasks: invoice?.tasks.map(task => task.id) ?? initialSelection(projectTasks, [], []),
     type: invoice?.type ?? 'default',
-    hourly_rate: invoice?.hourly_rate ?? '',
+    hourly_rate: invoice ? (invoice.hourly_rate ?? '') : project?.rate || '',
     fixed_amount: invoice?.type === 'fixed_amount' ? (invoice.amount ?? '') : '',
     note: invoice?.note ?? '',
   };
