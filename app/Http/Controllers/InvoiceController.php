@@ -71,7 +71,7 @@ class InvoiceController extends Controller
     public function preview(StoreInvoiceRequest $request, ?Invoice $invoice = null)
     {
         if ($invoice) {
-            $this->authorizeExistingProjects($invoice);
+            $this->authorize('viewTasks', $invoice);
         } else {
             $invoice = new Invoice($request->user()->defaultInvoiceDesign());
         }
@@ -91,7 +91,7 @@ class InvoiceController extends Controller
 
     public function edit(Invoice $invoice)
     {
-        $this->authorizeExistingProjects($invoice);
+        $this->authorize('viewTasks', $invoice);
         $invoice->load('tasks:id,invoice_id,project_id');
         $selectedProjects = $invoice->tasks->pluck('project_id')->unique()->values();
 
@@ -125,19 +125,9 @@ class InvoiceController extends Controller
     {
         $data = $request->validated();
         $this->authorizeProjects($data);
-        $this->authorizeExistingProjects($invoice);
         (new SaveInvoice)->save($invoice, $data);
 
         return redirect()->route('invoices.index')->success('Invoice updated', 'The invoice was successfully updated.');
-    }
-
-    private function authorizeExistingProjects(Invoice $invoice): void
-    {
-        // Updating an invoice also detaches its previous tasks.
-        $existingProjectIds = $invoice->tasks()->withoutGlobalScope('ordered')->distinct()->pluck('project_id');
-        foreach (Project::withArchived()->whereKey($existingProjectIds->all())->get() as $project) {
-            $this->authorize('view', $project);
-        }
     }
 
     private function authorizeProjects(array $data): void

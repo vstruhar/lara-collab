@@ -9,6 +9,7 @@ use App\Models\OwnerCompany;
 use App\Models\Task;
 use App\Services\InvoiceService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class SaveInvoice
@@ -18,6 +19,8 @@ class SaveInvoice
         return DB::transaction(function () use ($invoice, $data) {
             if ($invoice->exists) {
                 $invoice = Invoice::lockForUpdate()->findOrFail($invoice->id);
+                // Check the work this edit can detach after locking the current invoice.
+                Gate::authorize('viewTasks', $invoice);
             }
 
             [$owner, $tasks] = $this->prepare($invoice, $data, lockTasks: true);

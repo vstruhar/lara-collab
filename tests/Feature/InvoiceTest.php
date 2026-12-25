@@ -307,7 +307,7 @@ it('updates an invoice, changes its status, and serves the pdf', function () {
     // MySQL rejects task ordering on a distinct project ID lookup, but SQLite accepts it.
     foreach (DB::getQueryLog() as $entry) {
         $sql = str_replace(['"', '`'], '', $entry['query']);
-        expect($sql)->not->toMatch('/select distinct (?:tasks\.)?project_id from tasks .*order by .*order_column/i');
+        expect($sql)->not->toMatch('/select distinct .*project_id.* from tasks .*order by .*order_column/i');
     }
 
     $invoice->refresh();
@@ -349,12 +349,11 @@ it('archives and restores an invoice', function () {
 it('checks project access and task membership on invoice writes', function () {
     Storage::fake('invoices');
 
-    $this->post(route('invoices.store'), invoicePayload('20260001'))->assertRedirect();
-    $invoice = Invoice::where('number', '20260001')->firstOrFail();
-
     ['project' => $foreignProject, 'task' => $foreignTask] = createProjectWithTask();
+    $foreignProject->update(['client_company_id' => $this->company->id]);
+    $foreignTask->update(['completed_at' => now(), 'pricing_type' => 'fixed', 'fixed_price' => 123400]);
     $editor = User::factory()->create();
-    $editor->givePermissionTo('view project', 'create invoice', 'edit invoice');
+    $editor->givePermissionTo('view project', 'view tasks', 'create invoice', 'edit invoice');
     $this->project->users()->attach($editor);
     resetPermissionServiceCache();
     $this->actingAs($editor);
@@ -362,15 +361,84 @@ it('checks project access and task membership on invoice writes', function () {
     $payload = invoicePayload('20260002');
     $payload['tasks'] = [$foreignTask->id];
     $this->postJson(route('invoices.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('tasks');
-    $this->putJson(route('invoices.update', $invoice), $payload)->assertUnprocessable()->assertJsonValidationErrors('tasks');
+    $payload['tasks'][] = $this->task->id;
+    $this->postJson(route('invoices.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('tasks');
+    $this->postJson(route('invoices.preview'), $payload)->assertUnprocessable()->assertJsonValidationErrors('tasks');
+    expect(Invoice::count())->toBe(0)
+        ->and(Storage::disk('invoices')->allFiles())->toBe([])
+        ->and($this->task->fresh()->invoice_id)->toBeNull();
 
-    $payload['projects'] = [$foreignProject->id];
+    $this->post(route('invoices.store'), invoicePayload('20260001'))->assertRedirect(route('invoices.index'));
+    $invoice = Invoice::sole();
+    $original = Storage::disk('invoices')->get($invoice->filename);
+    $this->putJson(route('invoices.update', $invoice), ['tasks' => [$foreignTask->id]] + $payload)
+        ->assertUnprocessable()->assertJsonValidationErrors('tasks');
+    $this->putJson(route('invoices.update', $invoice), $payload)->assertUnprocessable()->assertJsonValidationErrors('tasks');
+    $this->postJson(route('invoices.preview', $invoice), $payload)->assertUnprocessable()->assertJsonValidationErrors('tasks');
+
+    $payload['projects'][] = $foreignProject->id;
     $this->postJson(route('invoices.store'), $payload)->assertForbidden();
     $this->putJson(route('invoices.update', $invoice), $payload)->assertForbidden();
 
     expect($foreignTask->fresh()->invoice_id)->toBeNull()
         ->and($this->task->fresh()->invoice_id)->toBe($invoice->id)
-        ->and($invoice->fresh()->number)->toBe('20260001');
+        ->and(Invoice::sole()->number)->toBe('20260001')
+        ->and(Storage::disk('invoices')->get($invoice->filename))->toBe($original);
+});
+
+it('requires access to every invoiced project before serving the PDF or replacing tasks', function () {
+    Storage::fake('invoices');
+    ['project' => $project, 'task' => $task] = createProjectWithTask();
+    $project->update(['client_company_id' => $this->company->id]);
+    $task->update(['completed_at' => now(), 'pricing_type' => 'fixed', 'fixed_price' => 123400]);
+    $payload = invoicePayload('INV-PRIVATE');
+    $payload['projects'][] = $project->id;
+    $payload['tasks'][] = $task->id;
+    $this->post(route('invoices.store'), $payload)->assertRedirect(route('invoices.index'));
+    $invoice = Invoice::sole();
+
+    $editor = User::factory()->create();
+    $editor->givePermissionTo('view project', 'view tasks', 'edit invoice', 'download invoice', 'print invoice');
+    $this->project->users()->attach($editor);
+    resetPermissionServiceCache();
+    $this->actingAs($editor);
+    $this->getJson(route('invoices.download', $invoice))->assertForbidden();
+    $this->getJson(route('invoices.pdf', $invoice))->assertForbidden();
+    $this->putJson(route('invoices.update', $invoice), invoicePayload('INV-REPLACED'))->assertForbidden();
+    expect($task->fresh()->invoice_id)->toBe($invoice->id);
+
+    $task->archive();
+    $project->archive();
+    $this->company->archive();
+    resetPermissionServiceCache();
+    $this->getJson(route('invoices.download', $invoice))->assertForbidden();
+
+    $project->users()->attach($editor);
+    resetPermissionServiceCache();
+    $this->get(route('invoices.download', $invoice))->assertOk();
+    $this->get(route('invoices.pdf', $invoice))->assertOk();
+});
+
+it('protects hidden work from clients with invoice permissions', function () {
+    Storage::fake('invoices');
+    $hidden = $this->task->replicate();
+    $hidden->fill(['number' => 2, 'hidden_from_clients' => true])->save();
+    $client = User::factory()->create()->assignRole('client');
+    $client->givePermissionTo('create invoice', 'edit invoice', 'download invoice', 'print invoice');
+    $this->company->clients()->attach($client);
+    $payload = invoicePayload('INV-HIDDEN');
+    $payload['tasks'][] = $hidden->id;
+
+    $this->actingAs($client)->postJson(route('invoices.store'), $payload)->assertJsonValidationErrors('tasks');
+    $this->actingAs($this->admin)->post(route('invoices.store'), $payload)->assertRedirect(route('invoices.index'));
+    $invoice = Invoice::sole();
+    $this->actingAs($client);
+    $this->getJson(route('invoices.download', $invoice))->assertForbidden();
+    $this->getJson(route('invoices.pdf', $invoice))->assertForbidden();
+    $this->getJson(route('invoices.edit', $invoice))->assertForbidden();
+    $this->postJson(route('invoices.preview', $invoice), invoicePayload('DRAFT'))->assertForbidden();
+    $this->putJson(route('invoices.update', $invoice), invoicePayload('INV-REPLACED'))->assertForbidden();
+    expect($hidden->fresh()->invoice_id)->toBe($invoice->id);
 });
 
 it('rejects duplicate work, unavailable projects and clients without currency before claiming tasks', function () {

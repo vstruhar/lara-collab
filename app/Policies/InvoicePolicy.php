@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Invoice;
+use App\Models\Task;
 use App\Models\User;
 
 class InvoicePolicy
@@ -29,6 +30,19 @@ class InvoicePolicy
     public function update(User $user, Invoice $model): bool
     {
         return $user->hasPermissionTo('edit invoice');
+    }
+
+    public function viewTasks(User $user, Invoice $invoice): bool
+    {
+        $tasks = $invoice->tasks()->withoutGlobalScope('ordered')
+            ->with([
+                'project' => fn ($query) => $query->withArchived(),
+                'project.clientCompany' => fn ($query) => $query->withArchived(),
+            ])
+            ->distinct()->get(['project_id', 'hidden_from_clients']);
+
+        return $tasks->every(fn (Task $task) => ! $task->isHiddenFrom($user)
+            && $task->project && $user->can('view', $task->project));
     }
 
     /**
@@ -60,7 +74,7 @@ class InvoicePolicy
      */
     public function download(User $user, Invoice $model): bool
     {
-        return $user->hasPermissionTo('download invoice');
+        return $user->hasPermissionTo('download invoice') && $this->viewTasks($user, $model);
     }
 
     /**
@@ -68,6 +82,6 @@ class InvoicePolicy
      */
     public function print(User $user, Invoice $model): bool
     {
-        return $user->hasPermissionTo('print invoice');
+        return $user->hasPermissionTo('print invoice') && $this->viewTasks($user, $model);
     }
 }
