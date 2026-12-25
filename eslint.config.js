@@ -1,3 +1,4 @@
+import tseslint from 'typescript-eslint';
 import js from '@eslint/js';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -10,11 +11,12 @@ const compilerRules = Object.fromEntries(
 );
 
 export default [
+  ...[js.configs.recommended, ...tseslint.configs.recommended].map(config => ({
+    ...config,
+    files: ['resources/js/**/*.{ts,tsx}', 'tests/js/**/*.ts', 'vite.config.ts'],
+  })),
   {
-    ignores: ['resources/js/ziggy.js'],
-  },
-  {
-    files: ['resources/js/**/*.{js,jsx}'],
+    files: ['resources/js/**/*.{ts,tsx}'],
     plugins: {
       react: react,
       'react-hooks': reactHooks,
@@ -39,7 +41,6 @@ export default [
       },
     },
     rules: {
-      ...js.configs.recommended.rules,
       ...react.configs.flat.recommended.rules,
       ...react.configs.flat['jsx-runtime'].rules,
       ...reactHooks.configs.flat.recommended.rules,

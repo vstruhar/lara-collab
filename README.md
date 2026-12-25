@@ -4,7 +4,7 @@
 
 LaraCollab is a self-hosted project management app for software teams that bill clients. Plan work on a Kanban board, track time on each task, then use those same records to prepare invoices and review project profitability.
 
-Built with Laravel 13, React 19, Inertia.js 3 and Mantine 9.
+Built with Laravel 13, React 19, TypeScript, Inertia.js 3 and Mantine 9.
 
 [Product tour](#product-tour) · [Local setup](#local-setup) · [Configuration](#configuration) · [Connect an AI agent](docs/mcp.md) · [Testing](#testing) · [Deployment](#deployment)
 
@@ -118,11 +118,14 @@ Changes take effect immediately. Task history shows each change under your name 
 
 ## Testing
 
+Run `npm run typecheck` to check the React app, frontend tests and Vite configuration. The production build runs the same strict check before bundling. See the [migration plan](docs/typescript-migration.md) for scope.
+
 Create a **dedicated, disposable MySQL database** named `testing` for the PHP suite. Check [phpunit.xml](phpunit.xml) and your environment before running tests. The feature tests rebuild database tables.
 
 ```sh
 php artisan test --compact
-node --test tests/js/*.test.js
+npm test
+npm run lint
 npm run build
 ```
 
@@ -148,7 +151,6 @@ Add this cron entry with the actual project path so Laravel can clear expired pa
 ## Roadmap
 
 - Allow permission overrides for individual users.
-- Migrate the frontend to TypeScript.
 
 ## Contributing
 

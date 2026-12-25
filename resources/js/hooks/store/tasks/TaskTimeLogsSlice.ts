@@ -1,0 +1,65 @@
+import type { Slice, TaskStore } from '../types';
+import type { TimeLog } from '@/types';
+import { convertToMinutes } from '@/utils/timer';
+import axios from 'axios';
+
+const createTaskTimeLogsSlice: Slice<
+  TaskStore,
+  'saveTimeLog' | 'deleteTimerLog' | 'startTimer' | 'stopTimer'
+> = (set, get) => ({
+  saveTimeLog: async (task, value) => {
+    try {
+      const { data } = await axios.post<{ timeLog: TimeLog }>(
+        route('projects.tasks.time-logs.store', [task.project_id, task.id]),
+        { minutes: convertToMinutes(value) },
+        { progress: true }
+      );
+      get().addTimeLogLocally(data.timeLog);
+      return true;
+    } catch (e) {
+      console.error(e);
+      alert('Failed to save time log');
+      return false;
+    }
+  },
+  deleteTimerLog: async (task, deleteId) => {
+    try {
+      await axios.delete(
+        route('projects.tasks.time-logs.destroy', [task.project_id, task.id, deleteId]),
+        { progress: true }
+      );
+      get().removeTimeLogLocally(task.id, deleteId);
+    } catch (e) {
+      console.error(e);
+      alert('Failed to delete time log');
+    }
+  },
+  startTimer: async task => {
+    try {
+      const { data } = await axios.post<{ timeLog: TimeLog }>(
+        route('projects.tasks.time-logs.timer.start', [task.project_id, task.id]),
+        {},
+        { progress: true }
+      );
+      get().addTimeLogLocally(data.timeLog);
+    } catch (e) {
+      console.error(e);
+      alert('Failed to start timer');
+    }
+  },
+  stopTimer: async (task, timeLogId) => {
+    try {
+      const { data } = await axios.post<{ timeLog: TimeLog }>(
+        route('projects.tasks.time-logs.timer.stop', [task.project_id, task.id, timeLogId]),
+        {},
+        { progress: true }
+      );
+      get().addTimeLogLocally(data.timeLog);
+    } catch (e) {
+      console.error(e);
+      alert('Failed to stop timer');
+    }
+  },
+});
+
+export default createTaskTimeLogsSlice;
