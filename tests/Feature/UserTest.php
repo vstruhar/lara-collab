@@ -30,6 +30,37 @@ it('lists users and opens the forms', function () {
         ->assertInertia(fn (Assert $page) => $page->component('Users/Form'));
 });
 
+it('only discloses and sorts by hourly rate with permission', function () {
+    $this->admin->update(['rate' => 6100]);
+    $manager = User::factory()->create(['rate' => 4500])->assignRole('manager');
+    $url = route('users.index', ['sort' => ['rate' => 'asc']]);
+
+    $this->actingAs($manager)->get($url)->assertInertia(fn (Assert $page) => $page
+        ->has('items.data', 2)
+        ->missing('items.data.0.rate')
+        ->missing('items.data.1.rate')
+        ->where('items.data.0.id', $this->admin->id));
+
+    $manager->givePermissionTo('view user rate');
+    $this->get($url)->assertInertia(fn (Assert $page) => $page
+        ->where('items.data.0.rate', 4500)
+        ->where('items.data.1.rate', 6100));
+});
+
+it('preserves a hidden hourly rate when editing a user', function () {
+    $editor = User::factory()->create()->givePermissionTo('edit user');
+    $user = User::factory()->create(['rate' => 6100, 'avatar' => '/storage/avatars/old.png']);
+    $this->actingAs($editor)->get(route('users.edit', $user))
+        ->assertInertia(fn (Assert $page) => $page->missing('item.rate'));
+
+    $this->put(route('users.update', $user), [
+        'name' => 'Updated', 'job_title' => 'QA', 'phone' => null, 'avatar' => null,
+        'email' => 'updated.user@gmail.com', 'roles' => ['developer'], 'rate' => 0,
+    ])->assertSessionHasNoErrors();
+
+    expect($user->refresh()->name)->toBe('Updated')->and($user->rate)->toBe(6100);
+});
+
 it('filters team members by role without including client accounts', function () {
     $role = $this->admin->roles()->firstOrFail();
     User::factory()->create()->assignRole($role, 'client');
@@ -44,9 +75,12 @@ it('filters team members by role without including client accounts', function ()
             ->where('items.data.0.id', $this->admin->id));
 });
 
-it('creates a user with an avatar', function () {
+it('creates a user with an avatar and only sets a rate with permission', function (bool $canViewRate) {
     Notification::fake();
     Storage::fake();
+    if (! $canViewRate) {
+        $this->actingAs(User::factory()->create()->givePermissionTo('create user'));
+    }
 
     $this->post(route('users.store'), [
         'job_title' => 'Designer',
@@ -64,13 +98,13 @@ it('creates a user with an avatar', function () {
     $user = User::where('email', 'grace.hopper@gmail.com')->first();
 
     expect($user)->not->toBeNull()
-        ->and($user->rate)->toBe(4000)
+        ->and($user->rate)->toBe($canViewRate ? 4000 : 0)
         ->and($user->hasRole('developer'))->toBeTrue()
         ->and($user->avatar)->toBe("/storage/avatars/{$user->id}.jpg");
 
     Notification::assertSentTo($user, UserCreatedNotification::class);
     Storage::assertExists("public/avatars/{$user->id}.jpg");
-});
+})->with([true, false]);
 
 it('updates a user', function () {
     Notification::fake();

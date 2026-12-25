@@ -19,8 +19,20 @@ test('each person contributes their own cost and profit, including negative marg
   assert.equal(project.profit, 2500);
 });
 
+test('hidden user rates leave only time and project data in the totals', () => {
+  const row = { total_minutes: '90', project_rate: 4000 };
+  const project = projectTotals([row]);
+  assert.equal(project.minutes, 90);
+  assert.deepEqual(project.people, [row]);
+  assert.equal(project.expense, undefined);
+  assert.equal(project.profit, undefined);
+});
+
 test('non-billable work contributes costs without hourly revenue', () => {
-  const project = projectTotals([{ total_minutes: 45, project_rate: 8000, user_rate: 3000 }], false);
+  const project = projectTotals(
+    [{ total_minutes: 45, project_rate: 8000, user_rate: 3000 }],
+    false
+  );
   assert.equal(project.expense, 2250);
   assert.equal(project.profit, -2250);
 });

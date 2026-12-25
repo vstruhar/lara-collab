@@ -5,6 +5,6 @@ export type User = {
     phone: String;
     job_title: String;
     avatar: String;
-    rate: BigInteger;
+    rate?: BigInteger | null;
     created_at: String;
 };

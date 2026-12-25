@@ -9,6 +9,9 @@ export function sum(rows, field) {
 }
 
 export function projectTotals(rows, billable = true) {
+  const project = { ...rows[0], minutes: sum(rows, 'total_minutes') };
+  if (!('user_rate' in project)) return { ...project, people: rows };
+
   const people = rows.map(row => {
     const minutes = Number(row.total_minutes);
     const expense = Math.round((minutes * row.user_rate) / 60);
@@ -20,9 +23,8 @@ export function projectTotals(rows, billable = true) {
     };
   });
   return {
-    ...rows[0],
+    ...project,
     people,
-    minutes: sum(people, 'total_minutes'),
     expense: sum(people, 'expense'),
     profit: sum(people, 'profit'),
   };

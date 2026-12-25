@@ -4,11 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Enums\PricingType;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -26,10 +26,12 @@ class ReportController extends Controller
             ->select([
                 'projects.id as project_id', 'projects.name as project_name', 'projects.rate as project_rate',
                 'client_companies.name as company', 'currencies.code as currency',
-                'users.id as user_id', 'users.name as user_name', 'users.rate as user_rate',
+                'users.id as user_id', 'users.name as user_name',
             ])
             ->selectRaw('SUM(time_logs.minutes) AS total_minutes')
-            ->groupBy('projects.id', 'projects.name', 'projects.rate', 'client_companies.name', 'currencies.code', 'users.id', 'users.name', 'users.rate')
+            ->groupBy('projects.id', 'projects.name', 'projects.rate', 'client_companies.name', 'currencies.code', 'users.id', 'users.name')
+            ->when($request->user()->can('view user rate'), fn ($query) => $query
+                ->addSelect('users.rate as user_rate')->groupBy('users.rate'))
             ->orderBy('projects.name')
             ->orderBy('users.name')
             ->get()
@@ -104,7 +106,13 @@ class ReportController extends Controller
 
     private function query(array $filters, bool $fixed = false): Builder
     {
-        $query = DB::table('tasks')->join('projects', 'projects.id', '=', 'tasks.project_id');
+        $user = auth()->user();
+        $projects = Project::visibleTo($user)->withArchived($user->isAdmin())
+            ->select('id', 'name', 'rate', 'client_company_id');
+        $query = Task::visibleTo($user)->withArchived($user->isAdmin())
+            ->withoutGlobalScope('ordered')->toBase()
+            ->joinSub($projects, 'projects', 'projects.id', '=', 'tasks.project_id');
+
         if ($fixed) {
             $query->where('tasks.pricing_type', PricingType::FIXED->value)
                 ->leftJoin('users', 'users.id', '=', 'tasks.assigned_to_user_id');
@@ -129,7 +137,7 @@ class ReportController extends Controller
     private function dropdowns(): array
     {
         return [
-            'projects' => Project::dropdownValues(),
+            'projects' => Project::dropdownValues(auth()->user()),
             'users' => User::userDropdownValues(),
         ];
     }

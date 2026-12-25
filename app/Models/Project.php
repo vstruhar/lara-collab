@@ -130,10 +130,9 @@ class Project extends Model implements AuditableContract
         return $this->morphMany(Activity::class, 'activity_capable');
     }
 
-    public static function dropdownValues(?array $onlyIds = null): array
+    public static function dropdownValues(User $user): array
     {
-        return self::query()
-            ->when($onlyIds !== null, fn ($query) => $query->whereIn('id', $onlyIds))
+        return self::visibleTo($user)
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn ($project) => ['value' => (string) $project->id, 'label' => $project->name])

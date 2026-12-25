@@ -11,6 +11,7 @@ import classes from './Reports.module.css';
 const title = 'Logged time sum';
 
 function Project({ project, billable }) {
+  const showRates = 'user_rate' in project;
   const format = value => amount(value, project.currency);
   return (
     <section className={classes.project}>
@@ -38,9 +39,13 @@ function Project({ project, billable }) {
             <Table.Th>User</Table.Th>
             <Table.Th>Logged time</Table.Th>
             <Table.Th>Project rate</Table.Th>
-            <Table.Th>User rate</Table.Th>
-            <Table.Th>Expense</Table.Th>
-            <Table.Th>Profit</Table.Th>
+            {showRates && (
+              <>
+                <Table.Th>User rate</Table.Th>
+                <Table.Th>Expense</Table.Th>
+                <Table.Th>Profit</Table.Th>
+              </>
+            )}
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -53,15 +58,19 @@ function Project({ project, billable }) {
               <Table.Td data-label='Project rate'>
                 {billable ? format(row.project_rate) : '—'}
               </Table.Td>
-              <Table.Td data-label='User rate'>{format(row.user_rate)}</Table.Td>
-              <Table.Td data-label='Expense'>{format(row.expense)}</Table.Td>
-              <Table.Td
-                data-label='Profit'
-                className={classes.profit}
-                data-sign={Math.sign(row.profit)}
-              >
-                {format(row.profit)}
-              </Table.Td>
+              {showRates && (
+                <>
+                  <Table.Td data-label='User rate'>{format(row.user_rate)}</Table.Td>
+                  <Table.Td data-label='Expense'>{format(row.expense)}</Table.Td>
+                  <Table.Td
+                    data-label='Profit'
+                    className={classes.profit}
+                    data-sign={Math.sign(row.profit)}
+                  >
+                    {format(row.profit)}
+                  </Table.Td>
+                </>
+              )}
             </Table.Tr>
           ))}
         </Table.Tbody>
@@ -84,18 +93,19 @@ export default function LoggedTimeSum() {
     >
       {Object.values(groups).map(group => {
         const currency = group[0].currency;
-        const profit = sum(group, 'profit');
+        const showRates = 'user_rate' in group[0];
+        const profit = showRates && sum(group, 'profit');
         return (
           <Card key={currency}>
             <Summary
               metrics={[
                 [IconClock, 'Logged time', hours(sum(group, 'minutes'))],
-                [
+                showRates && [
                   IconReceipt,
                   'Expense · ' + (currency || 'No currency'),
                   amount(sum(group, 'expense'), currency),
                 ],
-                [
+                showRates && [
                   IconTrendingUp,
                   'Profit · ' + (currency || 'No currency'),
                   <span
@@ -106,7 +116,7 @@ export default function LoggedTimeSum() {
                     {amount(profit, currency)}
                   </span>,
                 ],
-              ]}
+              ].filter(Boolean)}
             />
             {group.map(project => (
               <Project

@@ -21,7 +21,7 @@ class UserResource extends JsonResource
             'job_title' => $this->job_title,
             'avatar' => $this->avatar,
             'phone' => $this->phone,
-            'rate' => $this->rate,
+            'rate' => $this->when($request->user()->can('view user rate'), $this->rate),
             'roles' => $this->roles->map->only('name')->flatten()->toArray(),
         ];
     }

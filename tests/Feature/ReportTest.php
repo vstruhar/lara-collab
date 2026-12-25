@@ -153,6 +153,60 @@ it('filters incomplete non-billable work by user and project', function (string 
     ['reports.fixed-price.sum', 'users'],
 ]);
 
+it('limits report data and project options to accessible projects', function (string $report, string $result) {
+    $manager = User::factory()->create()->assignRole('manager');
+    $this->actingAs($manager);
+    foreach ([[], ['projects' => [$this->project->id]]] as $filters) {
+        $this->get(route($report, $filters))->assertInertia(fn (Assert $page) => $page
+            ->has($result, 0)->has('dropdowns.projects', 0));
+    }
+
+    $this->project->users()->attach($manager);
+    $this->get(route($report))->assertInertia(fn (Assert $page) => $page
+        ->has($result, 1)->has('dropdowns.projects', 1)
+        ->where('dropdowns.projects.0.value', (string) $this->project->id));
+})->with([
+    ['reports.logged-time.sum', 'projects'],
+    ['reports.logged-time.daily', 'items'],
+    ['reports.fixed-price.sum', 'users'],
+]);
+
+it('keeps logged time visible without disclosing user rates', function () {
+    $manager = User::factory()->create()->assignRole('manager');
+    $this->project->users()->attach($manager);
+    $this->actingAs($manager)->get(route('reports.logged-time.sum'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('projects.0.0.user_id', $this->admin->id)
+            ->where('projects.0.0.total_minutes', fn ($n) => (int) $n === 90)
+            ->missing('projects.0.0.user_rate'));
+
+    $manager->givePermissionTo('view user rate');
+    $this->get(route('reports.logged-time.sum'))->assertInertia(fn (Assert $page) => $page
+        ->where('projects.0.0.user_rate', $this->admin->rate));
+});
+
+it('respects client task visibility within a company project', function () {
+    $client = User::factory()->create()->assignRole('client')->givePermissionTo('view logged time sum report');
+    $this->company->clients()->attach($client);
+    $this->actingAs($client)->get(route('reports.logged-time.sum'))
+        ->assertInertia(fn (Assert $page) => $page->has('projects', 1));
+
+    $this->task->update(['hidden_from_clients' => true]);
+    $this->get(route('reports.logged-time.sum'))
+        ->assertInertia(fn (Assert $page) => $page->has('projects', 0)->has('dropdowns.projects', 1));
+});
+
+it('retains archived project history for admins only', function () {
+    $manager = User::factory()->create()->assignRole('manager');
+    $this->project->users()->attach($manager);
+    $this->project->archive();
+
+    $this->get(route('reports.logged-time.sum'))
+        ->assertInertia(fn (Assert $page) => $page->has('projects', 1));
+    $this->actingAs($manager)->get(route('reports.logged-time.sum'))
+        ->assertInertia(fn (Assert $page) => $page->has('projects', 0));
+});
+
 it('requires permission for each report', function (string $name) {
     $this->actingAs(User::factory()->create())
         ->getJson(route($name))

@@ -40,16 +40,11 @@ class User extends Authenticatable implements AuditableContract, CanResetPasswor
         'job_title',
     ];
 
-    protected $sortable = [
-        'name' => 'asc',
-        'email',
-        'rate',
-    ];
-
     protected $hidden = [
         'password',
         'remember_token',
         'invoice_design',
+        'rate',
     ];
 
     protected $casts = [
@@ -57,6 +52,16 @@ class User extends Authenticatable implements AuditableContract, CanResetPasswor
         'password' => 'hashed',
         'invoice_design' => 'array',
     ];
+
+    public function sortable(): array
+    {
+        $fields = ['name' => 'asc', 'email'];
+        if (auth()->user()?->can('view user rate')) {
+            $fields[] = 'rate';
+        }
+
+        return $fields;
+    }
 
     public function defaultInvoiceDesign(): array
     {

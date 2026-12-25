@@ -14,6 +14,7 @@ import {
 
 const UserForm = ({ item }) => {
   const { getDropdownValues } = useRoles();
+  const showRate = can('view user rate');
   const [form, submit, updateValue] = useForm(
     'post',
     item ? route('users.update', item.id) : route('users.store'),
@@ -23,7 +24,7 @@ const UserForm = ({ item }) => {
       job_title: item?.job_title ?? '',
       name: item?.name ?? '',
       phone: item?.phone || '',
-      rate: (item?.rate ?? 0) / 100,
+      ...(showRate && { rate: (item?.rate ?? 0) / 100 }),
       email: item?.email ?? '',
       password: '',
       password_confirmation: '',
@@ -94,17 +95,19 @@ const UserForm = ({ item }) => {
           error={form.errors.phone}
         />
 
-        <NumberInput
-          label='Hourly rate'
-          allowNegative={false}
-          clampBehavior='strict'
-          decimalScale={2}
-          fixedDecimalScale={true}
-          prefix='$'
-          value={form.data.rate}
-          onChange={value => updateValue('rate', value)}
-          error={form.errors.rate}
-        />
+        {showRate && (
+          <NumberInput
+            label='Hourly rate'
+            allowNegative={false}
+            clampBehavior='strict'
+            decimalScale={2}
+            fixedDecimalScale={true}
+            prefix='$'
+            value={form.data.rate}
+            onChange={value => updateValue('rate', value)}
+            error={form.errors.rate}
+          />
+        )}
       </SimpleGrid>
 
       <Divider

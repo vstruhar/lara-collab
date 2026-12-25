@@ -8,7 +8,6 @@ use App\Models\Activity;
 use App\Models\Comment;
 use App\Models\Project;
 use App\Models\User;
-use App\Services\PermissionService;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
@@ -24,12 +23,10 @@ class ActivityController extends Controller
 
         Gate::allowIf(fn (User $user) => $user->can('view activities'));
 
-        $projectIds = PermissionService::projectsThatUserCanAccess($user)->pluck('id');
-
         return Inertia::render('MyWork/Activity/Index', [
             'activities' => ActivityResource::collection(
                 Activity::query()
-                    ->whereIn('project_id', $projectIds)
+                    ->whereIn('project_id', Project::visibleTo($user)->select('id'))
                     ->visibleTo($user)
                     ->filterByQueryString()
                     ->with([
@@ -46,7 +43,7 @@ class ActivityController extends Controller
             ),
             'dropdowns' => [
                 'projects' => Arr::prepend(
-                    Project::dropdownValues($projectIds->all()),
+                    Project::dropdownValues($user),
                     ['value' => '0', 'label' => 'All projects'],
                 ),
             ],
