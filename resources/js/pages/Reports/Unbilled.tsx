@@ -1,3 +1,4 @@
+import ExportCsv from './ExportCsv';
 import Card from '@/components/Card';
 import EmptyWithIcon from '@/components/EmptyWithIcon';
 import Layout from '@/layouts/MainLayout';
@@ -28,7 +29,34 @@ export default function Unbilled() {
   return (
     <div className={classes.page}>
       <div>
-        <Title>{title}</Title>
+        <Group gap='xs'>
+          <Title>{title}</Title>
+          {!!projects.length && (
+            <ExportCsv
+              title={title}
+              rows={() => [
+                [
+                  'Client',
+                  'Project',
+                  'Tasks',
+                  'Hourly minutes',
+                  'Currency',
+                  'Fixed price',
+                  'Estimate before tax',
+                ],
+                ...projects.map(row => [
+                  row.client,
+                  row.name,
+                  row.tasks,
+                  row.minutes,
+                  row.currency,
+                  row.fixed / 100,
+                  row.estimate === null ? null : row.estimate / 100,
+                ]),
+              ]}
+            />
+          )}
+        </Group>
         <Text
           size='sm'
           c='dimmed'

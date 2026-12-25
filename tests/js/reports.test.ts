@@ -64,3 +64,15 @@ test('fixed prices use numeric sums and do not assume dollars for missing curren
   assert.equal(amount(cents, 'EUR'), '€20.00');
   assert.equal(amount(cents, null), '20.00');
 });
+
+test('CSV quotes names and line breaks, neutralizes formulas and preserves numbers', async () => {
+  const { csv } = await import('../../resources/js/pages/Reports/csv.ts');
+  assert.equal(
+    csv([
+      ['Name', 'Profit'],
+      ['Last, "First"\nLtd', -25.5],
+      ['  =1+2', null],
+    ]),
+    '"Name","Profit"\r\n"Last, ""First""\nLtd",-25.5\r\n"\'  =1+2",""'
+  );
+});

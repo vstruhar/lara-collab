@@ -93,6 +93,32 @@ export default function LoggedTimeSum() {
     <Report
       title={title}
       icon={IconClock}
+      rows={() => [
+        [
+          'Client',
+          'Project',
+          'User',
+          'Minutes',
+          'Currency',
+          'Project rate',
+          ...('user_rate' in projects[0][0] ? ['User rate', 'Expense', 'Profit'] : []),
+        ],
+        ...Object.values(groups)
+          .flat()
+          .flatMap(group =>
+            group.people.map(row => [
+              row.company,
+              row.project_name,
+              row.user_name,
+              Number(row.total_minutes),
+              row.currency,
+              filters.billable ? Number(row.project_rate) / 100 : null,
+              ...('user_rate' in row
+                ? [Number(row.user_rate) / 100, Number(row.expense) / 100, Number(row.profit) / 100]
+                : []),
+            ])
+          ),
+      ]}
       empty={!projects.length && 'No logged time found'}
     >
       {Object.values(groups).map(group => {

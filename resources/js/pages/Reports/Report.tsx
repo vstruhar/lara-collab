@@ -1,3 +1,4 @@
+import type { ReportRows } from './csv';
 import type { Icon as TablerIcon } from '@tabler/icons-react';
 import Card from '@/components/Card';
 import EmptyWithIcon from '@/components/EmptyWithIcon';
@@ -10,16 +11,21 @@ export default function Report({
   title,
   icon,
   empty,
+  rows,
   children,
 }: {
   title: string;
   icon: TablerIcon;
+  rows: ReportRows;
   empty: string | false;
   children: React.ReactNode;
 }) {
   return (
     <div className={classes.page}>
-      <ReportFilters title={title} />
+      <ReportFilters
+        title={title}
+        rows={empty ? undefined : rows}
+      />
       {empty ? (
         <Card>
           <div

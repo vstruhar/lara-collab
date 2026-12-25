@@ -1,7 +1,9 @@
+import ExportCsv from './ExportCsv';
+import type { ReportRows } from './csv';
 import type { Icon as TablerIcon } from '@tabler/icons-react';
 import type { Option } from '@/types';
 import { router, usePage } from '@inertiajs/react';
-import { ActionIcon, Button, MultiSelect, Select, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, Group, MultiSelect, Select, Title, Tooltip } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { useMediaQuery } from '@mantine/hooks';
 import {
@@ -58,7 +60,7 @@ function presets() {
   }));
 }
 
-export default function ReportFilters({ title }: { title: string }) {
+export default function ReportFilters({ title, rows }: { title: string; rows?: ReportRows }) {
   const { filters, dropdowns } = usePage<{
     filters: Filters;
     dropdowns: Record<'users' | 'projects', Option[]>;
@@ -145,7 +147,16 @@ export default function ReportFilters({ title }: { title: string }) {
         if (!incomplete && !loading) run(draft);
       }}
     >
-      <Title>{title}</Title>
+      <Group gap='xs'>
+        <Title>{title}</Title>
+        {rows && (
+          <ExportCsv
+            title={title}
+            rows={rows}
+            disabled={loading || changed}
+          />
+        )}
+      </Group>
       <DatePickerInput
         aria-label='Date range'
         className={classes.dates}

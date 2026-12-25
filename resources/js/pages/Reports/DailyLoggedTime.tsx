@@ -22,6 +22,14 @@ export default function DailyLoggedTime() {
     <Report
       title={title}
       icon={IconCalendar}
+      rows={() => [
+        ['Date', ...users.map(user => user.user_name + ' (minutes)'), 'Total minutes'],
+        ...days.map(day => [
+          day.date,
+          ...users.map(user => Number(day.entries[user.user_id] ?? 0)),
+          day.minutes,
+        ]),
+      ]}
       empty={!days.length && 'No logged time found'}
     >
       <Card>

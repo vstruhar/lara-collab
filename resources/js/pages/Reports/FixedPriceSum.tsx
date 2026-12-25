@@ -84,6 +84,16 @@ export default function FixedPriceSum() {
     <Report
       title={title}
       icon={IconReceipt}
+      rows={() => [
+        ['User', 'Currency', 'Tasks', 'Average per task', 'Fixed price'],
+        ...users.map(user => [
+          user.user_name,
+          user.currency,
+          Number(user.total_tasks),
+          Number(user.total_fixed_price) / Number(user.total_tasks) / 100,
+          Number(user.total_fixed_price) / 100,
+        ]),
+      ]}
       empty={!users.length && 'No fixed price tasks found'}
     >
       {Object.values(groupBy(users, 'currency')).map(group => (
