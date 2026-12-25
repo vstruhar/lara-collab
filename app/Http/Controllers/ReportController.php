@@ -22,7 +22,8 @@ class ReportController extends Controller
         Gate::allowIf(fn (User $user) => $user->can('view logged time sum report'));
 
         $filters = $this->filters($request);
-        $projects = $this->query($filters)
+        $logs = $this->query($filters);
+        $projects = (clone $logs)
             ->leftJoin('client_companies', 'client_companies.id', '=', 'projects.client_company_id')
             ->leftJoin('currencies', 'currencies.id', '=', 'client_companies.currency_id')
             ->select([
@@ -42,6 +43,13 @@ class ReportController extends Controller
 
         return Inertia::render('Reports/LoggedTimeSum', [
             'projects' => $projects,
+            'estimates' => $request->user()->can('view tasks') ? $logs
+                ->where('tasks.estimation', '>', 0)
+                ->select(['tasks.project_id', 'tasks.id', 'tasks.name', 'tasks.number', 'tasks.estimation'])
+                ->selectRaw('SUM(time_logs.minutes) AS total_minutes')
+                ->groupBy('tasks.project_id', 'tasks.id', 'tasks.name', 'tasks.number', 'tasks.estimation')
+                ->orderByRaw('SUM(time_logs.minutes) - tasks.estimation * 60 DESC')
+                ->get()->groupBy('project_id') : [],
             'filters' => $filters,
             'dropdowns' => $this->dropdowns(),
         ]);

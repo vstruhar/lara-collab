@@ -244,3 +244,19 @@ it('uses the selected work date in both time reports', function () {
     $this->get(route('reports.logged-time.sum', $params))->assertInertia(fn (Assert $page) => $page
         ->where('projects.0.0.total_minutes', fn ($n) => (int) $n === 90));
 });
+
+it('compares each task estimate once against matching time across contributors', function () {
+    $this->task->update(['estimation' => 2]);
+    $this->task->timeLogs()->create(['user_id' => User::factory()->create()->id, 'minutes' => 45]);
+    $key = 'estimates.'.$this->project->id;
+
+    foreach ([135 => [], 90 => ['users' => [$this->admin->id]]] as $minutes => $query) {
+        $this->get(route('reports.logged-time.sum', $query))->assertInertia(fn (Assert $page) => $page
+            ->has($key, 1)
+            ->where("$key.0.estimation", fn ($n) => (float) $n === 2.0)
+            ->where("$key.0.total_minutes", fn ($n) => (int) $n === $minutes));
+    }
+
+    $this->actingAs(User::factory()->create()->assignRole('manager'))
+        ->get(route('reports.logged-time.sum'))->assertInertia(fn (Assert $page) => $page->has('estimates', 0));
+});

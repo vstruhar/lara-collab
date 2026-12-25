@@ -476,3 +476,33 @@
     display: none;
   }
 }
+
+.estimates {
+  border-top: 1px solid var(--line);
+  padding-inline: var(--cell);
+  font-size: 0.875rem;
+}
+.estimates summary {
+  cursor: pointer;
+  padding-block: 14px;
+  font-weight: 600;
+}
+.estimates p {
+  margin: 0 0 12px;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+.estimates > div {
+  display: grid;
+  grid-template-columns: 1fr minmax(15rem, 35%);
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+@container reports (width < 545px) {
+  .estimates > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,4 +1,5 @@
 import type { LoggedTime, ProjectTotals } from './totals';
+import EstimateUsage from '@/components/EstimateUsage';
 import Card from '@/components/Card';
 import Layout from '@/layouts/MainLayout';
 import { usePage } from '@inertiajs/react';
@@ -11,7 +12,22 @@ import classes from './Reports.module.css';
 
 const title = 'Logged time sum';
 
-function Project({ project, billable }: { project: ProjectTotals; billable: boolean }) {
+type Estimate = {
+  id: number;
+  number: number;
+  name: string;
+  estimation: number | string;
+  total_minutes: number | string;
+};
+function Project({
+  project,
+  billable,
+  estimates,
+}: {
+  project: ProjectTotals;
+  billable: boolean;
+  estimates?: Estimate[];
+}) {
   const showRates = 'user_rate' in project;
   const format = (value?: number | null) => amount(value, project.currency);
   return (
@@ -76,12 +92,33 @@ function Project({ project, billable }: { project: ProjectTotals; billable: bool
           ))}
         </Table.Tbody>
       </Table>
+      {estimates?.length && (
+        <details className={classes.estimates}>
+          <summary>
+            Estimated tasks · {hours(sum(estimates, 'total_minutes'))} logged of{' '}
+            {sum(estimates, 'estimation').toFixed(2)} h estimated
+          </summary>
+          <p>Logged time reflects the selected filters. Estimates cover the full task.</p>
+          {estimates.map(task => (
+            <div key={task.id}>
+              <span>
+                #{task.number} {task.name}
+              </span>
+              <EstimateUsage
+                hours={Number(task.estimation)}
+                minutes={Number(task.total_minutes)}
+              />
+            </div>
+          ))}
+        </details>
+      )}
     </section>
   );
 }
 
 export default function LoggedTimeSum() {
-  const { projects, filters } = usePage<{
+  const { projects, filters, estimates } = usePage<{
+    estimates: Record<number, Estimate[]>;
     projects: LoggedTime[][];
     filters: { billable: boolean };
   }>().props;
@@ -153,6 +190,7 @@ export default function LoggedTimeSum() {
                 key={project.project_id}
                 project={project}
                 billable={filters.billable}
+                estimates={estimates?.[project.project_id]}
               />
             ))}
           </Card>

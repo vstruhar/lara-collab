@@ -1,6 +1,7 @@
 import type { TaskFields } from './TaskDrawer';
 import type { TaskForm, Board } from '@/types';
 import type { SelectProps } from '@mantine/core';
+import EstimateUsage from '@/components/EstimateUsage';
 import { Label } from '@/components/Label';
 import { PricingType } from '@/utils/enums';
 import { getInitials, hasRoles } from '@/utils/user';
@@ -235,6 +236,12 @@ export default function TaskProperties({
         suffix=' hours'
         placeholder='0.00 hours'
       />
+      {task && can('view time logs') && Number(data.estimation) > 0 && (
+        <EstimateUsage
+          hours={Number(data.estimation)}
+          minutes={task.time_logs.reduce((sum, log) => sum + (log.minutes ?? 0), 0)}
+        />
+      )}
       <Select
         {...field('priority_id', 'Priority')}
         comboboxProps={dropdownProps}
