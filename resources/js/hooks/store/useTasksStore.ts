@@ -5,7 +5,7 @@ import createTaskCommentsSlice from '@/hooks/store/tasks/TaskCommentsSlice';
 import createTaskHistorySlice from '@/hooks/store/tasks/TaskHistorySlice';
 import createTaskTimeLogsSlice from '@/hooks/store/tasks/TaskTimeLogsSlice';
 import createTaskWebSocketUpdatesSlice from '@/hooks/store/tasks/TaskWebSocketUpdatesSlice';
-import { previewTask } from './boardChanges';
+import { previewTask, unloadedTasks } from './boardChanges';
 import { mutationFailed } from '@/utils/mutation';
 import { PricingType } from '@/utils/enums';
 import { move, reorder } from '@/utils/reorder';
@@ -71,7 +71,7 @@ const useTasksStore = create<TaskStore>((set, get) => ({
     if (openedTask) {
       const id = openedTask.group_id;
       const group = tasks[id] ?? [];
-      if (!group.some(task => task.id === openedTask.id)) {
+      if (!get().findTask(openedTask.id, tasks)) {
         tasks[id] = [...group, openedTask];
       }
     }
@@ -81,15 +81,13 @@ const useTasksStore = create<TaskStore>((set, get) => ({
   appendTasks: (groupId, page) =>
     set(
       produce<TaskStore>(state => {
-        const group = state.tasks[groupId];
-        const ids = new Set(group.map(task => task.id));
-        group.push(...page.tasks.filter(task => !ids.has(task.id)));
+        state.tasks[groupId].push(...unloadedTasks(get().tasks, page.tasks));
         state.remaining[groupId] = page.remaining;
       })
     ),
   findTask: (id, tasks = get().tasks) => {
     for (const groupId in tasks) {
-      const task = tasks[groupId].find(i => i.id === id);
+      const task = tasks[groupId].find(i => Number(i.id) === Number(id));
 
       if (task) {
         return task;

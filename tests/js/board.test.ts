@@ -132,6 +132,77 @@ test('restored groups merge loaded work in column order and disappear from the a
   );
 });
 
+test('late creation and restoration events keep a moved task in its current group', t => {
+  const { sockets, channels } = connect(t, ['client']);
+  sockets.initProjectWebSocket({ id: 1 });
+  act(() => {
+    channels[channel].emit('Task\\TaskGroupChanged', {
+      fromGroupId: 2,
+      toGroupId: 3,
+      taskIds: [7],
+      taskId: 7,
+    });
+    channels[channel].emit('Task\\TaskCreated', { task });
+    channels[channel].emit('Task\\TaskRestored', { groupId: 2, task });
+    channels[channel].emit('TaskGroup\\TaskGroupRestored', { taskGroup: { id: 2 }, tasks: [task] });
+    channels[channel].emit('Task\\TaskRestored', { groupId: 2, task: { ...task, id: 8 } });
+  });
+  assert.deepEqual(store.getState().tasks, {
+    2: [{ ...task, id: 8 }],
+    3: [{ ...task, group_id: 3 }],
+  });
+});
+
+test('the archive excludes new and newly visible work and drops restored tasks', t => {
+  const { sockets, channels } = connect(t, ['client']);
+  sockets.initProjectWebSocket({ id: 1 });
+  Object.assign(globalThis, { route: () => ({ params: { archived: 1 } }) });
+  act(() => {
+    channels[channel].emit('Task\\TaskCreated', { task: { ...task, id: 8 } });
+    channels[channel].emit('Task\\TaskVisibilityChanged', {
+      hidden: false,
+      task: { ...task, id: 9 },
+    });
+    channels[channel].emit('TaskGroup\\TaskGroupCreated', { taskGroup: { id: 3 } });
+    channels[channel].emit('Task\\TaskRestored', { groupId: 2, task });
+  });
+  assert.deepEqual(store.getState().tasks[2], []);
+  assert.equal(groups.getState().findTaskGroup(3), undefined);
+});
+
+test('archiving the open task remotely closes its drawer and keeps board filters', t => {
+  const { sockets, channels } = connect(t, ['developer']);
+  sockets.initProjectWebSocket({ id: 1 });
+  window.history.replaceState({}, '', '/board?overdue=true');
+  act(() => drawer.getState().openEditTask(task));
+  act(() => {
+    channels[channel + '.internal'].emit('Task\\TaskDeleted', { taskId: 7 });
+  });
+  assert.equal(store.getState().findTask(7), null);
+  assert.equal(drawer.getState().edit.opened, false);
+  assert.equal(location.pathname + location.search, '/projects.tasks/1?overdue=true');
+});
+
+test('the archive refreshes once for a batch of newly archived tasks and groups', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { sockets, channels } = connect(t, ['developer']);
+  const disconnect = sockets.initProjectWebSocket({ id: 1 });
+  const reload = t.mock.method(router, 'reload', () => {});
+  Object.assign(globalThis, { route: () => ({ params: { archived: 1 } }) });
+  act(() => {
+    channels[channel].emit('Task\\TaskDeleted', { taskId: 8 });
+    channels[channel + '.internal'].emit('Task\\TaskDeleted', { taskId: 9 });
+    channels[channel].emit('TaskGroup\\TaskGroupDeleted', { taskGroupId: 3 });
+    t.mock.timers.tick(200);
+  });
+  assert.equal(reload.mock.callCount(), 1);
+  assert.deepEqual(reload.mock.calls[0].arguments[0]?.only, ['taskGroups', 'groupedTasks']);
+  channels[channel].emit('Task\\TaskDeleted', { taskId: 10 });
+  disconnect();
+  t.mock.timers.tick(200);
+  assert.equal(reload.mock.callCount(), 1);
+});
+
 test('user notifications subscribe and disconnect on the signed-in user’s own channel', t => {
   const { sockets, channels, leave } = connect(t, ['admin']);
   const disconnect = sockets.initUserWebSocket();

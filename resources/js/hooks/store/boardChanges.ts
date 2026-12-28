@@ -11,6 +11,15 @@ type Change = (board: Lists) => void;
 // Keep each pending change separate so rollback retains loaded pages, live edits and other requests.
 const usePending = create<Change[]>(() => []);
 
+export function unloadedTasks(tasks: Lists['tasks'], incoming: Task[]) {
+  const ids = new Set(Object.values(tasks).flatMap(group => group.map(task => Number(task.id))));
+  return incoming.filter(task => {
+    if (!task || ids.has(Number(task.id))) return false;
+    ids.add(Number(task.id));
+    return true;
+  });
+}
+
 export function useBoardLists(tasks: Lists['tasks'], groups: TaskGroup[]) {
   const pending = usePending();
   return useMemo(() => {

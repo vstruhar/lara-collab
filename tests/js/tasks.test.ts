@@ -188,6 +188,16 @@ test('loading a group keeps the opened task, other groups and local edits intact
   assert.deepEqual(store.getState().remaining, { 2: 0, 5: 3 });
 });
 
+test('a late page or opened task cannot duplicate a card moved into another group', () => {
+  const task = { id: 1, group_id: 2 };
+  const moved = { ...task, group_id: 3 };
+  const next = { id: 2, group_id: 2 };
+  tasks.setTasks({ 2: [], 3: [moved] }, { 2: 1 }, task);
+  tasks.appendTasks(2, { tasks: [task, next, next], remaining: 0 });
+  assert.deepEqual(store.getState().tasks, { 2: [next], 3: [moved] });
+  assert.equal(store.getState().remaining[2], 0);
+});
+
 test('a replayed move keeps the destination task and merges partially loaded order', () => {
   const item = { id: 1, group_id: 2 };
   tasks.setTasks({

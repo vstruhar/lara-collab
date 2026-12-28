@@ -8,12 +8,15 @@ import type {
   Project,
 } from '@/types';
 import { hasRoles } from '@/utils/user';
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { showNotification } from '@mantine/notifications';
+import debounce from 'lodash/debounce';
 import useNotificationsStore from './store/useNotificationsStore';
 import useTaskDrawerStore from './store/useTaskDrawerStore';
 import useTaskGroupsStore from './store/useTaskGroupsStore';
 import useTasksStore from './store/useTasksStore';
+
+const viewingArchive = () => route().params?.archived !== undefined;
 
 export default function useWebSockets() {
   const {
@@ -69,7 +72,7 @@ export default function useWebSockets() {
   };
 
   const handleTaskGroupRestored = (event: { taskGroup: TaskGroup; tasks: Task[] }) => {
-    if (route().params?.archived) {
+    if (viewingArchive()) {
       removeTaskGroupLocally(event.taskGroup?.id);
       return;
     }
@@ -78,7 +81,7 @@ export default function useWebSockets() {
     replaceGroupTasksLocally(event.taskGroup?.id, event.tasks);
   };
 
-  const handleTaskHidden = (event: { taskId: number }) => {
+  const handleTaskRemoved = (event: { taskId: number }) => {
     removeTaskLocally(event.taskId);
 
     const edit = useTaskDrawerStore.getState().edit;
@@ -90,7 +93,9 @@ export default function useWebSockets() {
 
   const listenToTaskEvents = (channel: ReturnType<typeof window.Echo.private>) => {
     channel
-      .listen('Task\\TaskCreated', (event: { task: Task }) => addTaskLocally(event.task))
+      .listen('Task\\TaskCreated', (event: { task: Task }) => {
+        if (!viewingArchive()) addTaskLocally(event.task);
+      })
       .listen(
         'Task\\TaskUpdated',
         (event: {
@@ -100,9 +105,10 @@ export default function useWebSockets() {
           relatedData: Partial<Task> | null;
         }) => updateTaskLocally(event.taskId, event.property, event.value, event.relatedData)
       )
-      .listen('Task\\TaskRestored', (event: { groupId: number; task: Task }) =>
-        restoreTaskLocally(event.groupId, event.task)
-      )
+      .listen('Task\\TaskRestored', (event: { groupId: number; task: Task }) => {
+        if (viewingArchive()) removeTaskLocally(event.task.id);
+        else restoreTaskLocally(event.groupId, event.task);
+      })
       .listen('Task\\AttachmentsUploaded', (event: { attachments: Attachment[] }) =>
         addAttachmentsLocally(event.attachments)
       )
@@ -122,10 +128,19 @@ export default function useWebSockets() {
     const projectChannel = window.Echo.private(`App.Models.Project.${project.id}`);
     const isClient = hasRoles(user, ['client']);
 
+    // Archive events carry only IDs and a bulk archive emits one event per task.
+    const refreshArchive = debounce(() => {
+      if (viewingArchive()) router.reload({ only: ['taskGroups', 'groupedTasks'] });
+    }, 150);
+    const handleTaskArchived = (event: { taskId: number }) => {
+      if (viewingArchive()) refreshArchive();
+      else handleTaskRemoved(event);
+    };
+
     listenToTaskEvents(projectChannel);
 
     projectChannel
-      .listen('Task\\TaskDeleted', (event: { taskId: number }) => removeTaskLocally(event.taskId))
+      .listen('Task\\TaskDeleted', handleTaskArchived)
       .listen('Task\\TaskOrderChanged', (event: { groupId: number; taskIds: number[] }) =>
         reorderTaskLocally(event.groupId, event.taskIds)
       )
@@ -134,15 +149,16 @@ export default function useWebSockets() {
         (event: { fromGroupId: number; toGroupId: number; taskIds: number[]; taskId: number }) =>
           moveTaskLocally(event.fromGroupId, event.toGroupId, event.taskIds, event.taskId)
       )
-      .listen('TaskGroup\\TaskGroupCreated', (event: { taskGroup: TaskGroup }) =>
-        addTaskGroupLocally(event.taskGroup)
-      )
+      .listen('TaskGroup\\TaskGroupCreated', (event: { taskGroup: TaskGroup }) => {
+        if (!viewingArchive()) addTaskGroupLocally(event.taskGroup);
+      })
       .listen('TaskGroup\\TaskGroupUpdated', (event: { taskGroup: TaskGroup }) =>
         updateTaskGroupLocally(event.taskGroup)
       )
-      .listen('TaskGroup\\TaskGroupDeleted', (event: { taskGroupId: number }) =>
-        removeTaskGroupLocally(event.taskGroupId)
-      )
+      .listen('TaskGroup\\TaskGroupDeleted', (event: { taskGroupId: number }) => {
+        if (viewingArchive()) refreshArchive();
+        else removeTaskGroupLocally(event.taskGroupId);
+      })
       .listen('TaskGroup\\TaskGroupOrderChanged', (event: { taskGroupIds: number[] }) =>
         reorderTaskGroupLocally(event.taskGroupIds)
       );
@@ -152,11 +168,11 @@ export default function useWebSockets() {
         'Task\\TaskVisibilityChanged',
         (event: { hidden: boolean; taskId: number; task: Task }) => {
           if (event.hidden) {
-            handleTaskHidden(event);
+            handleTaskRemoved(event);
             return;
           }
 
-          addTaskLocally(event.task);
+          if (!viewingArchive()) addTaskLocally(event.task);
         }
       );
       projectChannel.listen('TaskGroup\\TaskGroupRestored', handleTaskGroupRestored);
@@ -171,11 +187,12 @@ export default function useWebSockets() {
       }
       listenToTaskEvents(internalChannel);
       internalChannel
-        .listen('Task\\TaskDeleted', (event: { taskId: number }) => removeTaskLocally(event.taskId))
+        .listen('Task\\TaskDeleted', handleTaskArchived)
         .listen('TaskGroup\\TaskGroupRestored', handleTaskGroupRestored);
     }
 
     return () => {
+      refreshArchive.cancel();
       window.Echo.leave(`App.Models.Project.${project.id}`);
 
       if (!isClient) {

@@ -1,5 +1,6 @@
 import type { Task } from '@/types';
 import type { Slice, TaskStore } from '../types';
+import { unloadedTasks } from '../boardChanges';
 import { move } from '@/utils/reorder';
 import { produce } from 'immer';
 
@@ -52,14 +53,11 @@ const createTaskWebSocketUpdatesSlice: Slice<
   | 'replaceGroupTasksLocally'
 > = (set, get) => ({
   addTaskLocally: task => {
+    if (get().findTask(task.id)) return;
+
     return set(
       produce<TaskStore>(state => {
         const groupTasks = state.tasks[task.group_id] ?? [];
-
-        if (groupTasks.some(item => item.id === task.id)) {
-          return;
-        }
-
         state.tasks[task.group_id] = [task, ...groupTasks];
       })
     );
@@ -107,23 +105,7 @@ const createTaskWebSocketUpdatesSlice: Slice<
     );
   },
   restoreTaskLocally: (groupId, newTask) => {
-    return set(
-      produce<TaskStore>(state => {
-        if (!newTask) {
-          return;
-        }
-
-        const groupTasks = state.tasks[groupId] ?? [];
-
-        if (groupTasks.some(task => sameId(task.id, newTask.id))) {
-          return;
-        }
-
-        state.tasks[groupId] = [newTask, ...groupTasks].sort((a, b) =>
-          a.order_column > b.order_column ? 1 : -1
-        );
-      })
-    );
+    if (newTask) get().replaceGroupTasksLocally(groupId, [newTask]);
   },
   addCommentLocally: comment => {
     return set(
@@ -279,22 +261,10 @@ const createTaskWebSocketUpdatesSlice: Slice<
   replaceGroupTasksLocally: (groupId, tasks) => {
     return set(
       produce<TaskStore>(state => {
-        const incoming = Array.isArray(tasks) ? tasks : [];
-        const existing = state.tasks[groupId] ?? [];
-        const seen = new Set();
-        const merged: Task[] = [];
-
-        [...incoming, ...existing].forEach(task => {
-          if (!task || seen.has(Number(task.id))) {
-            return;
-          }
-
-          seen.add(Number(task.id));
-          merged.push(task);
-        });
-
-        state.tasks[groupId] = merged.sort((left, right) =>
-          left.order_column > right.order_column ? 1 : -1
+        const incoming = unloadedTasks(get().tasks, Array.isArray(tasks) ? tasks : []);
+        if (!incoming.length && state.tasks[groupId]) return;
+        state.tasks[groupId] = [...(state.tasks[groupId] ?? []), ...incoming].sort(
+          (a, b) => a.order_column - b.order_column
         );
       })
     );
