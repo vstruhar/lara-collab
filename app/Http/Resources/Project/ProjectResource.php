@@ -19,6 +19,8 @@ class ProjectResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'icon_color' => $this->icon_color,
+            'icon_path' => $this->icon_path,
             'description' => $this->description,
             'budget' => $this->when($this->resource->hasAttribute('logged_minutes') && ($this->budget_hours || $this->budget_amount), fn () => [
                 'hours' => $this->budget_hours ? (float) $this->budget_hours : null,

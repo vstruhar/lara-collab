@@ -1,4 +1,5 @@
-import type { Named, Option, Project } from '@/types';
+import type { Named, Option, Project, ProjectIdentity } from '@/types';
+import ProjectIconInput from './ProjectIconInput';
 import RecordForm from '@/components/RecordForm';
 import useForm from '@/hooks/useForm';
 import Layout from '@/layouts/MainLayout';
@@ -22,6 +23,7 @@ const workflowFields = {
 type Workflow = keyof typeof workflowFields;
 type ProjectProps = {
   item?: Project &
+    ProjectIdentity &
     Record<Workflow, number | null> & {
       description: string | null;
       client_company_id: number;
@@ -62,6 +64,7 @@ const ProjectForm = ({
           }
         : workflowDefaults),
       name: item?.name ?? '',
+      icon: null as File | string | null,
       description: item?.description || '',
       default_pricing_type: (item?.default_pricing_type || PricingType.HOURLY) as string | null,
       client_company_id: (item?.client_company_id || '') as string | number | null,
@@ -71,6 +74,9 @@ const ProjectForm = ({
       users: item?.users.map(i => i.id.toString()) ?? [],
     }
   );
+
+  // Multipart requests omit empty arrays, so send an explicit clear when removing all users.
+  form.transform(data => ({ ...data, users: data.users.length ? data.users : null }));
 
   const currencySymbol = currencies.find(currency =>
     currency.client_companies.some(
@@ -97,6 +103,13 @@ const ProjectForm = ({
         value={form.data.name}
         onChange={e => updateValue('name', e.target.value)}
         error={form.errors.name}
+      />
+
+      <ProjectIconInput
+        project={item}
+        value={form.data.icon}
+        onChange={icon => updateValue('icon', icon)}
+        error={form.errors.icon}
       />
 
       <Textarea

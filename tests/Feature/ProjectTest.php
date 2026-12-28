@@ -4,6 +4,8 @@ use App\Models\ClientCompany;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
@@ -103,6 +105,7 @@ it('requires both project list and task board permissions for global project sea
 it('creates a project with the default task groups', function () {
     $this->post(route('projects.store'), [
         'name' => 'New Website',
+        'icon' => '#228be6',
         'description' => 'Marketing site',
         'default_pricing_type' => 'hourly',
         'client_company_id' => $this->company->id,
@@ -116,6 +119,7 @@ it('creates a project with the default task groups', function () {
     $project = Project::where('name', 'New Website')->first();
 
     expect($project)->not->toBeNull()
+        ->and($project->icon_color)->toBe('#228be6')
         ->and($project->rate)->toBe(5000)
         ->and($project->budget_amount)->toBe(600005)
         ->and((float) $project->budget_hours)->toBe(120.0)
@@ -169,6 +173,60 @@ it('updates a project', function () {
     expect($project->name)->toBe('Acme Website v2')
         ->and($project->rate)->toBe(7500)
         ->and($project->users()->pluck('users.id')->all())->toBe([$this->admin->id]);
+});
+
+it('previews the saved icon on both project lists and replaces it only when requested', function () {
+    $disk = Storage::fake('public');
+    $fields = [
+        'name' => 'Design',
+        'default_pricing_type' => 'hourly',
+        'client_company_id' => $this->company->id,
+    ];
+    $this->post(route('projects.store'), [
+        ...$fields, 'icon' => UploadedFile::fake()->image('brand.jpg', 640, 320),
+    ])->assertSessionHasNoErrors();
+
+    $project = Project::where('name', 'Design')->sole();
+    $path = $project->icon_path;
+    $disk->assertExists($path);
+    expect(getimagesize($disk->path($path)))->toMatchArray([160, 80, IMAGETYPE_PNG]);
+    $this->get(route('projects.edit', $project))->assertInertia(fn (Assert $page) => $page->where('item.icon_path', $path));
+    $this->get(route('projects.index'))->assertInertia(fn (Assert $page) => $page->where('items.1.icon_path', $path));
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('projects.1.icon_path', $path));
+
+    $url = route('projects.update', $project);
+    $project->users()->attach($this->admin);
+    $this->put($url, [...$fields, 'icon' => null])->assertSessionHasNoErrors();
+    expect($project->refresh()->icon_path)->toBe($path)
+        ->and($project->users->modelKeys())->toBe([$this->admin->id]);
+
+    $this->post($url, [
+        ...$fields, '_method' => 'put', 'icon' => UploadedFile::fake()->image('new.png'), 'users' => '',
+    ])->assertSessionHasNoErrors();
+    $replacement = $project->refresh()->icon_path;
+    $disk->assertMissing($path);
+    $disk->assertExists($replacement);
+    expect($project->users)->toBeEmpty();
+
+    $this->put($url, [...$fields, 'icon' => '#fa5252'])->assertSessionHasNoErrors();
+    $disk->assertMissing($replacement);
+    expect($project->refresh()->icon_color)->toBe('#fa5252')
+        ->and($project->icon_path)->toBeNull();
+});
+
+it('rejects invalid project colors, file paths, non-images and oversized icons', function () {
+    Storage::fake('public');
+    foreach (['#invalid', 'project-icons/other.png', UploadedFile::fake()->create('notes.pdf'),
+        UploadedFile::fake()->image('large.png')->size(2049)] as $icon) {
+        $this->post(route('projects.update', $this->project), [
+            '_method' => 'put',
+            'name' => $this->project->name,
+            'default_pricing_type' => 'hourly',
+            'client_company_id' => $this->company->id,
+            'icon' => $icon,
+        ])->assertSessionHasErrors('icon');
+    }
+    expect(Storage::disk('public')->allFiles())->toBeEmpty();
 });
 
 it('archives and restores a project', function () {

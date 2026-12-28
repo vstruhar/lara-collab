@@ -30,7 +30,7 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard/Index', [
             'projects' => fn () => Project::visibleTo($user)
-                ->select('id', 'name', 'client_company_id')
+                ->select('id', 'name', 'icon_color', 'icon_path', 'client_company_id')
                 ->with('clientCompany:id,name')
                 ->withTaskCountsFor($user)
                 ->withExists('favoritedByAuthUser AS favorite')

@@ -28,7 +28,12 @@ export type Company = Named & {
   vat: string | null;
 };
 
-export type ProjectSummary = Named & {
+export type ProjectIdentity = Named & {
+  icon_color: string | null;
+  icon_path: string | null;
+};
+
+export type ProjectSummary = ProjectIdentity & {
   description: string | null;
   favorite: boolean;
   client_company: Named;

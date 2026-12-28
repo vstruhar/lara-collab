@@ -111,6 +111,7 @@ function Fields({ name }: { name: string }) {
       return (
         <>
           <Field />
+          <Field width={84} />
           <Field
             width={80}
             height={104}

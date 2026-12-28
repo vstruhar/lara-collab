@@ -238,7 +238,12 @@
     padding: 14px;
   }
   .identity .folder {
-    display: none;
+    width: 32px;
+    height: 32px;
+  }
+  .identity .folder svg {
+    width: 100%;
+    height: 100%;
   }
   .card[data-list='true'] .summary {
     font-size: 0.75rem;

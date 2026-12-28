@@ -70,9 +70,8 @@ class ProjectController extends Controller
             $data['budget_amount'] = (int) round($data['budget_amount'] * 100);
         }
 
-        $project = Project::create($data);
-
-        $project->users()->attach($data['users']);
+        $project = new Project;
+        (new ProjectService($project))->save($data);
 
         $groupIds = $project->taskGroups()->createMany(Project::DEFAULT_TASK_GROUPS)->pluck('id', 'name');
         foreach (Project::DEFAULT_MCP_GROUPS as $field => $default) {
@@ -110,9 +109,7 @@ class ProjectController extends Controller
         }
 
         $previous = PermissionService::projectViewers($project->id)->pluck('id')->all();
-        $project->update($data);
-
-        $project->users()->sync($data['users']);
+        (new ProjectService($project))->save($data);
         DashboardUpdated::forProject($project->id, $previous);
 
         return $this->afterForm('projects.index')->success('Project updated', 'The project was successfully updated.');

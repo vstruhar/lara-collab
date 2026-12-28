@@ -21,7 +21,7 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
       className={classes.project}
     >
       <ProjectFolder
-        id={project.id}
+        project={project}
         size={36}
       />
       <div className={classes.details}>

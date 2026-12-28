@@ -1,5 +1,5 @@
 import type { ProjectSummary } from '@/types';
-import ProjectFolder from '@/components/ProjectFolder';
+import ProjectFolder, { colorFor } from '@/components/ProjectFolder';
 import { money } from '@/utils/currency';
 import { getInitials } from '@/utils/user';
 import { Link } from '@inertiajs/react';
@@ -8,9 +8,6 @@ import { IconCircleCheck, IconClockExclamation } from '@tabler/icons-react';
 import ToggleFavorite from './FavoriteToggle';
 import ProjectCardActions from './ProjectCardActions';
 import classes from './css/ProjectCard.module.css';
-
-const colors = ['blue', 'violet', 'cyan', 'indigo', 'teal', 'grape'];
-const colorFor = (id: number) => colors[(id - 1) % colors.length];
 
 function Team({ users }: { users: ProjectSummary['users_with_access'] }) {
   const extra = users.slice(4);
@@ -117,7 +114,7 @@ export default function ProjectCard({ item, list }: { item: ProjectSummary; list
     >
       <div className={classes.identity}>
         <ProjectFolder
-          id={item.id}
+          project={item}
           className={classes.folder}
         />
         <div>
