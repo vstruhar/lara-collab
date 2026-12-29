@@ -12,22 +12,22 @@ import {
   ActionIcon,
   Box,
   Button,
-  Modal,
-  Divider,
   Group,
+  Menu,
+  Modal,
   Stack,
   Text,
   TextInput,
   Tooltip,
-  rem,
 } from '@mantine/core';
 import {
-  IconStopwatch,
+  IconDots,
   IconPencil,
   IconPlus,
-  IconPlayerPlayFilled,
+  IconPlayerPlay,
   IconPlayerStopFilled,
-  IconX,
+  IconStopwatch,
+  IconTrash,
 } from '@tabler/icons-react';
 import classes from './css/Timer.module.css';
 
@@ -101,251 +101,288 @@ function LogDetails({
   );
 }
 
-export default function Timer({ task, ...props }: { task: Task }) {
+export default function Timer({ task }: { task: Task }) {
   const {
     auth: { user },
     activeTimers = [],
   } = usePage<Board & { activeTimers: ActiveTimer[] }>().props;
-  const totalMinutes = task.time_logs.reduce((sum, log) => sum + (log.minutes ?? 0), 0);
   const { timerValue, setTimerValue, runningTimer } = useTimer(task, user!.id);
   const { deleteTimerLog, startTimer, stopTimer } = useTasksStore();
   const [editing, setEditing] = useState<TimeLog | 'new'>();
+  const [pending, setPending] = useState(false);
+  const canAdd = can('add time log');
+  const canDelete = can('delete time log');
+  const timerLabel = runningTimer ? 'Stop timer' : 'Start timer';
+  const TimerIcon = runningTimer ? IconPlayerStopFilled : IconPlayerPlay;
+  const logs = can('view time logs')
+    ? task.time_logs.filter(log => !canAdd || log.id !== runningTimer?.id)
+    : [];
+  const totalMinutes = logs.reduce((sum, log) => sum + (log.minutes ?? 0), 0);
+
+  async function toggleTimer() {
+    setPending(true);
+    try {
+      if (runningTimer) await stopTimer(task, runningTimer.id);
+      else await startTimer(task);
+      router.reload({ only: ['activeTimers'] });
+    } finally {
+      setPending(false);
+    }
+  }
 
   function start() {
-    const run = () => startTimer(task).then(() => router.reload({ only: ['activeTimers'] }));
     const other = activeTimers.find(timer => timer.task_id !== task.id);
-    if (!other) return run();
+    if (!other) return toggleTimer();
     openConfirmModal({
       type: 'warning',
       title: 'Start another timer?',
       content: `You’re already tracking time on “${other.name}”. Both timers will keep running.`,
       confirmLabel: 'Start anyway',
-      onConfirm: run,
+      onConfirm: toggleTimer,
     });
   }
 
   return (
-    <Box
+    <section
       className={classes.container}
-      {...props}
+      aria-label='Time tracking'
     >
-      <Stack>
-        {can('add time log') ? (
-          <Group
-            className={classes.timer}
-            wrap='nowrap'
-            gap={8}
+      <Stack
+        gap={10}
+        className={classes.header}
+      >
+        <Group
+          gap={7}
+          wrap='nowrap'
+        >
+          <IconStopwatch
+            size={18}
+            aria-hidden
+          />
+          <Text
+            size='sm'
+            fw={600}
+            flex={1}
           >
-            <IconStopwatch
-              size={17}
-              aria-hidden
-            />
+            Time tracking
+          </Text>
+          {logs.length > 0 && (
             <Text
-              fz={13}
-              fw={500}
-              mr='auto'
+              component='output'
+              fw={600}
+              aria-label='Total time logged'
             >
-              Timer
+              {humanReadableTime(totalMinutes)}h
             </Text>
-            {runningTimer ? (
+          )}
+        </Group>
+        {canAdd && (
+          <Group
+            gap={8}
+            wrap='nowrap'
+          >
+            <Tooltip
+              label={timerLabel}
+              openDelay={250}
+              withArrow
+            >
               <ActionIcon
-                size={30}
-                radius='xl'
-                variant='filled'
-                aria-label='Stop timer'
-                onClick={() =>
-                  stopTimer(task, runningTimer.id).then(() =>
-                    router.reload({ only: ['activeTimers'] })
-                  )
-                }
+                size={36}
+                color={runningTimer ? 'red' : 'blue'}
+                aria-label={timerLabel}
+                loading={pending}
+                onClick={runningTimer ? toggleTimer : start}
               >
-                <IconPlayerStopFilled style={{ width: rem(16), height: rem(16) }} />
-              </ActionIcon>
-            ) : (
-              <ActionIcon
-                aria-label='Start timer'
-                size={30}
-                radius='xl'
-                variant='filled'
-                onClick={start}
-              >
-                <IconPlayerPlayFilled
-                  style={{ transform: 'translateX(2px)', width: rem(16), height: rem(16) }}
+                <TimerIcon
+                  size={18}
+                  aria-hidden
                 />
               </ActionIcon>
-            )}
-
-            <Group
-              wrap='nowrap'
-              gap={5}
-            >
-              <TextInput
-                aria-label='Time to log'
-                size='sm'
-                placeholder='0:00'
-                readOnly={!!runningTimer}
-                className={`
-                  ${classes.input}
-                  ${runningTimer ? classes.blink : null}
-                  ${isTimeValueValid(timerValue) ? null : timerValue.length && classes.invalid}
-                `}
-                value={timerValue}
-                onChange={event => {
-                  if (/^(\d|\.|,|:)*$/.test(event.currentTarget.value)) {
-                    setTimerValue(event.currentTarget.value);
-                  }
-                }}
-              />
-            </Group>
-            <ActionIcon
-              size={30}
-              radius='xl'
-              variant='light'
-              aria-label='Log time'
-              onClick={() => setEditing('new')}
-              disabled={!!runningTimer}
-            >
-              <IconPlus
-                size={16}
-                stroke={2.5}
-                aria-hidden
-              />
-            </ActionIcon>
-          </Group>
-        ) : (
-          <Text
-            ml={10}
-            fz={15}
-            fw={500}
-          >
-            Time logs
-          </Text>
-        )}
-        {editing && (
-          <Modal
-            opened
-            centered
-            title={editing === 'new' ? 'Log time' : 'Edit time log'}
-            onClose={() => setEditing(undefined)}
-            styles={{ body: { overscrollBehavior: 'contain' } }}
-          >
-            <LogDetails
-              task={task}
-              log={editing === 'new' ? undefined : editing}
-              duration={timerValue}
-              onClose={saved => {
-                if (saved && editing === 'new') setTimerValue('');
-                setEditing(undefined);
-              }}
-            />
-          </Modal>
-        )}
-        {task.time_logs.length > 0 && can('view time logs') && (
-          <>
-            <Stack
-              className={classes.list}
-              gap={5}
-            >
-              {task.time_logs.map(timeLog => (
-                <Group
-                  key={timeLog.id}
-                  wrap='nowrap'
-                  justify='space-between'
+            </Tooltip>
+            {runningTimer ? (
+              <>
+                <Text
+                  role='timer'
+                  fw={600}
+                  fz={18}
+                  flex={1}
+                  ta='center'
                 >
-                  <Box
-                    miw={0}
-                    fz={14}
-                  >
-                    <FormLink
-                      formRoute='users.edit'
-                      params={timeLog.user_id}
-                    >
-                      {timeLog.user.name}
-                    </FormLink>
-                    {!isTimerRunning(timeLog) && (
-                      <Text
-                        size='xs'
-                        c='dimmed'
-                        style={{ overflowWrap: 'anywhere' }}
-                      >
-                        {date(timeLog.work_date ?? timeLog.created_at.slice(0, 10))}
-                        {timeLog.description && ' · ' + timeLog.description}
-                      </Text>
-                    )}
-                  </Box>
-                  {isTimerRunning(timeLog) ? (
-                    <Text
-                      fz={14}
-                      fw={600}
-                      c='blue'
-                      className={classes.blink}
-                    >
-                      running
-                    </Text>
-                  ) : (
-                    <Group
-                      gap={4}
-                      wrap='nowrap'
-                    >
-                      {can('add time log') && timeLog.user_id === user!.id && (
-                        <ActionIcon
-                          variant='subtle'
-                          size='sm'
-                          aria-label='Edit time log'
-                          onClick={() => setEditing(timeLog)}
-                        >
-                          <IconPencil
-                            size={15}
-                            stroke={1.75}
-                            aria-hidden
-                          />
-                        </ActionIcon>
-                      )}
-                      {can('delete time log') && timeLog.user_id === user!.id && (
-                        <ActionIcon
-                          aria-label='Remove time log'
-                          variant='subtle'
-                          color='red'
-                          size='sm'
-                          onClick={() => deleteTimerLog(task, timeLog.id)}
-                        >
-                          <IconX size={15} />
-                        </ActionIcon>
-                      )}
-                      <Tooltip
-                        label={dateTime(timeLog.created_at)}
-                        openDelay={250}
-                        withArrow
-                      >
-                        <Text
-                          fz={14}
-                          c='dimmed'
-                        >
-                          {humanReadableTime(timeLog.minutes ?? 0)}h
-                        </Text>
-                      </Tooltip>
-                    </Group>
-                  )}
-                </Group>
-              ))}
-            </Stack>
-            <Divider my={-5} />
-            <Group
-              wrap='nowrap'
-              justify='space-between'
-              className={classes.summary}
-            >
-              <Text
-                fz={15}
-                fw={500}
-              >
-                Total:
-              </Text>
-              <Text fw={600}>{humanReadableTime(totalMinutes)}h</Text>
-            </Group>
-          </>
+                  {timerValue}
+                </Text>
+                <Text
+                  className={classes.running}
+                  size='sm'
+                  fw={500}
+                >
+                  Running
+                </Text>
+              </>
+            ) : (
+              <>
+                <TextInput
+                  aria-label='Time to log'
+                  placeholder='0:00'
+                  className={classes.input}
+                  error={!!timerValue && !isTimeValueValid(timerValue)}
+                  value={timerValue}
+                  onChange={event => {
+                    if (/^[\d.,:]*$/.test(event.currentTarget.value)) {
+                      setTimerValue(event.currentTarget.value);
+                    }
+                  }}
+                />
+                <Button
+                  variant='default'
+                  disabled={pending}
+                  leftSection={
+                    <IconPlus
+                      size={16}
+                      aria-hidden
+                    />
+                  }
+                  onClick={() => setEditing('new')}
+                >
+                  Log time
+                </Button>
+              </>
+            )}
+          </Group>
         )}
       </Stack>
-    </Box>
+      {editing && (
+        <Modal
+          opened
+          centered
+          title={editing === 'new' ? 'Log time' : 'Edit time log'}
+          closeButtonProps={{ 'aria-label': 'Close dialog' }}
+          onClose={() => setEditing(undefined)}
+          styles={{ body: { overscrollBehavior: 'contain' } }}
+        >
+          <LogDetails
+            task={task}
+            log={editing === 'new' ? undefined : editing}
+            duration={timerValue}
+            onClose={saved => {
+              if (saved && editing === 'new') setTimerValue('');
+              setEditing(undefined);
+            }}
+          />
+        </Modal>
+      )}
+      {logs.length > 0 && (
+        <ul className={classes.list}>
+          {logs.map((log, index) => {
+            const running = isTimerRunning(log);
+            const workDate = date(log.work_date ?? log.created_at.slice(0, 10));
+            return (
+              <li
+                key={log.id}
+                className={classes.entry}
+              >
+                <Box pe={8}>
+                  {!running && (
+                    <Text
+                      size='sm'
+                      fw={500}
+                    >
+                      {workDate}
+                    </Text>
+                  )}
+                  <FormLink
+                    formRoute='users.edit'
+                    params={log.user_id}
+                  >
+                    {log.user.name}
+                  </FormLink>
+                </Box>
+                {running ? (
+                  <Text
+                    className={classes.running}
+                    size='sm'
+                    fw={500}
+                  >
+                    Running
+                  </Text>
+                ) : (
+                  <Tooltip
+                    label={dateTime(log.created_at)}
+                    openDelay={250}
+                    withArrow
+                  >
+                    <Text
+                      size='sm'
+                      fw={600}
+                      ta='end'
+                    >
+                      {humanReadableTime(log.minutes ?? 0)}h
+                    </Text>
+                  </Tooltip>
+                )}
+                {!running && log.user_id === user!.id && (canAdd || canDelete) && (
+                  <Menu
+                    position='bottom-end'
+                    floatingStrategy='fixed'
+                  >
+                    <Menu.Target>
+                      <ActionIcon
+                        aria-label={`Actions for time log ${index + 1}, ${workDate}`}
+                        variant='subtle'
+                        color='gray'
+                        size={32}
+                      >
+                        <IconDots
+                          size={18}
+                          aria-hidden
+                        />
+                      </ActionIcon>
+                    </Menu.Target>
+                    <Menu.Dropdown className={classes.menu}>
+                      {canAdd && (
+                        <Menu.Item
+                          leftSection={
+                            <IconPencil
+                              size={16}
+                              aria-hidden
+                            />
+                          }
+                          onClick={() => setEditing(log)}
+                        >
+                          Edit time log
+                        </Menu.Item>
+                      )}
+                      {canDelete && (
+                        <Menu.Item
+                          color='red'
+                          c='var(--danger)'
+                          leftSection={
+                            <IconTrash
+                              size={16}
+                              aria-hidden
+                            />
+                          }
+                          onClick={() => deleteTimerLog(task, log.id)}
+                        >
+                          Remove time log
+                        </Menu.Item>
+                      )}
+                    </Menu.Dropdown>
+                  </Menu>
+                )}
+                {log.description && (
+                  <Text
+                    className={classes.description}
+                    size='xs'
+                    c='dimmed'
+                  >
+                    {log.description}
+                  </Text>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }

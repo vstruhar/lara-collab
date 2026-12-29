@@ -5,6 +5,7 @@ import { load } from './vite.ts';
 
 const { default: CountFilters } = await load('components/CountFilters.tsx');
 const { default: SubtaskCount } = await load('pages/Projects/Tasks/SubtaskCount.tsx');
+const { default: Timer } = await load('pages/Projects/Tasks/Drawers/Timer.tsx');
 const { default: ArchivedFilterButton } = await load('components/ArchivedFilterButton.tsx');
 const { default: ClearFiltersButton } = await load('components/ClearFiltersButton.tsx');
 const { default: Directory } = await load('components/Directory.tsx');
@@ -49,6 +50,27 @@ test('subtask badges hide empty lists and announce partial and complete progress
   assert.equal(badges[0].getAttribute('aria-label'), '1 of 2 subtasks done');
   assert.equal(badges[0].dataset.complete, 'false');
   assert.equal(badges[1].dataset.complete, 'true');
+});
+
+test('the timer counts only logged time and offers actions only on my finished entries', t => {
+  globalThis.can = () => true;
+  Object.assign(globalThis, { route: () => '/user' });
+  const user = { id: 1, name: 'Taylor' };
+  const mine = { user, user_id: 1, created_at: '2026-01-05', minutes: 45 };
+  const other = { ...mine, user_id: 2, user: { id: 2, name: 'Sam' } };
+  const running = { timer_start: Math.floor(Date.now() / 1000), minutes: null };
+  const time_logs = [
+    { ...mine, id: 1, work_date: '2026-01-04' },
+    { ...other, id: 2 },
+    { ...mine, ...running, id: 3 },
+    { ...other, ...running, id: 4 },
+  ];
+  mount(t, Timer, { task: { time_logs }, auth: { user } });
+  assert.equal(document.querySelector('output')!.textContent, '1:30h');
+  assert.ok(document.querySelector('[aria-label="Stop timer"]'));
+  assert.equal(document.querySelectorAll('li').length, 3);
+  assert.equal(document.querySelectorAll('li button').length, 1);
+  assert.match(document.querySelector('li button')!.getAttribute('aria-label')!, /4\. Jan 2026/);
 });
 
 test('leaving the archive resets pagination while clearing filters keeps archive mode', t => {
