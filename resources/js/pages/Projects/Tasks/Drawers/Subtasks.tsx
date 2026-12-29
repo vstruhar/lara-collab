@@ -18,7 +18,7 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
-import { IconGripVertical, IconPlus, IconTrash, IconUserPlus } from '@tabler/icons-react';
+import { IconChecklist, IconGripVertical, IconTrash, IconUserPlus } from '@tabler/icons-react';
 import axios from 'axios';
 import { useRef, useState } from 'react';
 import { AssigneeSelect, usePeople } from './TaskProperties';
@@ -285,12 +285,12 @@ export default function Subtasks({ task, data, updateValue, errors }: TaskFields
   };
 
   return (
-    <section
-      className={classes.section}
-      aria-label='Subtasks'
-    >
+    <>
       {items.length > 0 && (
-        <>
+        <section
+          className={classes.section}
+          aria-label='Subtasks'
+        >
           <Group
             justify='space-between'
             mb={8}
@@ -341,17 +341,15 @@ export default function Subtasks({ task, data, updateValue, errors }: TaskFields
               )}
             </Droppable>
           </DragDropContext>
-        </>
+        </section>
       )}
       {editable && !adding && (
         <Button
           ref={addButton}
           type='button'
-          variant='subtle'
-          className={classes.add}
-          mt={items.length ? 8 : 0}
+          variant='default'
           leftSection={
-            <IconPlus
+            <IconChecklist
               size={18}
               aria-hidden
             />
@@ -365,7 +363,6 @@ export default function Subtasks({ task, data, updateValue, errors }: TaskFields
         <Group
           wrap='nowrap'
           gap={8}
-          mt={items.length ? 8 : 0}
           onKeyDown={event => {
             if (event.key === 'Escape' && !event.nativeEvent.isComposing && !saving) closeEntry();
           }}
@@ -416,6 +413,6 @@ export default function Subtasks({ task, data, updateValue, errors }: TaskFields
           {message}
         </Text>
       )}
-    </section>
+    </>
   );
 }

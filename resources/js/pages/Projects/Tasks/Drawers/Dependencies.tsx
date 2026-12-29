@@ -1,6 +1,6 @@
 import type { Task } from '@/types';
 import { ActionIcon, Anchor, Button, Group, Select, Stack, Text, Badge } from '@mantine/core';
-import { IconLinkOff, IconPlus } from '@tabler/icons-react';
+import { IconLink, IconLinkOff } from '@tabler/icons-react';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 import TaskPicker from './TaskPicker';
@@ -54,94 +54,28 @@ export default function Dependencies({ task }: { task: Task }) {
   const blocked = links?.blocked_by.some(item => !item.completed_at);
   if (!error && (!links || (!items.length && !editable))) return null;
   return (
-    <Stack
-      mt='md'
-      gap='xs'
-      aria-label='Task dependencies'
-    >
-      <Group gap='xs'>
-        {!!items.length && (
-          <Text
-            size='sm'
-            fw={500}
-          >
-            Dependencies
-          </Text>
-        )}
-        {blocked && (
-          <Badge
-            color='orange'
-            variant='light'
-          >
-            Blocked
-          </Badge>
-        )}
-        {editable && links && (
-          <Button
-            size='compact-sm'
-            variant='subtle'
-            leftSection={
-              !adding && (
-                <IconPlus
-                  size={15}
-                  stroke={1.75}
-                />
-              )
-            }
-            onClick={() => {
-              setAdding(!adding);
-              setError('');
-            }}
-            disabled={saving}
-            ml={items.length ? 'auto' : 0}
-            aria-expanded={adding}
-          >
-            {adding ? 'Cancel' : 'Add dependency'}
-          </Button>
-        )}
-      </Group>
-      {links &&
-        (['blocked_by', 'blocks'] as const).map(key =>
-          links[key].map(item => (
-            <Group
-              key={item.id}
-              gap='xs'
-              wrap='nowrap'
-            >
-              <Text
-                size='xs'
-                c='dimmed'
-                w={76}
-              >
-                {labels[key]}
-              </Text>
-              <Anchor
-                size='sm'
-                flex={1}
-                truncate
-                td={item.completed_at ? 'line-through' : undefined}
-                title={item.name}
-                href={route('projects.tasks.open', [task.project_id, item.id])}
-              >
-                #{item.number} · {item.name}
-              </Anchor>
-              {editable && (
-                <ActionIcon
-                  variant='subtle'
-                  color='gray'
-                  aria-label={'Remove dependency on ' + item.name}
-                  disabled={saving}
-                  onClick={() => link(key, item.id, false)}
-                >
-                  <IconLinkOff
-                    size={16}
-                    stroke={1.5}
-                  />
-                </ActionIcon>
-              )}
-            </Group>
-          ))
-        )}
+    <>
+      {editable && links && (
+        <Button
+          variant='default'
+          leftSection={
+            !adding && (
+              <IconLink
+                size={18}
+                aria-hidden
+              />
+            )
+          }
+          onClick={() => {
+            setAdding(!adding);
+            setError('');
+          }}
+          disabled={saving}
+          aria-expanded={adding}
+        >
+          {adding ? 'Cancel' : 'Add dependency'}
+        </Button>
+      )}
       {adding && !saving && (
         <Group gap='xs'>
           <Select
@@ -180,6 +114,70 @@ export default function Dependencies({ task }: { task: Task }) {
           {error}
         </Text>
       )}
-    </Stack>
+      {!!items.length && links && (
+        <Stack
+          gap='xs'
+          aria-label='Task dependencies'
+        >
+          <Group gap='xs'>
+            <Text
+              size='sm'
+              fw={500}
+            >
+              Dependencies
+            </Text>
+            {blocked && (
+              <Badge
+                color='orange'
+                variant='light'
+              >
+                Blocked
+              </Badge>
+            )}
+          </Group>
+          {(['blocked_by', 'blocks'] as const).map(key =>
+            links[key].map(item => (
+              <Group
+                key={item.id}
+                gap='xs'
+                wrap='nowrap'
+              >
+                <Text
+                  size='xs'
+                  c='dimmed'
+                  w={76}
+                >
+                  {labels[key]}
+                </Text>
+                <Anchor
+                  size='sm'
+                  flex={1}
+                  truncate
+                  td={item.completed_at ? 'line-through' : undefined}
+                  title={item.name}
+                  href={route('projects.tasks.open', [task.project_id, item.id])}
+                >
+                  #{item.number} · {item.name}
+                </Anchor>
+                {editable && (
+                  <ActionIcon
+                    variant='subtle'
+                    color='gray'
+                    aria-label={'Remove dependency on ' + item.name}
+                    disabled={saving}
+                    onClick={() => link(key, item.id, false)}
+                  >
+                    <IconLinkOff
+                      size={16}
+                      stroke={1.5}
+                    />
+                  </ActionIcon>
+                )}
+              </Group>
+            ))
+          )}
+        </Stack>
+      )}
+    </>
   );
 }

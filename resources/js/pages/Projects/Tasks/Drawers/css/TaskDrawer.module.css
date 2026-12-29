@@ -97,6 +97,26 @@
   margin-top: var(--mantine-spacing-lg);
 }
 
+.relations:not(:empty) {
+  margin-top: var(--mantine-spacing-md);
+}
+
+.relations > :not(button) {
+  width: 100%;
+}
+
+.relations > button {
+  --button-padding-x: 12px;
+}
+
+.relations > button :global(.mantine-Button-section) {
+  margin-inline-end: 8px;
+}
+
+.relations > button:enabled :global(.mantine-Button-section) {
+  color: var(--accent);
+}
+
 .sidebar {
   grid-column: 2;
   grid-row: 1 / 3;

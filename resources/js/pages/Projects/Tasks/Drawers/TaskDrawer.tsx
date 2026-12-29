@@ -256,13 +256,18 @@ export default function TaskDrawer({
                 {errors.description}
               </Text>
             )}
-            <Subtasks
-              task={task}
-              data={data}
-              updateValue={updateValue}
-              errors={errors}
-            />
-            {task && opened && <Dependencies task={task} />}
+            <Group
+              className={classes.relations}
+              gap='xs'
+            >
+              <Subtasks
+                task={task}
+                data={data}
+                updateValue={updateValue}
+                errors={errors}
+              />
+              {task && opened && <Dependencies task={task} />}
+            </Group>
             {!readOnly && (
               <Dropzone
                 mt='lg'

@@ -1,5 +1,4 @@
 .section {
-  margin-top: var(--mantine-spacing-md);
   container: subtasks / inline-size;
 }
 
@@ -83,11 +82,6 @@
   color: var(--mantine-color-dimmed);
 }
 
-.add[data-variant='subtle'] {
-  --button-padding-x: 12px;
-  color: var(--accent);
-}
-
 .assignee:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -115,8 +109,7 @@
     color: var(--accent);
   }
 
-  .handle:hover,
-  .add:hover {
+  .handle:hover {
     background: var(--accent-soft);
   }
 
