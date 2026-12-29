@@ -21,7 +21,7 @@
         "laravel/sanctum": "^4.5",
         "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.2",
-        "laraveldaily/laravel-invoices": "^4.2",
+        "mc0de/laravel-invoices": "^4.2",
         "overtrue/laravel-favorite": "^6.0",
         "owen-it/laravel-auditing": "^14.0.8",
         "pusher/pusher-php-server": "^7.3",
