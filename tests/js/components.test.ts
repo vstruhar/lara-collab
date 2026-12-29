@@ -73,6 +73,25 @@ test('the timer counts only logged time and offers actions only on my finished e
   assert.match(document.querySelector('li button')!.getAttribute('aria-label')!, /4\. Jan 2026/);
 });
 
+test('Log time transitions from hidden to visible when opened', async t => {
+  globalThis.can = () => true;
+  const { MantineProvider } = await import('@mantine/core');
+  const frame = () =>
+    act(async () => {
+      await new Promise(requestAnimationFrame);
+    });
+  mount(t, () => h(MantineProvider, null, h(Timer, { task: { time_logs: [] } })), {
+    auth: { user: { id: 1 } },
+  });
+  const log = [...document.querySelectorAll('button')].find(b => b.textContent === 'Log time')!;
+  act(() => log.click());
+  await frame();
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  assert.equal(dialog.style.opacity, '0');
+  await frame();
+  assert.equal(dialog.style.opacity, '1');
+});
+
 test('leaving the archive resets pagination while clearing filters keeps archive mode', t => {
   window.history.replaceState({}, '', '/users?archived=1&page=3&search=Ada');
   Object.assign(globalThis, { route: () => ({ params: { archived: 1 } }) });

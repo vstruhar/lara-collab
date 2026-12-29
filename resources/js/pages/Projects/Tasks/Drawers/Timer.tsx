@@ -20,6 +20,7 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import {
   IconDots,
   IconPencil,
@@ -108,7 +109,8 @@ export default function Timer({ task }: { task: Task }) {
   } = usePage<Board & { activeTimers: ActiveTimer[] }>().props;
   const { timerValue, setTimerValue, runningTimer } = useTimer(task, user!.id);
   const { deleteTimerLog, startTimer, stopTimer } = useTasksStore();
-  const [editing, setEditing] = useState<TimeLog | 'new'>();
+  const [opened, { open, close }] = useDisclosure();
+  const [editing, setEditing] = useState<TimeLog>();
   const [pending, setPending] = useState(false);
   const canAdd = can('add time log');
   const canDelete = can('delete time log');
@@ -118,6 +120,11 @@ export default function Timer({ task }: { task: Task }) {
     ? task.time_logs.filter(log => !canAdd || log.id !== runningTimer?.id)
     : [];
   const totalMinutes = logs.reduce((sum, log) => sum + (log.minutes ?? 0), 0);
+
+  function openLog(log?: TimeLog) {
+    setEditing(log);
+    open();
+  }
 
   async function toggleTimer() {
     setPending(true);
@@ -241,7 +248,7 @@ export default function Timer({ task }: { task: Task }) {
                       aria-hidden
                     />
                   }
-                  onClick={() => setEditing('new')}
+                  onClick={() => openLog()}
                 >
                   Log time
                 </Button>
@@ -250,26 +257,25 @@ export default function Timer({ task }: { task: Task }) {
           </Group>
         )}
       </Stack>
-      {editing && (
-        <Modal
-          opened
-          centered
-          title={editing === 'new' ? 'Log time' : 'Edit time log'}
-          closeButtonProps={{ 'aria-label': 'Close dialog' }}
-          onClose={() => setEditing(undefined)}
-          styles={{ body: { overscrollBehavior: 'contain' } }}
-        >
-          <LogDetails
-            task={task}
-            log={editing === 'new' ? undefined : editing}
-            duration={timerValue}
-            onClose={saved => {
-              if (saved && editing === 'new') setTimerValue('');
-              setEditing(undefined);
-            }}
-          />
-        </Modal>
-      )}
+      <Modal
+        opened={opened}
+        centered
+        title={editing ? 'Edit time log' : 'Log time'}
+        closeButtonProps={{ 'aria-label': 'Close dialog' }}
+        onClose={close}
+        styles={{ body: { overscrollBehavior: 'contain' } }}
+      >
+        <LogDetails
+          key={editing?.id}
+          task={task}
+          log={editing}
+          duration={timerValue}
+          onClose={saved => {
+            if (saved && !editing) setTimerValue('');
+            close();
+          }}
+        />
+      </Modal>
       {logs.length > 0 && (
         <ul className={classes.list}>
           {logs.map((log, index) => {
@@ -346,7 +352,7 @@ export default function Timer({ task }: { task: Task }) {
                               aria-hidden
                             />
                           }
-                          onClick={() => setEditing(log)}
+                          onClick={() => openLog(log)}
                         >
                           Edit time log
                         </Menu.Item>
