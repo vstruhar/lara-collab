@@ -316,7 +316,7 @@ export default function TaskProperties({
       />
       {!hasRoles(user, ['client']) && (
         <Checkbox
-          label='Hidden from clients'
+          label='Hide entire task from clients'
           checked={data.hidden_from_clients}
           disabled={readOnly}
           onChange={event => updateValue('hidden_from_clients', event.currentTarget.checked)}

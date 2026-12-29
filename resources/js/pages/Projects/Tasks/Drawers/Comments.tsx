@@ -87,8 +87,7 @@ export default function Comments({ task }: { task: Task }) {
         {!client && (
           <Switch
             mr='auto'
-            label='Team only'
-            description={internal ? 'Hidden from clients' : undefined}
+            label='Hide this comment from clients'
             checked={internal}
             disabled={saving}
             onChange={event => setInternal(event.currentTarget.checked)}
