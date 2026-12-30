@@ -43,7 +43,7 @@ class RepeatTasks extends Command
                     }
 
                     auth()->setUser($user);
-                    $create->create($project, $create->template($project, $task) + [
+                    $create->create($project, $create->copyData($project, $task) + [
                         'due_on' => $current->next_on,
                         'subscribed_users' => [$user->id],
                     ]);

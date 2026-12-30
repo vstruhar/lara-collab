@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 class CreateTask
 {
-    public function template(Project $project, Task $task): array
+    public function copyData(Project $project, Task $task): array
     {
         $people = PermissionService::subtaskAssigneeIds($project, $task->hidden_from_clients);
         $assignee = fn ($id) => $people->containsStrict($id) ? $id : null;

@@ -33,6 +33,9 @@ it('links visible project work from both ends and rejects self links and longer 
 
 it('limits dependency reads and writes by project, visibility and edit permission', function () {
     $foreign = createProjectWithTask()['task'];
+    $options = route('projects.tasks.options', $this->project);
+    $this->getJson($options.'?search=Home')->assertJsonCount(1);
+    $this->getJson($options.'?search=Absent')->assertJsonCount(0);
     $this->putJson($this->url, ['other_id' => $foreign->id] + $this->payload)->assertNotFound();
     $this->putJson($this->url, $this->payload)->assertOk();
     $this->other->update(['hidden_from_clients' => true]);
@@ -41,5 +44,6 @@ it('limits dependency reads and writes by project, visibility and edit permissio
     $client->clientCompanies()->attach($this->project->clientCompany);
     resetPermissionServiceCache();
     $this->actingAs($client)->getJson($this->url)->assertOk()->assertJsonCount(0, 'blocked_by');
+    $this->getJson($options.'?search=Blocker')->assertExactJson([]);
     $this->putJson($this->url, $this->payload)->assertForbidden();
 });

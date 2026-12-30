@@ -12,10 +12,10 @@ beforeEach(function () {
     createOwnerCompany();
     $this->actingAs($this->admin = createAdmin());
     ['project' => $this->project, 'task' => $this->task] = createProjectWithTask();
-    $this->url = route('projects.tasks.template', [$this->project, $this->task]);
+    $this->url = route('projects.tasks.duplicate', [$this->project, $this->task]);
 });
 
-it('uses a task as an editable template without copying completion or billing history', function () {
+it('prepares an editable duplicate without copying completion or billing history', function () {
     $this->task->update(['description' => 'Draft', 'estimation' => 2, 'completed_at' => now(), 'hidden_from_clients' => true, 'pricing_type' => 'fixed', 'fixed_price' => 1300]);
     $this->task->addSubtask(['name' => 'Check', 'completed_at' => now(), 'order_column' => 1]);
     $this->task->labels()->attach($label = Label::create(['name' => 'Review', 'color' => '#334455']));
@@ -32,16 +32,12 @@ it('uses a task as an editable template without copying completion or billing hi
         ->and($copy->timeLogs)->toBeEmpty();
 });
 
-it('searches visible template sources within a project and denies hidden copies', function () {
+it('only allows duplicating visible tasks in the current project', function () {
     $client = User::factory()->create();
     $client->assignRole('client');
     $client->clientCompanies()->attach($this->project->clientCompany);
     $other = createProjectWithTask();
-    $this->getJson(route('projects.tasks.template', [$this->project, $other['task']]))->assertNotFound();
+    $this->getJson(route('projects.tasks.duplicate', [$this->project, $other['task']]))->assertNotFound();
     $this->task->update(['hidden_from_clients' => true]);
-    $options = route('projects.tasks.options', $this->project);
-    $this->getJson($options.'?search=Home')->assertJsonCount(1);
-    $this->getJson($options.'?search=Absent')->assertJsonCount(0);
-    $this->actingAs($client)->getJson($options)->assertExactJson([]);
-    $this->getJson($this->url)->assertNotFound();
+    $this->actingAs($client)->getJson($this->url)->assertNotFound();
 });

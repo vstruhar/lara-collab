@@ -67,12 +67,12 @@ class TaskController extends Controller
         ]));
     }
 
-    public function template(Project $project, Task $task): JsonResponse
+    public function duplicate(Project $project, Task $task): JsonResponse
     {
         $this->authorize('viewAny', [Task::class, $project]);
         $this->authorize('create', [Task::class, $project]);
 
-        return response()->json((new CreateTask)->template($project, $task));
+        return response()->json((new CreateTask)->copyData($project, $task));
     }
 
     public function more(Request $request, Project $project, int $taskGroupId): JsonResponse

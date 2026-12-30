@@ -294,6 +294,15 @@ test('board header counts filters and opens the creation drawer with no preselec
   assert.equal(drawer.getState().create.opened, false);
 });
 
+test('adding a task in a group starts fresh after duplicating a task', () => {
+  const { openCreateTask, closeCreateTask } = drawer.getState();
+  openCreateTask(task.group_id, task.id);
+  assert.equal(drawer.getState().create.duplicateId, task.id);
+  closeCreateTask();
+  openCreateTask(task.group_id);
+  assert.deepEqual(drawer.getState().create, { opened: true, group_id: task.group_id });
+});
+
 for (const [view, Component] of [
   ['list', TaskRow],
   ['Kanban', TaskCard],

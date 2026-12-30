@@ -56,7 +56,6 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 
         // TASKS
         Route::get('{project}/tasks/options', [TaskController::class, 'options'])->name('tasks.options');
-        Route::get('{project}/tasks/{task}/template', [TaskController::class, 'template'])->name('tasks.template')->middleware('task.visible')->scopeBindings();
         Route::get('{project}/tasks', [TaskController::class, 'index'])->name('tasks');
         Route::post('{project}/task-groups/{taskGroupId}/tasks/more', [TaskController::class, 'more'])->name('tasks.more');
         Route::post('{project}/tasks', [TaskController::class, 'store'])->name('tasks.store');
@@ -88,6 +87,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
         Route::post('{project}/notes/{note}/remove-lock', [NoteController::class, 'removeLock'])->name('notes.remove-lock')->middleware('throttle:note-passcode')->scopeBindings();
 
         Route::prefix('{project}/tasks/{task}')->name('tasks.')->middleware('task.visible')->scopeBindings()->group(function () {
+            Route::get('duplicate', [TaskController::class, 'duplicate'])->name('duplicate');
             Route::put('recurrence', [TaskController::class, 'recurrence'])->name('recurrence');
             Route::get('dependencies', [DependencyController::class, 'index'])->name('dependencies');
             Route::put('dependencies', [DependencyController::class, 'update'])->name('dependencies.update');

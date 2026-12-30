@@ -44,7 +44,6 @@ type DrawerProps = Omit<TaskFields, 'errors'> & {
   opened: boolean;
   onClose: () => void;
   processing?: boolean;
-  templatePicker?: React.ReactNode;
   onSubmit?: React.FormEventHandler<HTMLFormElement>;
   editorRef?: React.Ref<EditorHandle>;
   onFieldFocus?: (name: DeferredField) => void;
@@ -61,7 +60,6 @@ export default function TaskDrawer({
   updateValue,
   errors = {},
   processing,
-  templatePicker,
   onSubmit,
   editorRef,
   onFieldFocus,
@@ -206,7 +204,6 @@ export default function TaskDrawer({
       >
         <div className={classes.layout}>
           <div className={classes.content}>
-            {templatePicker}
             <TextInput
               label='Name'
               aria-label='Task name'
